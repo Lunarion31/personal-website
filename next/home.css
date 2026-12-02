@@ -874,3 +874,24 @@ html.pre .hero-planter { visibility: hidden; }
   box-shadow: 0 2px 0 #f0b46a, 0 0 40px 6px rgba(240, 180, 106, .45);
 }
 .legacy-wipe.on { transform: none; }
+
+/* The ruler scrollbar (ruler.js): the native bar is hidden and a measuring rule takes its place. */
+html.has-ruler { scrollbar-width: none; }
+html.has-ruler::-webkit-scrollbar { display: none; }
+.ruler { position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; width: 34px; cursor: pointer; transition: opacity .6s ease; }
+.ruler canvas { display: block; }
+.ruler-thumb {
+  position: absolute; top: 0; right: 6px; width: 9px; cursor: grab;
+  border: 1px solid var(--ink); border-left: 0; opacity: .75; transition: opacity .2s ease;
+}
+.ruler-thumb::before { content: ''; position: absolute; left: -4px; right: 0; top: 50%; border-top: 1px solid var(--ink); }   /* centre mark */
+.ruler:hover .ruler-thumb, .ruler.live .ruler-thumb { opacity: 1; }
+.ruler.held .ruler-thumb { cursor: grabbing; }
+.ruler-read {
+  position: absolute; right: 18px; top: 50%; transform: translateY(-50%); white-space: nowrap;
+  font: 400 10px/1 'Geist Mono', ui-monospace, monospace; color: var(--ink);
+  background: var(--paper); padding: 3px 5px; box-shadow: inset 0 0 0 1px var(--rule);
+  opacity: 0; transition: opacity .3s ease; pointer-events: none;
+}
+.ruler:hover .ruler-read, .ruler.live .ruler-read, .ruler.held .ruler-read { opacity: 1; }
+html.pre .ruler { opacity: 0; pointer-events: none; }
