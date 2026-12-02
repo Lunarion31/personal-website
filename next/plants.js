@@ -253,7 +253,7 @@ async function grow(beds, front) {
         let k = p.k;
         if (p.wait !== undefined) {
           // Grows in as the bed comes into view, each plant a little after the last; stays grown.
-          p.g = Math.max(p.g, Math.min(1, p.g + (reduced ? 1 : .012), Math.max(0, b.grow * 1.6 - p.wait * .6)));
+          p.g = Math.max(p.g, Math.min(1, p.g + (reduced ? 1 : .02), Math.max(0, b.grow * 1.6 - p.wait * .6)));
           if (p.g < .01) { v.mesh.setMatrixAt(i, hidden); return; }
           k *= 1 - (1 - p.g) ** 3;
         }
@@ -310,9 +310,15 @@ async function grow(beds, front) {
   const grained = film(vec4(rgb, 1), float(.14)).rgb;
   post.outputNode = vec4(grained.mul(alpha.greaterThan(.001).select(float(1), float(0))), alpha);
 
-  let shown = false, wasEmpty = false;
-  renderer.setAnimationLoop(() => {
+  // Full rate while the page moves (the beds follow their elements); otherwise half rate, which
+  // is plenty for the slow wind and halves the GPU work.
+  let shown = false, wasEmpty = false, moved = 0, lastFrame = 0;
+  const stir = () => { moved = performance.now(); };
+  addEventListener('scroll', stir, { passive: true }); addEventListener('resize', stir);
+  renderer.setAnimationLoop(now => {
     if (document.hidden) return;
+    if (shown && now - moved > 400 && now - lastFrame < 30) return;
+    lastFrame = now;
     const any = place();
     if (!any && wasEmpty) return;          // nothing on screen: draw one empty frame, then rest
     wasEmpty = !any;

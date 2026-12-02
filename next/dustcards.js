@@ -360,6 +360,8 @@ void main() {
     function tick(now) {
       raf = 0;
       if (!visible) { last = 0; return; }
+      // The forms move slowly, so without the lens they run at half rate.
+      if (!over && lr < .01 && glow < .001 && last && now - last < 30) { raf = requestAnimationFrame(tick); return; }
       const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
       const dpr = Math.min(2, devicePixelRatio || 1);
       const W = host.clientWidth, H = host.clientHeight;
