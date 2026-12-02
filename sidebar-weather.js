@@ -24,7 +24,10 @@
     if (!data) return;
     const [symbol, description] = condition(data.current.weather_code, data.current.is_day);
     icon.textContent = symbol;
-    current.textContent = `${temp(data.current.temperature_2m)} · ${description}`;
+    // Big temperature, quiet description: built from text nodes, never HTML strings.
+    const big = document.createElement('span'); big.className = 'weather-temp'; big.textContent = temp(data.current.temperature_2m);
+    const words = document.createElement('span'); words.className = 'weather-desc'; words.textContent = description;
+    current.replaceChildren(big, words);
     range.textContent = `Today: ${temp(data.daily.temperature_2m_min[0])}–${temp(data.daily.temperature_2m_max[0])} · ${data.daily.precipitation_probability_max[0]}% chance of precipitation`;
   }
   async function update() {

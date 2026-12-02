@@ -98,20 +98,49 @@ function retreat(state, x, y, dt, radius=120, strength=65) {
   state.dy += (Math.sin(angle) * proximity * strength - state.dy) * ease;
 }
 
+// Watercolor washes: pigment settles at the base and edges, the tip lifts toward paper.
+const washes = new Map();
+function wash(hex) {
+  let w = washes.get(hex);
+  if (w) return w;
+  const n = parseInt(hex.slice(1,7),16), c = [n>>16&255, n>>8&255, n&255];
+  const toward = (t,k) => 'rgb(' + c.map((v,i) => Math.round(v+(t[i]-v)*k)).join(',') + ')';
+  w = {alpha: hex.length > 7 ? parseInt(hex.slice(7,9),16)/255 : 1,
+       deep: toward([72,37,55],.32), base: hex.slice(0,7),
+       light: toward([250,238,226],.45), edge: toward([72,37,55],.5)};
+  washes.set(hex, w);
+  return w;
+}
 function petal(length, breadth, tone) {
-  ctx.fillStyle = tone;
+  const w = wash(tone);
+  ctx.save();
+  ctx.globalAlpha *= w.alpha;
   ctx.beginPath();
   ctx.moveTo(0,0);
   ctx.bezierCurveTo(-breadth,-length*.32,-breadth*.93,-length*1.19,-breadth*.19,-length);
   ctx.bezierCurveTo(breadth*.36,-length*1.14,breadth,-length*.65,0,0);
-  ctx.fill();
-  ctx.strokeStyle = '#45253580';
-  ctx.lineWidth = .75;
+  const g = ctx.createLinearGradient(0,0,breadth*.15,-length);
+  g.addColorStop(0,w.deep); g.addColorStop(.42,w.base); g.addColorStop(1,w.light);
+  ctx.fillStyle = g; ctx.fill();
+  const a = ctx.globalAlpha;
+  ctx.globalAlpha = a*.5; ctx.strokeStyle = w.edge; ctx.lineWidth = 1.1; ctx.stroke();
+  ctx.clip();
+  ctx.globalAlpha = a*.32; ctx.strokeStyle = w.light; ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(1, breadth*.3);
+  ctx.beginPath(); ctx.moveTo(breadth*.1,-length*.2);
+  ctx.quadraticCurveTo(breadth*.4,-length*.55,breadth*.05,-length*.88); ctx.stroke();
+  ctx.globalAlpha = a*.38; ctx.strokeStyle = '#452535'; ctx.lineWidth = .7;
   for (const bend of [-.46,0,.36]) {
     ctx.beginPath(); ctx.moveTo(0,0);
     ctx.quadraticCurveTo(bend*breadth,-length*.43,bend*breadth*.87,-length*.86);
     ctx.stroke();
   }
+  ctx.restore();
+}
+function center(r, color) {
+  const g = ctx.createRadialGradient(-r*.25,-r*.25,0,0,0,r*1.25);
+  g.addColorStop(0,'#6b3a4c'); g.addColorStop(.6,color); g.addColorStop(1,'rgba(57,33,48,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,0,r*1.25,0,Math.PI*2); ctx.fill();
 }
 
 function garden(t, dt = 0) {
@@ -133,9 +162,11 @@ function garden(t, dt = 0) {
     const tip=[tipX+flower.dx,tipY+flower.dy];
     flower.x=tip[0];flower.y=tip[1];
     const turn=Math.atan2(tip[1]-d[1],tip[0]-d[0])-Math.atan2(-110*scale,-58*scale);
-    ctx.strokeStyle = '#b59a72'; ctx.lineWidth = 1.3*scale;
+    ctx.save(); ctx.strokeStyle = '#b59a72'; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(root,height*1.1);
-    ctx.bezierCurveTo(...a,...d,...tip); ctx.stroke();
+    ctx.bezierCurveTo(...a,...d,...tip);
+    ctx.globalAlpha *= .22; ctx.lineWidth = 4.2*scale; ctx.stroke();
+    ctx.globalAlpha /= .22; ctx.lineWidth = 1.3*scale; ctx.stroke(); ctx.restore();
     flower.pose={x:tip[0],y:tip[1],turn:tilt+sway*.009+turn,sx:scale,sy:scale*.72};
     ctx.globalAlpha=overlay ? .72 : 1;
     ctx.save(); ctx.translate(...tip); ctx.rotate(tilt+sway*.009+turn); ctx.scale(scale,scale*.72);
@@ -143,7 +174,7 @@ function garden(t, dt = 0) {
       ctx.save(); ctx.rotate(i*Math.PI*2/7);
       petal(r*(1+.12*Math.sin(i*3+r)),r*.55,['#bb797b','#d2958c','#e1aaa0','#ac6a76'][i%4]); ctx.restore();
     }
-    ctx.fillStyle='#392130'; ctx.beginPath(); ctx.arc(0,0,r*.15,0,2*Math.PI);ctx.fill();
+    center(r*.15,'#392130');
     for(let j=0;j<15;j++){
       const a=j*2.4, radius=Math.sqrt(j)*r*.05;
       ctx.fillStyle='#e6c38a';ctx.fillRect(Math.cos(a)*radius,Math.sin(a)*radius,1.8,2.5);
@@ -173,7 +204,7 @@ function garden(t, dt = 0) {
     flower.pose={x:x+flower.dx,y:y+flower.dy,turn,sx,sy,r,alpha,seed:flower.seed,color:flower.color};
     ctx.save();ctx.globalAlpha=alpha;ctx.translate(x+flower.dx,y+flower.dy);ctx.rotate(turn);ctx.scale(sx,sy);
     for(let j=0;j<7;j++){ctx.save();ctx.rotate(j*Math.PI*2/7);petal(r*(1+.08*Math.sin(j*2+flower.seed)),r*.5,driftingTones[(j+flower.color)%4]);ctx.restore()}
-    ctx.fillStyle='#493044';ctx.beginPath();ctx.arc(0,0,r*.16,0,Math.PI*2);ctx.fill();
+    center(r*.16,'#493044');
     ctx.fillStyle='#e8c98c';for(let j=0;j<6;j++)ctx.fillRect(Math.cos(j*2.4)*r*.1,Math.sin(j*2.4)*r*.1,1.2,1.6);
     ctx.restore();
   }

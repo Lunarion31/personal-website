@@ -1,4 +1,4 @@
-import {drawGardenIntro} from './garden-intro-art.js?v=4';
+import {drawGardenIntro} from './garden-intro-art.js?v=5';
 
 const root = document.documentElement;
 let finishActiveIntro;

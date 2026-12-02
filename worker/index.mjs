@@ -1,4 +1,6 @@
 import {publishCider,ciderListening,ciderStats} from './cider.mjs';
+import {readGuestbook,signGuestbook,moderateGuestbook} from './guestbook.mjs';
+import {steamHours} from './steam.mjs';
 
 async function listening({env}) {
   const headers = {'Cache-Control': 'public, max-age=60'};
@@ -81,20 +83,25 @@ export default {
       const response=await publishCider({request,env});
       const result=new Response(response.body,response);for(const [key,value] of Object.entries(headers))result.headers.set(key,value);return result;
     }
+    // Moderation comes from a terminal with the guestbook key, so it has no browser origin.
+    if(path==='/api/guestbook/moderate')return moderateGuestbook({request,env});
     const origin = request.headers.get('Origin');
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
     if (!origin || !allowed.includes(origin)) return new Response('Forbidden', {status: 403});
     const headers = {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'X-Visitor-ID',
+      'Access-Control-Allow-Headers': 'X-Visitor-ID, Content-Type',
       'Vary': 'Origin'
     };
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers});
     let response;
     if (path === '/api/listening' && request.method === 'GET') response = env.MUSIC_SOURCE==='cider'?await ciderListening({env}):await listening({env});
     else if (path === '/api/music-stats' && request.method === 'GET') response = env.MUSIC_SOURCE==='cider'?await ciderStats({env}):await musicStats({request, env, ctx});
+    else if (path === '/api/steam-hours' && request.method === 'GET') response = await steamHours({request, env, ctx});
     else if (path === '/api/visitor' && request.method === 'POST') response = await visitor({request, env});
+    else if (path === '/api/guestbook' && request.method === 'GET') response = await readGuestbook({env});
+    else if (path === '/api/guestbook' && request.method === 'POST') response = await signGuestbook({request, env});
     else response = new Response('Not found', {status: 404});
     const result = new Response(response.body, response);
     for (const [name, value] of Object.entries(headers)) result.headers.set(name, value);

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f1ec">
+  <title>Media · Jamie</title>
+  <meta name="description" content="What Jamie is listening to, a playlist, and games they’ve played.">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=1">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=1">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=1">
+  <link rel="preload" href="/assets/fonts/geist-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/next/home.css?v=119">
+  <link rel="stylesheet" href="/next/media/media.css?v=14">
+  <script>
+    document.documentElement.classList.add('js');
+    (() => { let t = null; try { t = localStorage.getItem('jamie-theme'); } catch {}
+      if (!t && matchMedia('(prefers-color-scheme: dark)').matches) t = 'dark';
+      if (t === 'dark') document.documentElement.dataset.theme = 'dark'; })();
+  </script>
+  <script src="/next/transitions.js?v=3"></script>
+  <script type="importmap">
+    { "imports": {
+      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
+      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js"
+    } }
+  </script>
+</head>
+<body class="subpage">
+  <a class="skip" href="#now">Skip to the page</a>
+
+  <header class="chrome">
+    <a class="chrome-home" href="/">jamie</a>
+    <nav class="chrome-nav" aria-label="Main">
+      <a href="/#work"><span data-roll="work">work</span></a>
+      <a href="/#about"><span data-roll="about">about</span></a>
+      <a href="/next/media/" aria-current="page"><span data-roll="media">media</span></a>
+      <a href="/#guestbook"><span data-roll="guestbook">guestbook</span></a>
+      <a href="/#contact"><span data-roll="contact">contact</span></a>
+    </nav>
+    <button class="cord" id="cord" type="button" aria-label="Switch to dark mode" aria-pressed="false"><i class="cord-line"></i><b class="cord-bead"></b></button>
+    <p class="chrome-where mono" aria-hidden="true"><span id="where">Media</span><i class="chrome-bar"><b id="progress"></b></i></p>
+  </header>
+
+  <main>
+    <section class="section media-head" data-where="Media" aria-labelledby="media-title">
+      <p class="sheet-mark mono"><b>04</b> Sheet 04 of 04, media</p>
+      <div class="section-head">
+        <h1 class="section-title" id="media-title">Media</h1>
+        <p class="section-note mono">What I’m listening to, my playlist, and some of the games I’ve played!</p>
+      </div>
+    </section>
+
+    <section class="section media-now" id="now" data-where="Listening" aria-labelledby="now-title">
+      <h2 class="mono media-label" id="now-title" data-plants="band">Listening</h2>
+      <div class="np" id="np">
+        <div class="np-visual">
+          <div class="np-disc" aria-hidden="true"><div class="np-grooves"><span class="np-label" id="np-label"></span></div><i class="np-sheen"></i></div>
+          <a class="np-cover" id="np-cover" href="https://www.last.fm/user/LunaClient" target="_blank" rel="noopener" aria-label="LunaClient on Last.fm">
+            <span class="np-blank mono" aria-hidden="true">No cover</span>
+            <img id="np-art" alt="" hidden>
+          </a>
+        </div>
+        <div class="np-text">
+          <p class="np-state mono" id="np-state" role="status"><span class="np-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="np-state-text">Checking what’s on…</span></p>
+          <p class="np-track" id="np-track">&nbsp;</p>
+          <p class="np-artist" id="np-artist"></p>
+          <p class="np-album mono" id="np-album"></p>
+          <div class="np-time" id="np-time" hidden>
+            <span class="mono" id="np-pos">0:00</span>
+            <span class="np-bar"><b id="np-fill"></b></span>
+            <span class="mono" id="np-dur">0:00</span>
+          </div>
+          <a class="pill ghost np-link" id="np-link" href="https://www.last.fm/user/LunaClient" target="_blank" rel="noopener"><span data-roll="LunaClient on Last.fm">LunaClient on Last.fm</span></a>
+        </div>
+      </div>
+      <dl class="np-stats" id="np-stats" hidden>
+        <div><dt class="mono">Plays, all time</dt><dd id="st-total">—</dd></div>
+        <div><dt class="mono">Listening since</dt><dd id="st-since">—</dd></div>
+        <div><dt class="mono">Top artist, 7 days</dt><dd><a id="st-artist" target="_blank" rel="noopener">—</a><small class="mono" id="st-artist-n"></small></dd></div>
+        <div><dt class="mono">Top track, 7 days</dt><dd><a id="st-track" target="_blank" rel="noopener">—</a><small class="mono" id="st-track-n"></small></dd></div>
+      </dl>
+    </section>
+
+    <section class="section playlist" id="playlist" data-where="Playlist" aria-labelledby="playlist-title">
+      <h2 class="mono media-label" id="playlist-title" data-plants="band">Playlist</h2>
+      <div class="pl" id="pl">
+        <button class="pl-stack" id="pl-pull" type="button" aria-label="Pull a random song from the playlist">
+          <i class="pl-sleeve s1"></i><i class="pl-sleeve s2"></i><i class="pl-sleeve s3"></i><i class="pl-sleeve s4"></i><i class="pl-sleeve s5" id="pl-top"></i>
+          <span class="pl-sleeve pl-pick" id="pl-pick" aria-hidden="true"><b id="pl-pick-name"></b><small class="mono" id="pl-pick-by"></small></span>
+        </button>
+        <div class="pl-text">
+          <p class="pl-count"><b id="pl-n" data-n="1725">1,725</b><small class="mono">songs</small></p>
+          <p class="pl-name">i am music</p>
+          <p class="mono">My Apple Music playlist!</p>
+          <dl class="pl-stats">
+            <div><dt class="mono">Artists</dt><dd id="pl-artists">614</dd></div>
+            <div><dt class="mono">Hours</dt><dd id="pl-hours">103</dd></div>
+            <div><dt class="mono">Most songs by</dt><dd id="pl-top-artists">lexycat, tricot, toe</dd></div>
+            <div><dt class="mono">Mostly</dt><dd id="pl-genres">Alternative, Rock, Pop</dd></div>
+          </dl>
+          <div class="pl-draw">
+            <button class="pill pl-pull" id="pl-pull-btn" type="button"><span data-roll="Pull a record">Pull a record</span></button>
+            <p class="pl-result" id="pl-result" aria-live="polite"><span class="mono">Pull one out!</span></p>
+          </div>
+          <a class="pill ghost pl-go" href="https://music.apple.com/us/playlist/i-am-music/pl.u-06oxD4aFYDk827p" target="_blank" rel="noopener">Shuffle it in Apple Music <i aria-hidden="true">→</i></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section games" id="games" data-where="Games" aria-labelledby="games-title">
+      <h2 class="mono media-label" id="games-title" data-plants="band">Games I’ve played</h2>
+      <ol class="game-list" id="game-list">
+        <li data-app="553850" data-hours=""><span class="mono">01</span><span class="game-name">Helldivers 2</span><span class="game-hrs mono"></span></li>
+        <li data-app="3065800" data-hours=""><span class="mono">02</span><span class="game-name">Marathon</span><span class="game-hrs mono"></span></li>
+        <li data-app="548430" data-hours=""><span class="mono">03</span><span class="game-name">Deep Rock Galactic</span><span class="game-hrs mono"></span></li>
+        <li data-app="1091500" data-hours=""><span class="mono">04</span><span class="game-name">Cyberpunk 2077</span><span class="game-hrs mono"></span></li>
+        <li data-app="1144200" data-hours=""><span class="mono">05</span><span class="game-name">Ready or Not</span><span class="game-hrs mono"></span></li>
+        <li data-app="2406770" data-hours=""><span class="mono">06</span><span class="game-name">Bodycam</span><span class="game-hrs mono"></span></li>
+        <li data-app="2950790" data-art="e6c9e990560078611472e5dab98e79a405ed33f4/header" data-hours=""><span class="mono">07</span><span class="game-name">IRON NEST: Heavy Turret Simulator</span><span class="game-hrs mono"></span></li>
+        <li data-app="2778610" data-hours=""><span class="mono">08</span><span class="game-name">Over The Top: WWI</span><span class="game-hrs mono"></span></li>
+        <li data-app="292000" data-hours=""><span class="mono">09</span><span class="game-name">No More Room in Hell 2</span><span class="game-hrs mono"></span></li>
+        <li data-app="1127500" data-hours=""><span class="mono">10</span><span class="game-name">Mini Motorways</span><span class="game-hrs mono"></span></li>
+      </ol>
+    </section>
+  </main>
+
+  <div class="game-peek" id="game-peek" aria-hidden="true"><img alt=""></div>
+
+  <footer class="media-foot section" data-plants="band" data-plants-h="200">
+    <a class="pill ghost" href="/"><span data-roll="Back">Back</span></a>
+    <p class="mono">Made with ♥️ © 2026 Jamie</p>
+  </footer>
+
+  <div class="cursor" id="cursor" aria-hidden="true"><span id="cursor-label"></span></div>
+
+  <script src="/widget-config.js"></script>
+  <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" defer></script>
+  <script src="/next/home.js?v=11" defer></script>
+  <script src="/next/grid.js?v=1" defer></script>
+  <script src="/next/ambient.js?v=1" defer></script>
+  <script src="/next/toys.js?v=6" defer></script>
+  <script type="module" src="/next/plants.js?v=25"></script>
+  <script src="/next/media/media.js?v=10" defer></script>
+  <script src="/next/media/string.js?v=3" defer></script>
+</body>
+</html>

@@ -15,7 +15,62 @@
     ctx.bezierCurveTo(breadth*.36,-length*1.14,breadth,-length*.65,0,0);
   }
 
+  // Watercolor washes: pigment settles at the base and edges, the tip lifts toward paper.
+  const washes = new Map();
+  export function wash(hex) {
+    let w = washes.get(hex);
+    if (w) return w;
+    const n = parseInt(hex.slice(1, 7), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255];
+    const toward = (t, k) => 'rgb(' + c.map((v, i) => Math.round(v + (t[i] - v) * k)).join(',') + ')';
+    w = {
+      alpha: hex.length > 7 ? parseInt(hex.slice(7, 9), 16) / 255 : 1,
+      deep: toward([72, 37, 55], .32), base: hex.slice(0, 7),
+      light: toward([250, 238, 226], .45), edge: toward([72, 37, 55], .5)
+    };
+    washes.set(hex, w);
+    return w;
+  }
+
+  export function paintPetal(ctx, length, breadth, color, vein = '#623744') {
+    const w = wash(color);
+    ctx.save();
+    ctx.globalAlpha *= w.alpha;
+    petalPath(ctx, length, breadth);
+    const g = ctx.createLinearGradient(0, 0, breadth * .15, -length);
+    g.addColorStop(0, w.deep); g.addColorStop(.42, w.base); g.addColorStop(1, w.light);
+    ctx.fillStyle = g; ctx.fill();
+    const a = ctx.globalAlpha;
+    ctx.globalAlpha = a * .5; ctx.strokeStyle = w.edge; ctx.lineWidth = 1.1; ctx.stroke();
+    ctx.clip();
+    ctx.globalAlpha = a * .32; ctx.strokeStyle = w.light; ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(1, breadth * .3);
+    ctx.beginPath(); ctx.moveTo(breadth * .1, -length * .2);
+    ctx.quadraticCurveTo(breadth * .4, -length * .55, breadth * .05, -length * .88); ctx.stroke();
+    ctx.globalAlpha = a * .35; ctx.strokeStyle = vein; ctx.lineWidth = .6;
+    for (const offset of [-.4, 0, .3]) {
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(offset * breadth, -length * .4, offset * breadth * .8, -length * .84);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Soft stems: a faint wide wash under a fine ink line.
+  export function paintStem(ctx, width, draw, color = '#b59a72') {
+    ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = color;
+    ctx.globalAlpha *= .22; ctx.lineWidth = width * 3.2; draw(); ctx.stroke();
+    ctx.globalAlpha /= .22; ctx.lineWidth = width; draw(); ctx.stroke();
+    ctx.restore();
+  }
+
+  export function paintCenter(ctx, r, color = '#392130') {
+    const g = ctx.createRadialGradient(-r * .25, -r * .25, 0, 0, 0, r * 1.25);
+    g.addColorStop(0, '#6b3a4c'); g.addColorStop(.6, color); g.addColorStop(1, 'rgba(57,33,48,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.25, 0, 2 * Math.PI); ctx.fill();
+  }
+
   export function petal(ctx, length, breadth, color, ink = false) {
+    if (color && !ink) return paintPetal(ctx, length, breadth, color);
     petalPath(ctx, length, breadth);
     if (color) {ctx.fillStyle=color;ctx.fill();}
     ctx.strokeStyle=ink?'#c5a268':'#623744';ctx.lineWidth=.7;ctx.stroke();
@@ -30,8 +85,7 @@
     const p0=[f.root,height+30],p1=[f.root-30,300],p2=[f.x+35,f.y+64],p3=[f.x+wind,f.y];
     const a=mix(p0,p1,growth),b=mix(p1,p2,growth),c=mix(p2,p3,growth);
     const d=mix(a,b,growth),e=mix(b,c,growth),tip=mix(d,e,growth);
-    ctx.strokeStyle='#b59a72';ctx.lineWidth=1;
-    ctx.beginPath();ctx.moveTo(...p0);ctx.bezierCurveTo(...a,...d,...tip);ctx.stroke();
+    paintStem(ctx,1,()=>{ctx.beginPath();ctx.moveTo(...p0);ctx.bezierCurveTo(...a,...d,...tip);});
     if (growth < .04) return;
     ctx.save();ctx.translate(...tip);
     ctx.rotate(f.turn+Math.atan2(tip[1]-d[1],tip[0]-d[0])-Math.atan2(p3[1]-p2[1],p3[0]-p2[0]));
@@ -46,7 +100,7 @@
       if (!ink || pigment > 0) petal(ctx,f.r*(1+.1*Math.sin(i*3)),f.r*.55,color);
       ctx.restore();
     }
-    ctx.fillStyle='#392130';ctx.beginPath();ctx.arc(0,0,f.r*.13,0,2*Math.PI);ctx.fill();
+    paintCenter(ctx,f.r*.13);
     for(let i=0;i<10;i++){ctx.fillStyle='#e6c38a';ctx.fillRect(Math.cos(i*2.4)*Math.sqrt(i)*f.r*.05,Math.sin(i*2.4)*Math.sqrt(i)*f.r*.05,1,2);}
     ctx.restore();
   }

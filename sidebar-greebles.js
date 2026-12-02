@@ -13,6 +13,7 @@
   button.addEventListener('click', () => {
     clicks = Math.min(Number.MAX_SAFE_INTEGER, clicks + 1);
     total.textContent = clicks.toLocaleString();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) total.animate([{transform: 'translateY(-6px) scale(1.06)', opacity: .6}, {transform: 'none', opacity: 1}], {duration: 380, easing: 'cubic-bezier(.2,.75,.2,1)'});
     try { localStorage.setItem('lunarion-clicks', String(clicks)); } catch {}
   });
   note.addEventListener('input', () => {

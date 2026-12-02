@@ -3,7 +3,7 @@
   const buttons = [...document.querySelectorAll('[data-copy-embed]')];
   buttons.forEach(button => button.addEventListener('click', async () => {
     const embed = document.getElementById(button.dataset.copyEmbed);
-    const name = button.id === 'copy-lumi-garden' ? 'Garden' : 'Observatory';
+    const name = button.dataset.name || (button.id === 'copy-lumi-garden' ? 'Garden' : 'Observatory');
     buttons.forEach(other => { document.getElementById(other.dataset.copyEmbed).hidden = true; });
     try {
       await navigator.clipboard.writeText(embed.value);

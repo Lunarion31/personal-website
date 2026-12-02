@@ -1,0 +1,9 @@
+{
+  "logo": {
+    "type": "file-raw",
+    "source": "/Users/toaster/personal portfolio/terminal-art/lumi-flowers.ansi",
+    "padding": {
+      "right": 3
+    }
+  }
+}

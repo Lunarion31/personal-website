@@ -16,7 +16,7 @@ export function cleanTrack(value){
   if(!track.id||!track.name||!track.artist||!Number.isFinite(track.duration)||track.duration<0||track.duration>172800)throw Error('Invalid track fields');
   return track;
 }
-async function authorized(request,secret){
+export async function authorized(request,secret){
   if(typeof secret!=='string'||secret.length<32)return false;
   const header=request.headers.get('Authorization')||'';
   if(!header.startsWith('Bearer ')||header.length>512)return false;

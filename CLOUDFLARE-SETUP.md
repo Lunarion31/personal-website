@@ -37,3 +37,22 @@ The sidebar uses `/api/listening` for the latest track and `/api/music-stats` fo
 ## Cider publisher (optional replacement for Last.fm)
 
 See `cider-plugin/README.md` for the built plugin, publishing key, two-table music migration, and installation steps. The Worker serves Cider metadata and locally collected play counts when `MUSIC_SOURCE=cider`; otherwise it keeps using Last.fm. Cider must be running with sharing enabled for live playback. This does not import Last.fm history. The write-only publishing secret stays in Cider and the Worker, never the public site.
+
+## Guestbook
+
+The guestbook in the bottom row reads and writes through `/api/guestbook` on the same Worker and `VISITORS` database.
+
+1. In the D1 Console, run the SQL from `migrations/0003-guestbook.sql` (or `npx wrangler d1 execute lunarion-visitors --remote --config worker/wrangler.jsonc --file migrations/0003-guestbook.sql`).
+2. Add a Worker **secret** named `GUESTBOOK_KEY`: a random string of at least 32 characters, for example from `openssl rand -hex 32`. Until it is set, visitors can read the book but the form stays hidden.
+3. Deploy the Worker (`npx wrangler deploy --config worker/wrangler.jsonc --keep-vars`).
+
+Signatures appear immediately. Names are capped at 32 characters and messages at 280; links are refused; a hidden field catches simple bots; each visitor gets three signatures per ten minutes, and the whole book takes at most 40 an hour. No IP addresses are stored: rate limiting uses an HMAC of the address keyed with `GUESTBOOK_KEY` that changes every day.
+
+To hide an entry (use its `id` from `/api/guestbook`), or restore it with `"hidden": false`:
+
+```sh
+curl -X POST https://lunarion-widgets.theturtleinwater.workers.dev/api/guestbook/moderate \
+  -H "Authorization: Bearer $GUESTBOOK_KEY" -H "Content-Type: application/json" -d '{"id": 12}'
+```
+
+For local testing, `.claude/launch.json` has a `worker-local` entry that runs the Worker against a local copy of D1 with a throwaway key. Apply the migration locally first with `--local` instead of `--remote`.

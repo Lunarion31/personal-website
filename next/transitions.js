@@ -1,0 +1,40 @@
+// Page transitions (cross-document View Transitions; the CSS is in home.css). Between the home
+// page and the media page, the record and the "media" title morph into each other: the small
+// spinning disc in the home page's media band becomes the big record on the Listening card,
+// and the nav word becomes the page title. Everything else turns to dust (home.css).
+// Names are only handed out to elements that are on screen at the moment of the switch, so
+// nothing flies in from off the page. Browsers without the API just load the page.
+(() => {
+  const PAGES = {
+    '/': { disc: '#media-band .mb-disc', title: '.chrome-nav a[href="/next/media/"]' },
+    '/next/media/': { disc: '.np-disc', title: '#media-title' },
+  };
+  const page = url => { try { return PAGES[new URL(url, location.href).pathname] ? new URL(url, location.href).pathname : null; } catch { return null; } };
+  const visible = el => { const r = el.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+  const root = document.documentElement;
+
+  function name(here, there, transition) {
+    if (!here || !there || here === there) return;
+    const named = [];
+    for (const [key, vt] of [['disc', 'media-disc'], ['title', 'media-title']]) {
+      const el = document.querySelector(PAGES[here][key]);
+      if (el && visible(el)) { el.style.viewTransitionName = vt; named.push(el); }
+    }
+    root.classList.add('vt-morph');
+    const clear = () => { named.forEach(el => { el.style.viewTransitionName = ''; }); root.classList.remove('vt-morph'); };
+    transition.ready.catch(() => {});
+    transition.finished.then(clear, clear);   // an aborted transition rejects; just tidy up
+  }
+
+  // Leaving this page: name what's on screen before the browser takes its snapshot.
+  addEventListener('pageswap', e => {
+    if (!e.viewTransition) return;
+    name(page(location.href), page(e.activation?.entry?.url || ''), e.viewTransition);
+  });
+  // Arriving: name the matching elements before the first frame is drawn.
+  addEventListener('pagereveal', e => {
+    if (!e.viewTransition) return;
+    const from = navigation?.activation?.from?.url;
+    name(page(location.href), page(from || ''), e.viewTransition);
+  });
+})();

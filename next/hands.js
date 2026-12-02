@@ -1,0 +1,288 @@
+// The hero's two hands, after Michelangelo's The Creation of Adam.
+// Adam's hand is an engraving. God's hand is the same kind of engraving turned into a cloud of
+// particles that keeps crumbling: grains break off (mostly from the arm), drift away like dust
+// and quietly re-form. A fan from the bottom-left lifts flakes up and right. Hover near the gap and the crumbling stops, the dust gathers back into
+// a whole hand. It reaches during the entrance, then stays anchored on the open page.
+(() => {
+  const stage = document.getElementById('hands');
+  const hero = stage?.closest('.hero');
+  const img = document.getElementById('god-src');
+  if (!stage || !hero || !img) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const root = document.documentElement;
+
+  // God's engraving in stage fractions (fresco units: the stage is x 700–1900, y 560–860).
+  const BOX = { left: .54473, top: .20805, width: .37784, height: .65387 };
+  const INTRO_REACH = 22 / 1200;
+  const GAP = { x: (1342 - 700) / 1200, y: (728 - 560) / 300 };       // between the fingertips
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'dust';
+  canvas.setAttribute('aria-hidden', 'true');
+  const gl = canvas.getContext('webgl2', { premultipliedAlpha: false, antialias: false, alpha: true });
+  if (!gl) { stage.classList.add('no-dust'); return; }
+
+  const VERT = `#version 300 es
+in vec2 a_pos; in float a_alpha; in float a_size;
+uniform vec2 u_res; uniform float u_dpr;
+out float v_alpha;
+void main() {
+  vec2 c = a_pos / u_res * 2. - 1.;
+  gl_Position = vec4(c.x, -c.y, 0., 1.);
+  gl_PointSize = a_size * u_dpr;
+  v_alpha = a_alpha;
+}`;
+  const FRAG = `#version 300 es
+precision mediump float;
+in float v_alpha; uniform vec3 u_color; out vec4 o;
+void main() {
+  float d = length(gl_PointCoord - .5);
+  o = vec4(u_color, smoothstep(.5, .15, d) * v_alpha);
+}`;
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+  const prog = gl.createProgram();
+  try {
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  } catch (err) { console.warn('Dust off:', err); stage.classList.add('no-dust'); return; }
+  gl.useProgram(prog);
+  const U = n => gl.getUniformLocation(prog, n);
+  const u = { res: U('u_res'), dpr: U('u_dpr'), color: U('u_color') };
+
+  // Per grain: home (0–1 inside the engraving), offset from home (px), velocity, brightness,
+  // size, lifetime and age. state: 0 = part of the hand, 1 = crumbling away, 2 = re-forming.
+  // state 3 = obliterated by the blast, waiting for its turn (ret = time it returns) to rebuild slowly.
+  let N = 0, home, pos, vel, bright, size, life, age, state, attr, buf, ret, slow;
+
+  function sample() {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0);
+    const a = x.getImageData(0, 0, w, h).data;
+    const small = matchMedia('(max-width: 820px)').matches;
+    const want = small ? 16000 : 38000;
+    home = new Float32Array(want * 2); bright = new Float32Array(want); size = new Float32Array(want);
+    let n = 0, tries = 0;
+    while (n < want && tries < want * 60) {
+      tries++;
+      const px = Math.random() * w, py = Math.random() * h;
+      const al = a[((py | 0) * w + (px | 0)) * 4 + 3] / 255;   // the engraving's detail lives in its alpha
+      if (Math.random() > al) continue;
+      home[n * 2] = px / w; home[n * 2 + 1] = py / h;
+      bright[n] = .5 + .5 * al;
+      size[n] = (1.1 + Math.random() * 1.2) * (small ? 1.1 : 1);
+      n++;
+    }
+    N = n;
+    pos = new Float32Array(N * 2); vel = new Float32Array(N * 2);
+    life = new Float32Array(N); age = new Float32Array(N); state = new Uint8Array(N);
+    ret = new Float32Array(N); slow = new Uint8Array(N);
+    attr = new Float32Array(N * 4);
+    // Start scattered, so the hand gathers itself on load.
+    for (let i = 0; i < N; i++) {
+      state[i] = reduced ? 0 : 2; age[i] = 0; life[i] = .6 + Math.random() * 1.4;
+      if (!reduced) { pos[i * 2] = (Math.random() - .3) * 260; pos[i * 2 + 1] = (Math.random() - .5) * 160; }
+    }
+    buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, attr.byteLength, gl.DYNAMIC_DRAW);
+    const L = n => gl.getAttribLocation(prog, n);
+    gl.enableVertexAttribArray(L('a_pos')); gl.vertexAttribPointer(L('a_pos'), 2, gl.FLOAT, false, 16, 0);
+    gl.enableVertexAttribArray(L('a_alpha')); gl.vertexAttribPointer(L('a_alpha'), 1, gl.FLOAT, false, 16, 8);
+    gl.enableVertexAttribArray(L('a_size')); gl.vertexAttribPointer(L('a_size'), 1, gl.FLOAT, false, 16, 12);
+    hero.append(canvas);
+    stage.classList.add('has-dust');
+    raf = requestAnimationFrame(tick);
+  }
+
+  /* ---------- Pointer: reach when near the gap; blow grains away as it passes ---------- */
+  let mx = -1e4, my = -1e4, pvx = 0, pvy = 0, lastMove = 0, reachTarget = 0, reach = 0, touched = false, holdReach = false;
+  const gapPx = () => {
+    const s = stage.getBoundingClientRect(), h = hero.getBoundingClientRect();
+    return [s.left - h.left + GAP.x * s.width, s.top - h.top + GAP.y * s.height, s.width];
+  };
+  // On the landing nothing responds until the star is lit. Then an invisible zone around it marks
+  // the visitor as hooked: the hand leans in, and a click triggers the touch sequence.
+  const landing = () => root.classList.contains('pre');
+  const lit = () => root.classList.contains('spark-on');
+  const hooked = () => root.classList.contains('hooked');
+  hero.addEventListener('pointermove', e => {
+    if (landing() && !lit()) { mx = my = -1e4; pvx = pvy = 0; return; }
+    const h = hero.getBoundingClientRect();
+    const nx = e.clientX - h.left, ny = e.clientY - h.top, now = performance.now();
+    if (mx > -1e3 && now - lastMove < 80) {
+      const k = 1000 / Math.max(8, now - lastMove);
+      pvx = pvx * .5 + (nx - mx) * k * .5; pvy = pvy * .5 + (ny - my) * k * .5;   // pointer speed, px/s
+    }
+    mx = nx; my = ny; lastMove = now;
+    const [gx, gy, sw] = gapPx();
+    const d = Math.hypot(mx - gx, my - gy);
+    if (landing()) {
+      const inZone = d < Math.max(100, sw * .07);   // the hook radius
+      if (inZone && !hooked()) { root.classList.add('hooked'); dispatchEvent(new CustomEvent('hooked')); }
+      if (!holdReach) reachTarget = inZone ? .55 : 0;  // gather the dust without triggering the touch
+    } else if (!holdReach) {
+      reachTarget = 0;
+    }
+  }, { passive: true });
+  hero.addEventListener('pointerleave', () => { mx = my = -1e4; pvx = pvy = 0; if (!holdReach) reachTarget = 0; });
+  // The creation sequence can ask for the reach (keyboard), and for the blast.
+  addEventListener('hands-reach', () => { holdReach = true; reachTarget = 1; });
+  addEventListener('hands-release', () => { holdReach = false; reachTarget = 0; });
+  let blast = false;
+  addEventListener('creation-boom', () => { blast = true; });
+
+
+  /* ---------- Simulation ---------- */
+  let raf = 0, last = 0, visible = true;
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !raf && N) raf = requestAnimationFrame(tick); }).observe(hero);
+
+  function tick(now) {
+    raf = 0;
+    if (!visible) { last = 0; return; }
+    const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
+    const t = now / 1000;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const W = hero.clientWidth, H = hero.clientHeight;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+
+    const s = stage.getBoundingClientRect(), hr = hero.getBoundingClientRect();
+    reach += (reachTarget - reach) * (reachTarget ? .05 : .03);
+    const entering = landing() || root.classList.contains('forming') || root.classList.contains('boom');
+    const shift = entering ? -reach * INTRO_REACH * s.width : 0;
+    const bx = s.left - hr.left + BOX.left * s.width + shift, by = s.top - hr.top + BOX.top * s.height;
+    const bw = BOX.width * s.width, bh = BOX.height * s.height;
+    const decay = reduced ? 0 : entering ? 1 - reach : 1;
+    const unit = s.width / 1200;                                 // CSS px per fresco unit
+    // A stationary fan below the left edge aims through the underside of the hand.
+    const fanX=-W*.04, fanY=H*1.05;
+    const aimX=bx+bw*.42-fanX, aimY=by+bh*.58-fanY;
+    const aimLength=Math.hypot(aimX,aimY);
+    const windX=aimX/aimLength, windY=aimY/aimLength;
+    const fanPulse=.85+.22*Math.sin(t*1.3)+.14*Math.sin(t*2.7);
+    const airflow=1-Math.exp(-2.4*dt);
+
+
+    // The touch: a few sparks fly from the fingertip.
+    // On the landing, a touch only counts once the spark is lit.
+    const armed = landing() && lit();
+    if (reach > .93 && !touched && armed) {
+      touched = true;
+      dispatchEvent(new CustomEvent('hands-touch'));
+      for (let k = 0; k < 160; k++) {
+        const i = (Math.random() * N) | 0;
+        if (home[i * 2] > .08) continue;
+        state[i] = 1; age[i] = 0; life[i] = .5 + Math.random() * .7;
+        const a = Math.random() * Math.PI * 2;
+        vel[i * 2] = Math.cos(a) * 40 * unit - 30 * unit; vel[i * 2 + 1] = Math.sin(a) * 40 * unit;
+      }
+    }
+    if (reach < .5) touched = false;
+
+    // The blast obliterates the hand: every grain is thrown outward and burns out. Once the site
+    // has formed it rebuilds slowly, grain by grain, from the fingertip that touched Adam down the arm.
+    if (blast) {
+      blast = false;
+      const ox = bx, oy = by + .45 * bh;
+      for (let i = 0; i < N; i++) {
+        const hx = home[i * 2];
+        const gx = bx + hx * bw - ox, gy = by + home[i * 2 + 1] * bh - oy;
+        const d = Math.hypot(gx, gy) || 1, sp = (900 + Math.random() * 1800) * unit;
+        state[i] = 1; age[i] = 0; life[i] = .45 + Math.random() * .8;
+        vel[i * 2] = gx / d * sp + (Math.random() - .5) * 300 * unit; vel[i * 2 + 1] = gy / d * sp + (Math.random() - .5) * 300 * unit;
+        ret[i] = t + 2.8 + hx * 6 + Math.random() * 2.4;
+      }
+    }
+    // Is the pointer moving fast enough to blow grains loose?
+    pvx *= .9; pvy *= .9;
+    const gust = Math.hypot(pvx, pvy), blowing = !reduced && gust > 120 && reach < .8 && (!landing() || hooked());
+
+    for (let i = 0; i < N; i++) {
+      const hx = home[i * 2], hy = home[i * 2 + 1];
+      const ix = i * 2, iy = ix + 1;
+      if (state[i] === 0) {
+        // Lower-facing grains peel into a broad cone of air, in traveling patches.
+        const rx=bx+hx*bw-fanX, ry=by+hy*bh-fanY;
+        const along=rx*windX+ry*windY;
+        const across=Math.abs(rx*windY-ry*windX);
+        const exposure=Math.max(0,1-across/Math.max(1,along*.48));
+        const patch=.7+.3*Math.sin(hx*16+hy*9-t*2.2);
+        const rate=decay*exposure*fanPulse*patch*(.12+.45*hy*hy+.12*hx);
+        if (Math.random() < rate * dt) {
+          state[i] = 1; age[i] = 0; life[i] = 1.6 + Math.random() * 2.6;
+          const lift=(35+Math.random()*45)*unit;
+          vel[ix]=windX*lift+(Math.random()-.5)*14*unit;
+          vel[iy]=windY*lift+(Math.random()-.5)*14*unit;
+        } else if (!reduced) {
+          // A slight shimmer, and a spring back home.
+          pos[ix] += (Math.sin(t * 1.7 + i) * .12 - pos[ix]) * .12;
+          pos[iy] += (Math.cos(t * 1.3 + i * 1.7) * .12 - pos[iy]) * .12;
+        }
+      } else if (state[i] === 1) {
+        age[i] += dt;
+        const x = pos[ix], y = pos[iy];
+        // Air carries detached flakes diagonally upward, with a little crosswind.
+        if(ret[i]===0){
+          const curl=18*Math.sin(x*.012+y*.018+t*2+hx*8);
+          const speed=(80+45*fanPulse)*unit;
+          vel[ix]+=(windX*speed-windY*curl*unit-vel[ix])*airflow;
+          vel[iy]+=(windY*speed+windX*curl*unit-vel[iy])*airflow;
+        }else{
+          const drag=Math.exp(-.9*dt);
+          vel[ix]*=drag;vel[iy]*=drag;
+        }
+        pos[ix] += vel[ix] * dt; pos[iy] += vel[iy] * dt;
+        if (ret[i] > 0) { if (age[i] > life[i]) state[i] = 3; }   // obliterated: gone until its turn
+        else if (age[i] > life[i] || reach > .3) { state[i] = 2; age[i] = 0; life[i] = reach > .3 ? .35 + Math.random() * .4 : .9 + Math.random() * 1.2; }
+      } else if (state[i] === 3) {
+        if (t >= ret[i]) {
+          // Its turn: drift in from the dust and settle, slowly.
+          state[i] = 2; slow[i] = 1; ret[i] = 0; age[i] = 0; life[i] = 2.2 + Math.random() * 1.6;
+          const a = Math.random() * Math.PI * 2, r = (60 + Math.random() * 220) * unit * 3;
+          pos[ix] = Math.cos(a) * r + 60 * unit; pos[iy] = Math.sin(a) * r * .6;
+        }
+      } else {
+        // Re-forming: ease back home.
+        age[i] += dt;
+        const k = slow[i] ? .028 : reach > .3 ? .16 : .06;
+        pos[ix] -= pos[ix] * k; pos[iy] -= pos[iy] * k;
+        if (age[i] > life[i]) { state[i] = 0; slow[i] = 0; }
+      }
+
+      // A moving pointer blows grains loose, carrying them along its path like a gust.
+      const px = bx + hx * bw + pos[ix], py = by + hy * bh + pos[iy];
+      if (blowing && (state[i] === 0 || (state[i] === 2 && !slow[i]))) {
+        const dx = px - mx, dy = py - my, d2 = dx * dx + dy * dy, R = 64;
+        if (d2 < R * R && Math.random() < (1 - Math.sqrt(d2) / R) * Math.min(1, gust / 900) * .5) {
+          state[i] = 1; age[i] = 0; life[i] = 1.2 + Math.random() * 2;
+          const sp = .35 + Math.random() * .5;
+          vel[ix] = pvx * sp + (Math.random() - .5) * 60 * unit; vel[iy] = pvy * sp + (Math.random() - .5) * 60 * unit;
+        }
+      }
+
+      // Brightness: crumbling grains fade out, re-forming ones fade in; the cut end of the arm stays soft.
+      let al = bright[i] * Math.min(1, (1 - hx) * 6);
+      if (state[i] === 1) al *= Math.max(0, 1 - age[i] / life[i]) * .9;
+      else if (state[i] === 3) al = 0;
+      else if (state[i] === 2) al *= slow[i] ? Math.min(1, age[i] / life[i]) ** 1.5 : Math.min(1, .25 + age[i] / Math.max(.2, life[i]));
+      const o = i * 4;
+      attr[o] = px; attr[o + 1] = py; attr[o + 2] = al; attr[o + 3] = size[i];
+    }
+
+    const dark = root.dataset.theme === 'dark' || root.classList.contains('pre');
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    if (dark) gl.blendFunc(gl.SRC_ALPHA, gl.ONE); else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform2f(u.res, W, H);
+    gl.uniform1f(u.dpr, dpr);
+    gl.uniform3fv(u.color, dark ? [.95, .94, .91] : [.1, .1, .085]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, attr);
+    gl.drawArrays(gl.POINTS, 0, N);
+    raf = requestAnimationFrame(tick);
+  }
+
+  if (img.complete && img.naturalWidth) sample(); else img.addEventListener('load', sample, { once: true });
+})();

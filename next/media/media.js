@@ -1,0 +1,241 @@
+// Media page: the "Listening" card. Reads /api/listening (Last.fm, or Cider when it's publishing)
+// and /api/music-stats, the same endpoints the home page uses. The record slides out of its
+// sleeve and spins while something is playing; with Cider there's a live position too.
+(() => {
+  const api = (window.LUNARION_API_BASE || '').replace(/\/+$/, '');
+  const $ = id => document.getElementById(id);
+  const np = $('np'), stateText = $('np-state-text'), trackEl = $('np-track'), artist = $('np-artist'), album = $('np-album');
+  const art = $('np-art'), cover = $('np-cover'), link = $('np-link'), label = $('np-label');
+  const time = $('np-time'), pos = $('np-pos'), dur = $('np-dur'), fill = $('np-fill');
+  if (!np) return;
+  if (!api) { stateText.textContent = 'Not connected right now.'; return; }
+
+  const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  const ago = s => {
+    const diff = s - Date.now() / 1000;
+    for (const [unit, size] of [['day', 86400], ['hour', 3600], ['minute', 60]]) if (Math.abs(diff) >= size) return relative.format(Math.round(diff / size), unit);
+    return 'just now';
+  };
+  const num = n => Number.isSafeInteger(n) ? n.toLocaleString('en-US') : null;
+  const clock = v => { v = Math.floor(Math.max(0, v)); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; };
+  const safe = (url, fallback) => { try { const u = new URL(url); return u.protocol === 'https:' ? u.href : fallback; } catch { return fallback; } };
+  const artOk = url => { try { const u = new URL(url); return u.protocol === 'https:' && (['lastfm.freetls.fastly.net', 'lastfm-img.freetls.fastly.net'].includes(u.hostname) || u.hostname.endsWith('.mzstatic.com')); } catch { return false; } };
+  const setRoll = (el, text) => { const r = el.querySelector('.roll'); if (r) r.querySelectorAll('span').forEach(s => { s.textContent = text; }); else el.textContent = text; };
+
+  let playback = null;    // { position, duration, updatedAt, playing } when the source reports them
+  function paintTime() {
+    if (!playback) { time.hidden = true; return; }
+    time.hidden = false;
+    const extra = playback.playing ? Math.min(600, Math.max(0, Date.now() / 1000 - playback.updatedAt)) : 0;
+    const at = Math.min(playback.duration, playback.position + extra);
+    pos.textContent = clock(at); dur.textContent = clock(playback.duration);
+    fill.style.width = (at / playback.duration * 100).toFixed(2) + '%';
+  }
+  setInterval(() => { if (!document.hidden) paintTime(); }, 1000);
+
+  // The last track that loaded is kept in this browser, so if the music can't be reached the
+  // card still shows what was last playing instead of an empty sleeve.
+  const KEEP = 'jamie-last-track';
+  const remember = track => { try { localStorage.setItem(KEEP, JSON.stringify(track)); } catch {} };
+  const recall = () => { try { return JSON.parse(localStorage.getItem(KEEP)); } catch { return null; } };
+
+  async function listening() {
+    let track;
+    try {
+      const response = await fetch(api + '/api/listening', { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw Error();
+      ({ track } = await response.json());
+      if (track) remember(track);
+    } catch {
+      track = recall();
+      if (!track) { stateText.textContent = 'Can’t reach the music right now.'; return; }
+      track = { ...track, nowPlaying: false, position: null };   // old news: don't spin or tick
+    }
+    paint(track);
+  }
+
+  function paint(track) {
+      np.classList.add('is-loaded');
+      if (!track) { stateText.textContent = 'Nothing played lately.'; np.classList.remove('is-playing'); return; }
+      np.classList.toggle('is-playing', !!track.nowPlaying);
+      const when = Number.isSafeInteger(track.scrobbledAt) && track.scrobbledAt > 0 ? ` · ${ago(track.scrobbledAt)}` : '';
+      stateText.textContent = track.nowPlaying ? 'Playing now' : `Last listened to${when}`;
+      trackEl.textContent = track.name || '';
+      artist.textContent = track.artist || '';
+      album.textContent = track.album || '';
+      const href = safe(track.url, 'https://www.last.fm/user/LunaClient');
+      cover.href = href;
+      cover.setAttribute('aria-label', `${track.name} by ${track.artist}`);
+      link.href = href;
+      setRoll(link, /music\.apple\.com/.test(href) ? 'Open in Apple Music' : 'Open on Last.fm');
+      if (track.image && artOk(track.image)) {
+        if (art.getAttribute('src') !== track.image) art.src = track.image;
+        art.alt = track.album ? `${track.album} cover` : 'Album cover';
+        art.hidden = false;
+        label.style.backgroundImage = `url("${track.image}")`;
+        const top = $('pl-top'); if (top && !$('pl')?.classList.contains('has-pick')) { top.style.backgroundImage = `url("${track.image}")`; top.classList.add('has-art'); }
+      } else { art.hidden = true; label.style.backgroundImage = ''; }
+      playback = Number.isFinite(track.duration) && track.duration > 0 && Number.isFinite(track.position)
+        ? { position: track.position, duration: track.duration, updatedAt: track.updatedAt || Date.now() / 1000, playing: !!track.nowPlaying } : null;
+      paintTime();
+  }
+
+  async function stats() {
+    try {
+      const response = await fetch(api + '/api/music-stats', { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw Error();
+      const d = await response.json();
+      $('st-total').textContent = num(d.scrobbles) ?? '—';
+      $('st-since').textContent = Number.isSafeInteger(d.registeredAt) && d.registeredAt > 0 ? String(new Date(d.registeredAt * 1000).getUTCFullYear()) : '—';
+      for (const [key, v] of [['artist', d.topArtist], ['track', d.topTrack]]) {
+        const a = $('st-' + key), n = $(`st-${key}-n`);
+        a.textContent = v?.name || 'Nothing this week';
+        if (v?.url) a.href = safe(v.url, '#'); else a.removeAttribute('href');
+        const plays = num(v?.plays);
+        n.textContent = v ? [key === 'track' && v.artist ? v.artist : '', plays ? `${plays} ${v.plays === 1 ? 'play' : 'plays'}` : ''].filter(Boolean).join(' · ') : '';
+      }
+      $('np-stats').hidden = false;
+    } catch {}
+  }
+
+  // Playlist card. playlist.json comes from scripts/build-playlist.py (song, artist, album, year
+  // only). It fills in the totals, then "Pull a record" drops a random song onto the stack.
+  const pl = $('pl'), count = $('pl-n');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function rollCount() {
+    const target = Number(count.dataset.n) || 0;
+    if (still || !('IntersectionObserver' in window)) { count.textContent = target.toLocaleString('en-US'); return; }
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now(), D = 1400;
+      const step = now => {
+        const k = Math.min(1, (now - t0) / D);
+        count.textContent = Math.round(target * (1 - Math.pow(1 - k, 4))).toLocaleString('en-US');
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }, { threshold: .4 });
+    io.observe(count);
+  }
+  if (pl) {
+    let tracks = [], covers = [], last = -1, busy = false, current = null;
+    const back = ['s1', 's2', 's3', 's4', 's5'].map(c => pl.querySelector('.' + c));  // back to front
+    const cover = (t, size = 300) => {
+      const p = covers[t?.[4]];
+      return typeof p === 'string' && /^[a-z0-9-]+\.mzstatic\.com\/image\/thumb\/[^\s"'()]+$/.test(p) ? `https://${p}/${size}x${size}bb.jpg` : '';
+    };
+    const wear = (el, url) => { el.style.backgroundImage = url ? `url("${url}")` : ''; el.classList.toggle('has-art', !!url); };
+    const load = url => new Promise(done => { if (!url) return done(); const im = new Image(); im.onload = im.onerror = done; im.src = url; setTimeout(done, 1500); });
+    const result = $('pl-result'), pick = $('pl-pick');
+    const list = a => a.map(([n]) => n).join(', ');
+    fetch('/next/media/playlist.json').then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+      tracks = Array.isArray(d.tracks) ? d.tracks : [];
+      covers = Array.isArray(d.art) ? d.art : [];
+      // The back four sleeves get random covers from the playlist.
+      const withArt = tracks.filter(t => cover(t));
+      for (let k = 0; k < 4 && withArt.length; k++) wear(back[k], cover(withArt.splice(Math.floor(Math.random() * withArt.length), 1)[0]));
+      if (Number.isSafeInteger(d.count)) count.dataset.n = d.count;
+      if (Number.isSafeInteger(d.artists)) $('pl-artists').textContent = d.artists.toLocaleString('en-US');
+      if (Number.isSafeInteger(d.hours)) $('pl-hours').textContent = d.hours.toLocaleString('en-US');
+      if (d.topArtists?.length) $('pl-top-artists').textContent = list(d.topArtists);
+      if (d.topGenres?.length) $('pl-genres').textContent = list(d.topGenres);
+      result.firstElementChild.textContent = `Pull one of the ${(d.count || tracks.length).toLocaleString('en-US')} at random.`;
+    }).catch(() => {}).finally(rollCount);
+
+    function pull() {
+      if (!tracks.length || busy) return;
+      let i; do { i = Math.floor(Math.random() * tracks.length); } while (tracks.length > 1 && i === last);
+      last = i;
+      const track = tracks[i], [name, artist, album, year] = track, art = cover(track, 600);
+      const show = () => {
+        // The last record you pulled goes onto the stack, and everything behind it moves back one.
+        if (current) {
+          for (let k = 0; k < 4; k++) wear(back[k], back[k + 1].classList.contains('has-art') ? back[k + 1].style.backgroundImage.slice(5, -2) : '');
+          wear(back[4], current);
+        }
+        current = art;
+        $('pl-pick-name').textContent = name;
+        $('pl-pick-by').textContent = [artist, year || ''].filter(Boolean).join(', ');
+        pick.className = 'pl-sleeve pl-pick v' + (i % 4);
+        wear(pick, art);
+        pl.style.setProperty('--tilt', (Math.random() * 8 - 4).toFixed(1) + 'deg');
+        const a = document.createElement('a');
+        a.href = 'https://music.apple.com/us/search?term=' + encodeURIComponent(`${name} ${artist}`);
+        a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = name;
+        const by = document.createElement('span');
+        by.className = 'mono';
+        by.textContent = ` by ${artist}${album ? `, from ${album}` : ''}`;
+        result.replaceChildren(a, by);
+        pl.classList.remove('is-pulling');
+        pl.classList.add('has-pick');
+        busy = false;
+      };
+      busy = true;
+      const ready = load(art);
+      if (pl.classList.contains('has-pick') && !still) { pl.classList.add('is-pulling'); Promise.all([ready, new Promise(r => setTimeout(r, 200))]).then(show); }
+      else ready.then(show);
+    }
+    $('pl-pull').addEventListener('click', pull);
+    $('pl-pull-btn').addEventListener('click', pull);
+  }
+
+  // Games: Steam art per row. Mouse: one card follows the pointer, eased, tilting with its speed.
+  const games = $('game-list'), peek = $('game-peek');
+  if (games) {
+    const steam = (li, kind) => `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${li.dataset.app}/${kind || li.dataset.art || 'library_600x900'}.jpg`;
+    for (const li of games.children) {
+      const h = Number(li.dataset.hours);
+      if (h > 0) li.querySelector('.game-hrs').textContent = `${h.toLocaleString('en-US')} h`;
+      const im = document.createElement('img');
+      im.className = 'game-thumb'; im.alt = ''; im.loading = 'lazy'; im.src = steam(li);
+      li.insertBefore(im, li.children[1]);
+    }
+    // Hours come live from Steam through the Worker (cached for an hour); rows with no hours stay clean.
+    const rows = [...games.children];
+    fetch(`${api}/api/steam-hours?apps=${rows.map(li => li.dataset.app).join(',')}`, { signal: AbortSignal.timeout(10000) })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(({ hours }) => {
+        for (const li of rows) {
+          const h = hours?.[li.dataset.app];
+          if (Number.isSafeInteger(h) && h > 0) li.querySelector('.game-hrs').textContent = `${h.toLocaleString('en-US')} h`;
+        }
+      }).catch(() => {});
+    const fine = matchMedia('(hover: hover) and (pointer: fine)');
+    if (peek && fine.matches) {
+      const img = peek.querySelector('img');
+      [...games.children].forEach(li => { const p = new Image(); p.src = steam(li); });  // warm the cache
+      let x = 0, y = 0, tx = 0, ty = 0, raf = 0, active = null;
+      const tick = () => {
+        const dx = tx - x; x += dx * .18; y += (ty - y) * .18;
+        const tilt = still ? 0 : Math.max(-14, Math.min(14, dx * .12));
+        peek.style.transform = `translate(${x}px, ${y - peek.offsetHeight / 2}px) rotate(${tilt}deg)`;
+        raf = (active || Math.abs(dx) > .5) ? requestAnimationFrame(tick) : 0;
+      };
+      games.addEventListener('pointermove', e => {
+        const li = e.target.closest('li');
+        // Sit just past the end of the name so it never covers what you're pointing at.
+        const end = li ? li.querySelector('.game-name').getBoundingClientRect().right + 32 : 0;
+        tx = Math.min(Math.max(e.clientX + 28, end), innerWidth - peek.offsetWidth - 16); ty = e.clientY;
+        if (li && li !== active) {
+          if (!active) { x = tx; y = ty; }
+          active = li;
+          const src = steam(li);
+          if (img.getAttribute('src') !== src) {
+            img.classList.add('swap');
+            setTimeout(() => { img.src = src; img.classList.remove('swap'); }, peek.classList.contains('on') ? 90 : 0);
+          }
+          peek.classList.add('on');
+        }
+        if (!raf) raf = requestAnimationFrame(tick);
+      });
+      games.addEventListener('pointerleave', () => { active = null; peek.classList.remove('on'); });
+      addEventListener('scroll', () => { if (active) { active = null; peek.classList.remove('on'); } }, { passive: true });
+    }
+  }
+
+  window.lunarionListening = { reload: () => Promise.all([listening(), stats()]) };
+  listening(); stats();
+  setInterval(() => { if (!document.hidden) listening(); }, 60000);
+})();

@@ -1,1 +1,19 @@
-{ "functions": { "api/contact.js": { "maxDuration": 10 } } }
+{
+  "functions": {
+    "api/contact.js": {
+      "maxDuration": 10
+    }
+  },
+  "redirects": [
+    {
+      "source": "/next",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/next/",
+      "destination": "/",
+      "permanent": false
+    }
+  ]
+}

@@ -1,11 +1,12 @@
-import { petal } from './garden-intro-art.js';
+import { petal, paintCenter } from './garden-intro-art.js?v=5';
 
 const root = document.documentElement;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let moving = false;
+const curtainArtwork=new Map();
 
-function animateCurtain(opening, onSkip = () => {}, onSweep = () => {}) {
-  const canvas = document.createElement('canvas');
+function animateCurtain(opening, onSkip = () => {}, onSweep = () => {}, previousCanvas) {
+  const canvas = previousCanvas || document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2147483647';
   document.body.append(canvas);
@@ -23,7 +24,9 @@ function animateCurtain(opening, onSkip = () => {}, onSweep = () => {}) {
   const fieldHeight = rows * spacing;
   const travel = (height + fieldHeight) / 2 + 3 * spacing;
   const colors = ['#bb797b', '#d2958c', '#e1aaa0', '#ac6a76'];
-  const sprites = colors.map((_, variant) => {
+  const artworkKey=[width,height,ratio].join(':');
+  const cached=curtainArtwork.get(artworkKey);
+  const sprites = cached?.sprites || colors.map((_, variant) => {
     const sprite = document.createElement('canvas');
     sprite.width = sprite.height = Math.ceil(spacing * 2.4 * ratio);
     const brush = sprite.getContext('2d');
@@ -34,8 +37,7 @@ function animateCurtain(opening, onSkip = () => {}, onSweep = () => {}) {
       brush.rotate(2 * Math.PI / 7);
       petal(brush, size * (1 + .08 * Math.sin(i)), size * .55, colors[(variant + i % 3) % 4]);
     }
-    brush.fillStyle = '#482537';
-    brush.beginPath(); brush.arc(0, 0, size * .13, 0, Math.PI * 2); brush.fill();
+    paintCenter(brush, size * .13, '#482537');
     for (let i = 0; i < 8; i++) {
       brush.fillStyle = '#e6c38a';
       brush.fillRect(Math.cos(i * 2.4) * Math.sqrt(i) * size * .037,
@@ -43,7 +45,7 @@ function animateCurtain(opening, onSkip = () => {}, onSweep = () => {}) {
     }
     return sprite;
   });
-  const leaves=['#789b70','#9bb68a','#5c8366'].map(color=>{
+  const leaves=cached?.leaves || ['#789b70','#9bb68a','#5c8366'].map(color=>{
     const leaf=document.createElement('canvas');
     leaf.width=leaf.height=Math.ceil(spacing*.9*ratio);
     const brush=leaf.getContext('2d');
@@ -67,7 +69,11 @@ function animateCurtain(opening, onSkip = () => {}, onSweep = () => {}) {
     brush.stroke();
     return leaf;
   });
-  const start = performance.now();
+  if(!cached){
+    curtainArtwork.clear();
+    curtainArtwork.set(artworkKey,{sprites,leaves});
+  }
+  let start, lastFrame;
   return new Promise(resolve => {
     let poses=[], blastStart=null;
     function skip(event){
@@ -84,6 +90,17 @@ function animateCurtain(opening, onSkip = () => {}, onSweep = () => {}) {
       resolve(canvas);
     }
     function draw(now) {
+      start ??= now;
+      if(document.hidden){
+        if(lastFrame!==undefined)start+=now-lastFrame;
+        if(blastStart!==null && lastFrame!==undefined)blastStart+=now-lastFrame;
+        lastFrame=now;requestAnimationFrame(draw);return;
+      }
+      if(lastFrame!==undefined && now-lastFrame>150){
+        start+=now-lastFrame;
+        if(blastStart!==null)blastStart+=now-lastFrame;
+      }
+      lastFrame=now;
       if(blastStart!==null){
         const u=Math.min(1,(now-blastStart)/260);
         ctx.clearRect(0,0,width,height);
@@ -133,9 +150,11 @@ function animateCurtain(opening, onSkip = () => {}, onSweep = () => {}) {
         }
         for (const edge of [0, fieldHeight]) {
           const direction = edge ? 1 : -1;
+          const x=(col + .3 * Math.sin(progress * 8 + col)) * spacing;
+          const y=top + edge + lag + direction * spacing * (1.3 + .5 * Math.cos(col));
+          poses.push({x,y,size:spacing*.32,color:colors[col%colors.length],turn:col+progress*6,spin:1.5});
           ctx.save();
-          ctx.translate((col + .3 * Math.sin(progress * 8 + col)) * spacing,
-                        top + edge + lag + direction * spacing * (1.3 + .5 * Math.cos(col)));
+          ctx.translate(x,y);
           ctx.rotate(col + progress * 6);
           petal(ctx, spacing * .32, spacing * .16, colors[col % colors.length]);
           ctx.restore();
@@ -145,7 +164,7 @@ function animateCurtain(opening, onSkip = () => {}, onSweep = () => {}) {
       if (time < 1) requestAnimationFrame(draw);
       else complete();
     }
-    draw(start);
+    draw(performance.now());
   });
 }
 
@@ -175,26 +194,41 @@ const pageSelector='.site,.buttons-section,.right-sidebar,.site-footer,.page-con
 const pages=new Map();
 let currentPath=location.pathname;
 pages.set(currentPath,{nodes:[...document.body.children].filter(node=>node.matches(pageSelector)),title:document.title});
+const pageRequests=new Map();
 const loadedScripts=new Set([...document.scripts].map(script=>script.src).filter(Boolean));
 
-async function preparePage(url){
+function preparePage(url){
+  if(pages.has(url.pathname))return Promise.resolve(pages.get(url.pathname));
+  if(!pageRequests.has(url.pathname)){
+    pageRequests.set(url.pathname,fetchPage(url).catch(error=>{
+      pageRequests.delete(url.pathname);throw error;
+    }));
+  }
+  return pageRequests.get(url.pathname);
+}
+async function fetchPage(url){
   if(pages.has(url.pathname))return pages.get(url.pathname);
   const response=await fetch(url.pathname,{signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw new Error('Page unavailable');
   const doc=new DOMParser().parseFromString(await response.text(),'text/html');
   const styles=[...doc.querySelectorAll('link[rel=stylesheet]')];
+  const pendingStyles=[];
   await Promise.all(styles.map(style=>{
     const href=new URL(style.getAttribute('href'),url).href;
     if([...document.styleSheets].some(sheet=>sheet.href===href))return;
     return new Promise((resolve,reject)=>{
-      const link=document.createElement('link');link.rel='stylesheet';link.href=href;
+      const link=document.createElement('link');link.rel='stylesheet';link.href=href;link.media='not all';
+      pendingStyles.push(link);
       link.onload=resolve;link.onerror=reject;document.head.append(link);
     });
   }));
-  for(const style of doc.head.querySelectorAll('style')){
+  const inlineStyles=[...doc.head.querySelectorAll('style')];
+  const installInlineStyles=()=>{
+  for(const style of inlineStyles){
     const copy=document.createElement('style');copy.textContent=style.textContent;document.head.append(copy);
   }
-  const page={nodes:[...doc.body.children].filter(node=>node.matches(pageSelector)).map(node=>document.importNode(node,true)),title:doc.title,
+  };
+  const page={installStyles:()=>{pendingStyles.forEach(link=>{link.media='all'})},installInlineStyles,nodes:[...doc.body.children].filter(node=>node.matches(pageSelector)).map(node=>document.importNode(node,true)),title:doc.title,
     scripts:[...doc.body.querySelectorAll('script[src]')].map(script=>({src:new URL(script.getAttribute('src'),url).href,type:script.type}))};
   pages.set(url.pathname,page);
   return page;
@@ -203,6 +237,10 @@ async function preparePage(url){
 async function mountPage(page,url,fade=false){
   dispatchEvent(new Event('garden-route-leave'));
   for(const node of pages.get(currentPath).nodes)node.remove();
+  if(page.installStyles){
+    await page.installStyles();page.installInlineStyles();
+    delete page.installStyles;delete page.installInlineStyles;
+  }
   if(fade)for(const node of page.nodes)node.style.opacity="0";
   for(const node of page.nodes)document.body.insertBefore(node,document.getElementById('night-garden'));
   document.title=page.title;currentPath=url.pathname;
@@ -222,12 +260,12 @@ async function mountPage(page,url,fade=false){
 }
 
 // A fixed pixel pattern dissolves in place rather than dimming whole elements.
-const dissolveMasks=Array.from({length:25},(_,step)=>{
+const dissolveMasks=Array.from({length:65},(_,step)=>{
   let path='';
-  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+  for(let y=0;y<24;y++)for(let x=0;x<24;x++){
     const hash=((x*374761393+y*668265263)^(x*y*1274126177))>>>0;
     const threshold=((hash^(hash>>>13))>>>0)%256;
-    if(threshold < step/24*256)path+='M'+x*6+' '+y*6+'h6v6h-6z';
+    if(threshold < step/64*256)path+='M'+x*4+' '+y*4+'h4v4h-4z';
   }
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><path fill="white" d="'+path+'"/></svg>';
   return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
@@ -240,7 +278,7 @@ function stagePieces(page,opening){
   function sweep(edge){
     for(const record of records){
       const passed=Math.max(0,Math.min(1,(edge-record.top+30)/220));
-      const step=Math.round((opening?passed:1-passed)*24);
+      const step=Math.round((opening?passed:1-passed)*64);
       if(step===record.step)continue;
       record.step=step;
       record.node.style.maskImage=dissolveMasks[step];
@@ -301,8 +339,8 @@ async function navigatePage(href,push=true){
       const opening=animateCurtain(true,()=>{
         rebuilding.restore();
         fading=fadeContent(result.page);
-      },rebuilding.sweep);
-      cover?.remove();cover=null;
+      },rebuilding.sweep,cover);
+      cover=null;
       const reveal=await opening;reveal.remove();
       if(fading)await fading;
       rebuilding.restore();
@@ -316,6 +354,14 @@ async function navigatePage(href,push=true){
     clearing?.restore();rebuilding?.restore();
     cover?.remove();moving=false;
   }
+}
+
+// Load route markup and styles while visitors approach a destination.
+for(const name of ['pointerover','focusin']){
+  document.addEventListener(name,event=>{
+    const link=event.target.closest('a[data-flower-curtain]');
+    if(link)preparePage(new URL(link.href)).catch(()=>{});
+  });
 }
 
 document.addEventListener('click',event=>{

@@ -3,7 +3,8 @@
   "main": "index.mjs",
   "compatibility_date": "2026-10-21",
   "vars": {
-    "ALLOWED_ORIGINS": "https://lunarion31.dev,https://www.lunarion31.dev,https://personal-website-nu-seven-56.vercel.app,https://lunarion31.github.io,http://127.0.0.1:4174"
+    "MUSIC_SOURCE": "cider",
+    "ALLOWED_ORIGINS": "https://lunarion31.dev,https://www.lunarion31.dev,https://personal-website-nu-seven-56.vercel.app,https://lunarion31.github.io,http://127.0.0.1:4174,http://localhost:4174"
   },
   "d1_databases": [
     {

@@ -1,0 +1,325 @@
+// Greenery: Poly Haven CC0 scans (fern, calathea, two wildflowers) growing in "beds" pinned to
+// page elements. Mark an element with data-plants:
+//   data-plants="band"     a strip of plants growing up from just above its top edge,
+//                          thick at the two ends and thinner across the middle (section headers)
+//   data-plants="corners"  two clumps at its bottom corners (the hero)
+//   data-plants="ceiling"  clumps hanging down from its top edge in the two top corners (the hero)
+//   data-plants-avoid=".a, .b"  fixed elements (the header) the leaves fade out around, so text stays readable
+//   data-plants="cover"    plants rooted at data-plants-root (or just below the element) growing up
+//                          over it (the name board; front layer only)
+//   data-plants="creep"    like cover, but the plants grow in as it scrolls into view (the footer name)
+//   data-plants="floor"    a bed across its whole width, rooted just below its bottom edge and
+//                          clipped to its box (contact cards; front layer only)
+//   data-plants-layer="front"  draw this bed on a second canvas above the page content, for
+//                          beds inside opaque areas like the footer
+//   data-plants-fill=".85" fill in a band's thin middle (0..1), and plant it closer together
+//   data-plants-h="180"    how tall the bed grows, in px (optional)
+//   data-plants-sink="30"  push the roots down past the edge, so an opaque element hides them
+// One fixed WebGPU canvas sits behind the page content and follows the beds as you scroll.
+// It falls back to WebGL2 and stays off on touch, small screens and Save-Data, and it waits
+// for the landing to finish before it appears. Soft finish: depth of field, a gentle glow, a
+// warm grade and film grain.
+import * as THREE from 'three/webgpu';
+import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, pass, mix, luminance, max } from 'three/tsl';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { film } from 'three/addons/tsl/display/FilmNode.js';
+
+const BASE = '/assets/plants/';
+const MODELS = [                       // weight = how often it's picked
+  { id: 'fern_02', weight: 14 },
+  { id: 'calathea_orbifolia_01', weight: 9 },
+  { id: 'flower_ursinia', weight: 6 },
+  { id: 'flower_empodium', weight: 6 },
+];
+const REF = .4;                        // a 0.4 m plant fills the bed's full height
+
+const root = document.documentElement;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const skip = matchMedia('(pointer: coarse)').matches || innerWidth < 760 || navigator.connection?.saveData;
+const all = [...document.querySelectorAll('[data-plants]')];
+const layers = [all.filter(el => el.dataset.plantsLayer !== 'front'), all.filter(el => el.dataset.plantsLayer === 'front')];
+
+if (!skip && all.length) {
+  // Wait for the landing (root.pre) to finish, then for a quiet moment.
+  const ready = () => !root.classList.contains('pre');
+  // Hold off until any page transition has played out (about 1.3 s), then wait for a quiet moment.
+  const start = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => layers.forEach((beds, front) => { if (beds.length) grow(beds, !!front).catch(e => console.warn('plants:', e)); }), { timeout: 1500 }), 1300);
+  if (ready()) start();
+  else new MutationObserver((_, mo) => { if (ready()) { mo.disconnect(); start(); } }).observe(root, { attributes: true, attributeFilter: ['class'] });
+}
+
+async function grow(beds, front) {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'plants-canvas' + (front ? ' front' : '');
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.append(canvas);
+
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));   // 2x cost 3x the frame time in the hero for little visible gain under the blur
+  renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  await renderer.init();
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 1, .05, 20);
+  camera.position.set(0, 0, 1.6);
+
+  const [sky, ...gltfs] = await Promise.all([
+    new HDRLoader().loadAsync(BASE + 'sky_1k.hdr'),
+    ...MODELS.map(m => new GLTFLoader().loadAsync(`${BASE}${m.id}/${m.id}.gltf`)),
+  ]);
+  sky.mapping = THREE.EquirectangularReflectionMapping;
+  scene.environment = sky;
+
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+  sun.position.set(-1.2, 1.6, 1.4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 4;
+  sun.shadow.bias = -.0004;
+  Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 1.2, bottom: -1.2, near: .1, far: 6 });
+  scene.add(sun);
+
+  // Every variant of every model, stood on the origin, with a cut-out leaf material and wind.
+  const variants = [];
+  gltfs.forEach((gltf, mi) => {
+    const list = [];
+    gltf.scene.traverse(o => { if (o.isMesh) list.push(o); });
+    for (const src of list) {
+      const geo = src.geometry.clone();
+      geo.computeBoundingBox();
+      const b = geo.boundingBox, height = b.max.y - b.min.y;
+      geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+      const s = src.material;
+      const mat = new THREE.MeshStandardNodeMaterial({
+        map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap,
+        aoMap: s.aoMap, side: THREE.DoubleSide, alphaTest: .5, transparent: false,
+      });
+      mat.envMapIntensity = .9;
+      if (!reduced) {
+        const h = positionLocal.y.div(float(height)).clamp(0, 1);
+        const phase = float(instanceIndex).mul(1.7);
+        const sway = sin(time.mul(.9).add(phase)).mul(.6).add(sin(time.mul(2.1).add(phase.mul(.5))).mul(.15));
+        mat.positionNode = positionLocal.add(vec3(sway.mul(h.mul(h)).mul(height * .08), 0, sway.mul(h).mul(height * .03)));
+      }
+      variants.push({ model: mi, geo, mat, mesh: null, plants: [] });
+    }
+  });
+  const byModel = MODELS.map((_, mi) => variants.filter(v => v.model === mi));
+  const totalWeight = MODELS.reduce((a, m) => a + m.weight, 0);
+
+  let seed = 7;
+  const rand = (a = 0, b = 1) => a + (((seed = (seed * 16807) % 2147483647) - 1) / 2147483646) * (b - a);
+  const pick = () => {
+    let w = rand(0, totalWeight), mi = 0;
+    while (w > MODELS[mi].weight) w -= MODELS[mi++].weight;
+    const list = byModel[mi];
+    return list[Math.floor(rand(0, list.length))];
+  };
+
+  // Plants per bed. u is 0..1 across the element; bands favour the ends but keep a thin middle.
+  function plant() {
+    seed = 7;
+    for (const v of variants) { v.plants = []; if (v.mesh) { scene.remove(v.mesh); v.mesh.dispose(); v.mesh = null; } }
+    beds.forEach((el, bi) => {
+      const kind = el.dataset.plants, box = el.getBoundingClientRect(), w = box.width;
+      const fill = Number(el.dataset.plantsFill) || 0;   // data-plants-fill: how full a band's middle is, 0..1
+      const count = Math.round(w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 26 : kind === 'creep' ? 22 : kind === 'ceiling' ? 16 : 20));
+      for (let k = 0; k < count; k++) {
+        let u = rand();
+        if (kind === 'corners') u = u < .5 ? Math.pow(u * 2, 1.7) * .2 : 1 - Math.pow((1 - u) * 2, 1.7) * .2;
+        else if (kind === 'floor') u = .03 + u * .94;
+        else if (kind === 'cover') u = -.06 + u * 1.12;
+        else if (kind === 'creep') u = -.03 + u * 1.06;
+        else if (kind === 'ceiling') u = u < .5 ? u * .56 : 1 - (1 - u) * .56;   // the outer 28% each side
+        else {
+          const edge = 1 - Math.min(u, 1 - u) * 2;
+          if (rand() > Math.max(fill, .3 + .7 * Math.pow(edge, 1.5))) continue;
+        }
+        const edge = 1 - Math.min(u, 1 - u) * 2;
+        if (kind === 'ceiling') { pick().plants.push({ bed: bi, u, z: rand(-.4, .2), k: rand(.55, 1) * (.45 + edge * .55), ry: rand(0, 6.283) }); continue; }
+        if (kind === 'creep') { pick().plants.push({ bed: bi, u, z: rand(-.3, .2), k: rand(.4, .95), ry: rand(0, 6.283), wait: rand(0, 1), g: 0 }); continue; }
+        if (kind === 'cover') { const word = u < .66;
+          if (u < .16) continue;   // nothing in front of the first tile, so the j stays clear   // keep it low under the letters of 'jamie'
+          pick().plants.push({ bed: bi, u, z: rand(-.3, .2), k: word ? rand(.32, .55) : rand(.55, 1), ry: rand(0, 6.283) }); continue; }
+        pick().plants.push({ bed: bi, u, z: rand(-.4, .25), k: rand(.55, 1) * (kind === 'corners' ? 1 : .55 + edge * .45), ry: rand(0, 6.283) });
+      }
+    });
+    for (const v of variants) {
+      if (!v.plants.length) continue;
+      v.mesh = new THREE.InstancedMesh(v.geo, v.mat, v.plants.length);
+      v.mesh.castShadow = v.mesh.receiveShadow = true;
+      v.mesh.frustumCulled = false;
+      v.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      scene.add(v.mesh);
+    }
+    stringUp();
+  }
+
+  // Fairy lights: loose warm motes floating among the hanging and corner leaves, each on its
+  // own slow drift. They live in the same scene, so a few of them light the leaves near them
+  // and the glow pass blooms them. Brightest in dark mode.
+  const glowU = uniform(3);
+  const twinkle = sin(time.mul(1.6).add(float(instanceIndex).mul(2.39))).mul(.22)
+    .add(sin(time.mul(.37).add(float(instanceIndex).mul(5.1))).mul(.12)).add(.86);
+  const bulbMat = new THREE.MeshBasicNodeMaterial();
+  bulbMat.colorNode = vec3(1, .62, .28).mul(glowU).mul(twinkle);
+  let motes = [], bulbs = null, lamps = [];
+  function stringUp() {
+    if (bulbs) { scene.remove(bulbs); bulbs.dispose(); }
+    lamps.forEach(l => scene.remove(l)); lamps = [];
+    motes = [];
+    beds.forEach((el, bi) => {
+      const kind = el.dataset.plants;
+      if (!(kind === 'creep' || ((kind === 'ceiling' || kind === 'corners') && el.closest('.hero')))) return;   // the hero and the footer name
+      const creep = kind === 'creep';
+      for (let k = 0, n = creep ? 26 : 18; k < n; k++) {
+        const side = k & 1, a = creep ? rand(0, .5) : rand(.01, .26);
+        motes.push({ bed: bi, hang: kind === 'ceiling', u: side ? 1 - a : a, v: rand(.1, .6), z: rand(-.15, .15),
+          ax: rand(8, 22), ay: rand(6, 16), fx: rand(.05, .14), fy: rand(.06, .17), p: rand(0, 6.283), q: rand(0, 6.283) });
+      }
+    });
+    if (!motes.length) return;
+    bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), bulbMat, motes.length);
+    bulbs.frustumCulled = false;
+    bulbs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(bulbs);
+    for (let i = 0; i < motes.length; i += 6) { const l = new THREE.PointLight(0xffa04a, 0, .22, 2); l.mote = i; lamps.push(l); scene.add(l); }
+  }
+  function hangLights(rects, dark) {
+    if (!bulbs) return;
+    glowU.value = dark ? 4.2 : 1.8;
+    const t = reduced ? 0 : performance.now() / 1000;
+    motes.forEach((m, i) => {
+      const b = rects[m.bed];
+      if (!b.on || (b.grow ?? 1) < .6) { bulbs.setMatrixAt(i, hidden); return; }   // the footer's come on once its plants are up
+      const sx = b.r.left + m.u * b.r.width + Math.sin(t * m.fx * 6.283 + m.p) * m.ax;
+      const sy = (m.hang ? b.base + m.v * b.h : b.base - m.v * b.h * .8) + Math.sin(t * m.fy * 6.283 + m.q) * m.ay;
+      const halfH = (camera.position.z - m.z) * tan;
+      dummy.position.set((sx / W * 2 - 1) * halfH * camera.aspect, -(sy / H * 2 - 1) * halfH, m.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(3 / H * 2 * halfH);
+      dummy.updateMatrix(); bulbs.setMatrixAt(i, dummy.matrix);
+    });
+    for (const l of lamps) {
+      const lb = rects[motes[l.mote].bed], on = lb.on && (lb.grow ?? 1) >= .6;
+      bulbs.getMatrixAt(l.mote, mtx); l.position.setFromMatrixPosition(mtx).z += .03;
+      l.intensity = on ? (dark ? .5 : .15) : 0;
+    }
+    bulbs.instanceMatrix.needsUpdate = true;
+  }
+  const mtx = new THREE.Matrix4();
+
+  // Place every plant on its bed's edge as it sits on screen right now.
+  const dummy = new THREE.Object3D(), hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  let W = 0, H = 0, clip = '';
+  function place() {
+    const rects = beds.map(el => {
+      const r = el.getBoundingClientRect(), kind = el.dataset.plants;
+      const h = Number(el.dataset.plantsH) || (kind === 'corners' ? 280 : kind === 'floor' ? r.height * .36 : kind === 'cover' ? r.height * 1.25 : kind === 'creep' ? r.height * .7 : 170);
+      const sink = Number(el.dataset.plantsSink) || 0;
+      const rootEl = (kind === 'cover' || kind === 'creep') && el.dataset.plantsRoot ? el.closest(el.dataset.plantsRoot) : null;
+      if (rootEl) return { r, h, base: rootEl.getBoundingClientRect().bottom + 4, hang: false, cover: true,
+        grow: kind === 'creep' ? Math.min(1, Math.max(0, (H - r.top) / (r.height * 1.1))) : 1, on: r.bottom + 200 > 0 && r.top - 200 < H };
+      const base = (kind === 'corners' ? r.bottom : kind === 'floor' ? r.bottom + 2 : kind === 'ceiling' ? r.top - 8 : r.top - 10) + sink;
+      const hang = kind === 'ceiling';
+      return { r, h, base, hang, on: hang ? base + h * 1.4 > 0 && base - 40 < H : base + 40 > 0 && base - h * 1.4 < H };
+    });
+    if (front) {
+      // Clip to the boxes (1 px in from the border), so roots and stray leaves stay inside.
+      const d = rects.map(({ r, cover, base, h }) => cover
+        ? `M${r.left - 140} ${base - h * 1.3}H${r.right + 140}V${base}H${r.left - 140}Z`
+        : `M${r.left + 1} ${r.top + 1}H${r.right - 1}V${r.bottom - 1}H${r.left + 1}Z`).join('');
+      if (d !== clip) canvas.style.clipPath = `path('${clip = d}')`;
+    }
+    let any = false;
+    for (const v of variants) {
+      if (!v.mesh) continue;
+      v.plants.forEach((p, i) => {
+        const b = rects[p.bed];
+        if (!b.on) { v.mesh.setMatrixAt(i, hidden); return; }
+        any = true;
+        const d = camera.position.z - p.z, halfH = d * tan, halfW = halfH * camera.aspect;
+        const sx = b.r.left + p.u * b.r.width;
+        dummy.position.set((sx / W * 2 - 1) * halfW, -(b.base / H * 2 - 1) * halfH, p.z);
+        const rz = b.hang ? Math.PI : 0;   // hanging plants grow down
+        dummy.rotation.set(0, p.ry, rz);
+        let k = p.k;
+        if (p.wait !== undefined) {
+          // Grows in as the bed comes into view, each plant a little after the last; stays grown.
+          p.g = Math.max(p.g, Math.min(1, p.g + (reduced ? 1 : .012), Math.max(0, b.grow * 1.6 - p.wait * .6)));
+          if (p.g < .01) { v.mesh.setMatrixAt(i, hidden); return; }
+          k *= 1 - (1 - p.g) ** 3;
+        }
+        dummy.scale.setScalar(b.h / H * 2 * halfH * k / REF);
+        dummy.updateMatrix();
+        v.mesh.setMatrixAt(i, dummy.matrix);
+      });
+      v.mesh.instanceMatrix.needsUpdate = true;
+    }
+    hangLights(rects, root.dataset.theme === 'dark');
+    return any;
+  }
+
+  function size() {
+    W = innerWidth; H = innerHeight;
+    renderer.setSize(W, H, false);
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+  }
+  // Soft holes in the canvas around fixed text named by data-plants-avoid, so leaves fade out
+  // around the header instead of covering it.
+  const avoidSel = [...new Set(beds.map(el => el.dataset.plantsAvoid).filter(Boolean))].join(',');
+  function holes() {
+    if (!avoidSel) return;
+    const m = document.createElement('canvas'); m.width = W; m.height = H;
+    const g = m.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'destination-out';
+    g.filter = 'blur(14px)';
+    for (const a of document.querySelectorAll(avoidSel)) {
+      const b = a.getBoundingClientRect();
+      if (!b.width || b.top > H * .5) continue;
+      g.beginPath(); g.roundRect(b.left - 22, b.top - 18, b.width + 44, b.height + 36, 18); g.fill();
+    }
+    const url = `url(${m.toDataURL()})`;
+    canvas.style.maskImage = canvas.style.webkitMaskImage = url;
+    canvas.style.maskSize = canvas.style.webkitMaskSize = '100% 100%';
+  }
+  size(); plant(); holes();
+  document.fonts?.ready.then(holes);
+  let resizeT = 0;
+  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { size(); plant(); holes(); }, 200); });
+
+  // Finishing pass. The effects write an opaque background, so alpha is rebuilt from the
+  // plants' coverage plus the brightness of the blur and glow around them.
+  const post = new THREE.PostProcessing(renderer);
+  const scenePass = pass(scene, camera);
+  const color = scenePass.getTextureNode('output');
+  const soft = dof(color, scenePass.getViewZNode(), uniform(1.5), uniform(.55), uniform(front ? .8 : 1.3));
+  const glow = bloom(soft, .22, .4, .72);
+  let rgb = soft.rgb.add(glow.rgb);
+  rgb = mix(vec3(luminance(rgb)), rgb, 1.15).mul(vec3(1.05, 1.0, .92));
+  const alpha = max(color.a, luminance(rgb).mul(4)).clamp(0, 1);
+  const grained = film(vec4(rgb, 1), float(.14)).rgb;
+  post.outputNode = vec4(grained.mul(alpha.greaterThan(.001).select(float(1), float(0))), alpha);
+
+  let shown = false, wasEmpty = false;
+  renderer.setAnimationLoop(() => {
+    if (document.hidden) return;
+    const any = place();
+    if (!any && wasEmpty) return;          // nothing on screen: draw one empty frame, then rest
+    wasEmpty = !any;
+    const dark = root.dataset.theme === 'dark';
+    sun.intensity = dark ? 1.4 : 2.4;
+    renderer.toneMappingExposure = dark ? .75 : 1;
+    post.render();
+    if (!shown) { shown = true; requestAnimationFrame(() => canvas.classList.add('on')); }
+  });
+}

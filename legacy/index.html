@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4eddf" />
+    <meta
+      name="description"
+      content="Jamie, also known as Lunarion."
+    />
+    <title>Lunarion ☾</title>
+    <link rel="canonical" href="https://www.lunarion31.dev/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Lunarion" />
+    <meta property="og:title" content="Lunarion ☾" />
+    <meta property="og:description" content="chimken samdwich" />
+    <meta property="og:url" content="https://www.lunarion31.dev/" />
+    <meta property="og:image" content="https://www.lunarion31.dev/assets/lunarion-observatory.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Lunarion. A hilltop observatory, a shooting star, a UFO, and a ringed planet in a burgundy sky." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Lunarion ☾" />
+    <meta name="twitter:description" content="chimken samdwich" />
+    <meta name="twitter:image" content="https://www.lunarion31.dev/assets/lunarion-observatory.png" />
+    <meta name="twitter:image:alt" content="Lunarion. A hilltop observatory, a shooting star, a UFO, and a ringed planet in a burgundy sky." />
+    <link rel="icon" type="image/svg+xml" href="/assets/lunarion-mark.svg?v=2" />
+    <script>try { if (localStorage.getItem('lunarion-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch {}</script>
+    <script>
+      try {
+        const arrival=Number(sessionStorage.getItem('flower-curtain-arrival'));
+        sessionStorage.removeItem('flower-curtain-arrival');
+        const returning=performance.getEntriesByType('navigation')[0]?.type==='back_forward' && history.state?.flowerReturn;
+        if ((returning || Date.now()-arrival<15000) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          document.documentElement.classList.add('curtain-arrival');
+          setTimeout(()=>document.documentElement.classList.remove('curtain-arrival'),2500);
+        }
+      } catch {}
+    </script>
+    <style>.curtain-arrival:not(.curtain-ready) body::after{content:'';position:fixed;inset:0;background:var(--paper);z-index:2147483646;pointer-events:none}</style>
+    <script src="/intro-boot.js?v=4"></script>
+    <link rel="stylesheet" href="/intro.css?v=12" />
+    <link rel="preload" href="/assets/fonts/geist-mono-regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/simple.css" />
+    <link rel="stylesheet" href="/editorial.css?v=garden-29" />
+    <link rel="stylesheet" href="/site-charms.css" />
+    <link rel="stylesheet" href="/ascii-mode.css?v=15" />
+    <link rel="stylesheet" href="/painted.css?v=26" />
+    <script type="module" src="/flower-curtain.js?v=13"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#about">Skip to content</a>
+    <div class="site">
+      <div class="security-banner" role="note">
+        <span>This site does not use PHP and its TLS certificates use ECDSA P-384 signatures.</span>
+      </div>
+      <header>
+        <a class="wordmark" href="/"
+          >lunarion<span aria-hidden="true"> ☾</span></a
+        >
+        <p>I wasted 10MB of Cloudflare's storage for this site.</p>
+<div class="site-charm charm-cd"><div class="disc-stage"><button id="disc" class="disc" type="button" aria-label="Spin the CD" aria-describedby="disc-help"><span class="disc-grooves" aria-hidden="true"></span><span class="disc-label" aria-hidden="true">lumi</span><span class="disc-hole" aria-hidden="true"></span></button></div><p id="disc-help">Flick to spin. Move across it to catch the light.</p></div>
+      </header>
+      <div class="layout">
+        <aside>
+          <nav aria-label="On this page" class="section-nav">
+            <h2>around here</h2>
+            <a href="#about" aria-current="location">about me</a>
+            <a href="#hobbies">hobbies</a>
+            <a href="#languages">languages</a>
+            <a href="#setup">my setup</a>
+            <a href="#contact">contact me</a>
+            <a href="#buttons">buttons</a>
+          </nav>
+          <section class="sidebar-widget music-widget" aria-labelledby="listening-title">
+            <div class="music-heading"><h2 id="listening-title">last listening to</h2><span id="playing-indicator" class="playing-indicator" aria-label="Currently playing" hidden><i></i><i></i><i></i><i></i><i></i></span></div>
+            <a class="music-sleeve" id="listening-cover-link" href="https://www.last.fm/user/LunaClient" aria-label="View LunaClient on Last.fm">
+              <span class="music-record" aria-hidden="true"><span>lumi</span></span>
+              <span class="music-cover"><span class="music-cover-fallback" aria-hidden="true">♫</span><img id="listening-art" width="112" height="112" alt="" hidden></span>
+            </a>
+            <p class="listening-track" id="listening-track"><a href="https://www.last.fm/user/LunaClient">LunaClient on Last.fm</a></p>
+            <p class="widget-detail music-artist" id="listening-detail">Fetching the latest track…</p>
+            <p class="music-album" id="listening-album" hidden></p>
+            <p class="music-scrobbled" id="listening-scrobbled" hidden></p>
+            <div class="music-timeline" id="music-timeline" hidden><progress id="music-progress" max="1" value="0" aria-label="Playback position"></progress><span id="music-position">0:00</span><span id="music-duration">0:00</span></div>
+            <div class="music-stats" id="music-stats" hidden>
+              <dl class="music-totals"><div><dd id="music-total">—</dd><dt id="music-total-label">scrobbles</dt></div><div><dd id="music-since">—</dd><dt id="music-since-label">listening since</dt></div></dl>
+              <h3>on repeat · last 7 days</h3>
+              <div class="music-favorite"><span>top artist</span><a id="music-top-artist" href="https://www.last.fm/user/LunaClient/library/artists">—</a><small id="music-artist-plays"></small></div>
+              <div class="music-favorite"><span>top track</span><a id="music-top-track" href="https://www.last.fm/user/LunaClient/library/tracks">—</a><small id="music-track-plays"></small></div>
+            </div>
+            <p class="music-stats-message" id="music-stats-message" role="status">Loading listening stats…</p>
+          </section>
+
+          <section
+            class="sidebar-widget visitor-widget"
+            aria-labelledby="visitor-title"
+          >
+            <h2 id="visitor-title">visits to this site</h2>
+            <p
+              class="visitor-digits"
+              aria-label="Visitor counter not connected yet"
+            >
+              — — — — —
+            </p>
+            <p class="widget-detail">
+              A little counter for this corner of the web.
+            </p>
+          </section>
+          <section class="sidebar-widget" aria-labelledby="clock-title">
+            <h2 id="clock-title">new york time</h2>
+            <time id="sidebar-clock" class="sidebar-clock">—:—</time>
+            <p class="widget-detail" id="sidebar-date"></p>
+          </section>
+          <section class="sidebar-widget" aria-labelledby="switches-title">
+            <h2 id="switches-title">a little secret</h2>
+            <p class="cheat-code-hint"><button type="button" class="cheat-code-toggle" aria-expanded="false" aria-controls="touch-code-pad">cheat codes enabled</button></p>
+            <div id="touch-code-pad" hidden role="group" aria-label="Enter a cheat code">
+              <button type="button" data-code-key="ArrowUp" aria-label="Up">↑</button>
+              <button type="button" data-code-key="ArrowDown" aria-label="Down">↓</button>
+              <button type="button" data-code-key="ArrowLeft" aria-label="Left">←</button>
+              <button type="button" data-code-key="ArrowRight" aria-label="Right">→</button>
+              <button type="button" data-code-key="b">B</button>
+              <button type="button" data-code-key="a">A</button>
+            </div>
+          </section>
+        </aside>
+        <main id="about">
+          <section aria-labelledby="hello">
+            <h1 id="hello">Hi, I’m Jamie!</h1>
+            <p>I’m a software engineering major with a crippling addiction to computers.</p>
+          </section>
+          <nav id="hobbies" class="destination-shelf" aria-label="Explore Jamie’s site">
+            <svg class="spot-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+              <filter id="pen-wobble" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.6"/></filter>
+              <filter id="wash-bleed" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="3" seed="8" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="9"/><feGaussianBlur stdDeviation=".6"/></filter>
+            </defs></svg>
+            <a href="/hobbies/" data-flower-curtain><svg class="spot" viewBox="0 0 120 100" aria-hidden="true" focusable="false">
+              <path class="spot-wash" d="M30 70 C22 52 40 36 62 30 C82 24 104 22 106 38 C108 54 88 60 70 66 C52 72 36 82 30 70 Z"/>
+              <g class="spot-ink">
+                <path d="M23.4 54.6 L90.6 20.8 L97.4 35.2 L28.6 65.4 Z"/>
+                <ellipse cx="94" cy="28" rx="3" ry="8" transform="rotate(-25.2 94 28)"/>
+                <path d="M47 42.7 L52.6 54.9 M77.2 27.5 L83.6 41.3"/>
+                <path d="M24.7 57.3 L17.5 60.7 L20.1 66.1 L27.3 62.7"/>
+                <circle cx="58" cy="51" r="3"/>
+                <path d="M58 54 L38 92 M58 54 L60 94 M58 54 L84 92"/>
+                <path class="spot-fine" d="M18 10 a9 9 0 1 0 8 14 a7 7 0 1 1 -8 -14 Z"/>
+                <path class="spot-fine" d="M42 10 v6 M39 13 h6 M104 70 v5 M101.5 72.5 h5 M8 40 v4 M6 42 h4"/>
+              </g>
+            </svg><span>Hobbies <i aria-hidden="true">→</i></span></a>
+            <a href="/projects/" data-flower-curtain><svg class="spot" viewBox="0 0 120 100" aria-hidden="true" focusable="false">
+              <path class="spot-wash" d="M30 30 C40 12 74 10 90 22 C104 32 116 48 108 68 C100 84 70 80 52 78 C34 76 22 52 30 30 Z"/>
+              <g class="spot-ink">
+                <rect x="34" y="14" width="52" height="56" rx="4"/>
+                <rect x="41" y="21" width="38" height="28" rx="2"/>
+                <path class="spot-fine" d="M46 29 l4 3 l-4 3 M53 36 h6"/>
+                <path d="M58 60 h16"/>
+                <path d="M38 70 l-4 10 h52 l-4 -10"/>
+                <rect x="26" y="84" width="68" height="9" rx="2"/>
+                <path class="spot-fine" d="M31 88.5 h58" stroke-dasharray="2.5 2"/>
+                <path d="M95 70 h14 l-2 12 h-10 Z"/>
+                <path class="spot-fine" d="M102 70 C97 61 93 59 91 52 M102 70 C105 61 110 57 115 55 M102 70 C101 62 103 56 102 49"/>
+              </g>
+            </svg><span>Projects <i aria-hidden="true">→</i></span></a>
+            <a href="/media/" data-flower-curtain><svg class="spot" viewBox="0 0 120 100" aria-hidden="true" focusable="false">
+              <path class="spot-wash" d="M22 40 C28 22 52 16 70 24 C90 32 112 44 110 66 C108 86 80 90 58 88 C36 86 16 60 22 40 Z"/>
+              <g class="spot-ink">
+                <rect x="22" y="30" width="13" height="56"/>
+                <rect x="36" y="22" width="11" height="64"/>
+                <path d="M48 86 L58 86 L74 34 L65 31 Z"/>
+                <path class="spot-fine" d="M22 38 h13 M22 78 h13 M36 30 h11 M36 76 h11 M51.5 74 l9 2.6"/>
+                <circle cx="92" cy="66" r="20"/>
+                <circle class="spot-fine" cx="92" cy="66" r="14"/>
+                <circle cx="92" cy="66" r="5.5"/>
+                <circle class="spot-fine" cx="92" cy="66" r="1"/>
+                <path d="M12 86.5 H114"/>
+              </g>
+            </svg><span>Media shelf <i aria-hidden="true">→</i></span></a>
+          </nav>
+          <section class="about-section" id="languages" aria-labelledby="languages-title">
+            <div class="site-charm charm-pinwheel"><div class="pinwheel-stage" id="pinwheel-stage"><span class="pinwheel-stick" aria-hidden="true"></span><button id="pinwheel" class="pinwheel" type="button" aria-label="Spin the pinwheel"><span class="vane"></span><span class="vane"></span><span class="vane"></span><span class="vane"></span><span class="pin" aria-hidden="true"></span></button></div><p>Wave your cursor past it, or give it a tap.</p></div>
+            <h2 id="languages-title">languages I know</h2>
+            <ul class="language-list">
+              <li>Python</li>
+              <li>Rust</li>
+              <li>JavaScript</li>
+              <li>HTML</li>
+              <li>CSS</li>
+              <li>TypeScript</li>
+              <li>Bash</li>
+            </ul>
+          </section>
+          <section class="about-section" id="setup" aria-labelledby="setup-title">
+<div class="site-charm charm-lamp"><button class="lava-lamp" id="lava-lamp" type="button" aria-label="Change the lava lamp glow"><span class="lamp-cap" aria-hidden="true"></span><span class="lamp-glass" aria-hidden="true"><span class="lava"><i></i><i></i><i></i><i></i><i></i></span></span><span class="lamp-base" aria-hidden="true"></span></button><p id="lava-caption" aria-live="polite">Rose glow · tap to change</p></div>
+            <h2 id="setup-title">my setup</h2>
+            <article class="setup-machine">
+              <svg class="setup-sketch" viewBox="0 0 160 100" aria-hidden="true" focusable="false">
+                <path class="spot-wash" d="M38 22 C52 6 104 4 122 18 C138 30 136 62 120 72 C100 84 56 80 40 70 C26 60 26 34 38 22 Z"/>
+                <g class="spot-ink">
+                  <rect x="34" y="10" width="92" height="60" rx="4"/>
+                  <rect x="40" y="16" width="80" height="48" rx="1.5"/>
+                  <rect class="spot-fine" x="74" y="16" width="12" height="3" rx="1.5"/>
+                  <path class="spot-fine" d="M46 28 h22 M46 34 h36 M52 40 h24 M52 46 h16 M46 52 h28"/>
+                  <path d="M34 70 h92"/>
+                  <path d="M22 74 h116 l-7 9 h-102 Z"/>
+                  <rect class="spot-fine" x="66" y="76" width="28" height="4" rx="1"/>
+                </g>
+              </svg>
+              <h3>MacBook Pro (Ugh yes I know, I'm a disgusting consumerist)</h3>
+              <dl class="setup-specs">
+                <dt>chip</dt><dd>Apple M5 Pro</dd>
+                <dt>memory</dt><dd>24 GB unified memory</dd>
+                <dt>display</dt><dd>Liquid Retina XDR · ProMotion up to 120 Hz</dd>
+                <dt>ports</dt><dd>3× Thunderbolt 5, HDMI, SDXC, MagSafe 3, headphone jack</dd>
+              </dl>
+            </article>
+            <article class="setup-machine">
+              <svg class="setup-sketch" viewBox="0 0 160 100" aria-hidden="true" focusable="false">
+                <path class="spot-wash" d="M58 14 C70 4 98 6 108 18 C118 32 116 70 106 84 C96 96 66 94 56 82 C46 68 46 26 58 14 Z"/>
+                <g class="spot-ink">
+                  <rect x="56" y="8" width="48" height="82" rx="3"/>
+                  <path class="spot-fine" d="M62 14 v62 M66 14 v62 M70 14 v62 M74 14 v62 M78 14 v62 M82 14 v62 M86 14 v62 M90 14 v62 M94 14 v62 M98 14 v62"/>
+                  <path d="M60 80 h40"/>
+                  <circle cx="92" cy="85" r="2"/>
+                  <path class="spot-fine" d="M66 85 h14"/>
+                  <path d="M62 90 v4 M98 90 v4"/>
+                </g>
+              </svg>
+              <h3>Desktop</h3>
+              <dl class="setup-specs">
+                <dt>cpu</dt><dd>Intel Core i9-12900K · 16 cores</dd>
+                <dt>gpu</dt><dd>Gigabyte WINDFORCE OC RTX 4070 Ti · 12 GB</dd>
+                <dt>memory</dt><dd>32 GB G.Skill Ripjaws S5 · DDR5-6000 CL36</dd>
+                <dt>storage</dt><dd>Samsung 980 Pro · 2 TB NVMe SSD</dd>
+                <dt>case</dt><dd>Fractal Design North</dd>
+                <dt>os</dt><dd>Windows 11 Pro</dd>
+                <dt>board</dt><dd>Asus PRIME Z790-V WIFI</dd>
+                <dt>cooler</dt><dd>Noctua NH-U12A chromax.black</dd>
+                <dt>power</dt><dd>MSI MAG A750GL PCIE5 · 750 W · 80+ Gold</dd>
+                <dt>fan</dt><dd>Noctua P12 redux-1700 PWM · 120 mm</dd>
+              </dl>
+            </article>
+          </section>
+          <section class="about-section" id="contact" aria-labelledby="contact-title">
+<div class="site-charm charm-jar"><button id="firefly-jar" class="firefly-jar" type="button" aria-label="Scatter the fireflies"><span class="jar-lid" aria-hidden="true"></span><span class="jar-glass" aria-hidden="true"><span id="fireflies" class="fireflies"></span></span></button><p>Tap the glass and watch them scatter.</p></div>
+            <h2 id="contact-title">contact me</h2>
+            <ul class="contact-list">
+              <li><strong>Bluesky:</strong> <a href="https://bsky.app/profile/lunarion31.bsky.social">lunarion31.bsky.social</a></li>
+              <li><strong>Twitter:</strong> <a href="https://x.com/Lunarion21">lunarion21</a></li>
+              <li><strong>Matrix:</strong> <a href="https://matrix.to/#/@lnrin:matrix.org">@lnrin:matrix.org</a></li>
+              <li><strong>Email:</strong> <a href="mailto:lunarion@horsefucker.org">lunarion@horsefucker.org</a></li>
+              <li><strong>Secondary Email:</strong> <a href="mailto:lunarion31@gmail.com">lunarion31@gmail.com</a></li>
+              <li><strong>Business:</strong> <a href="mailto:contact@lunarion31.dev">contact@lunarion31.dev</a></li>
+              <li><strong>Signal:</strong> <a href="https://signal.me/#eu/27DSIxguyICM7_q32VJmRf4IYaS4UyNBkmRyg01xqWkO1--xjyZEY7Vt3T2XX25G">lunarion.69</a></li>
+              <li><strong>Legal:</strong> <em>Stop looking here, contact <a href="mailto:legal@sparkforschools.com">legal@sparkforschools.com</a>. Any legal emails sent to the previous addresses WILL be <u>ignored <strong>permanently</strong></u>.</em></li>
+              <li><strong>PGP:</strong> <span class="pgp-fingerprint">066C 4059 880C 3B7E 1D54  F7E8 8DF3 AB25 FF0C 088E</span></li>
+            </ul>
+            <details class="pgp-fold">
+              <summary>open the full public key</summary>
+              <pre class="pgp-key" tabindex="0" aria-label="PGP public key"><code>-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+mDMEatkUqBYJKwYBBAHaRw8BAQdAflUHgjN3YqxFJAkk2pMyktkmgdq2eCyy+OqJ
+YWyPdyC0MUphbWllIChTb2Z0d2FyZSBEZXZlbG9wZXIpIDxsdW5hcmlvbjMxQGdt
+YWlsLmNvbT6ItQQTFgoAXRYhBAZsQFmIDDt+HVT36I3zqyX/DAiOBQJq2RSoGxSA
+AAAAAAQADm1hbnUyLDIuNSsxLjEyLDAsMwIbAwUJCWYBgAULCQgHAgIiAgYVCgkI
+CwIEFgIDAQIeBwIXgAAKCRCN86sl/wwIjsUqAQC3rb9nEpipF9icITKtWMffc7Kj
+IFLRsfDcB8LEvvOOKwEAu72kY4nlI8vjUEsGc6fnHMp7qvywZtMujWZFvS0f6Q24
+OARq2RSoEgorBgEEAZdVAQUBAQdAz8ZjIQfN7E4hPpcdHv8hFS9ggoE/ffFtq54b
+lQkYS10DAQgHiJoEGBYKAEIWIQQGbEBZiAw7fh1U9+iN86sl/wwIjgUCatkUqBsU
+gAAAAAAEAA5tYW51MiwyLjUrMS4xMiwwLDMCGwwFCQlmAYAACgkQjfOrJf8MCI7M
+WQEA+kGrXXONd+IzEyAv+5jbZx5oVSaoaDPl7pjTXnSrYpgBAJUhLC7Tp5nTfSKn
+2pZ9//26HrknOEQaAIMmrOhTlKEF
+=R+Ux
+-----END PGP PUBLIC KEY BLOCK-----</code></pre>
+            </details>
+            <p class="pgp-download"><a href="/publickey.asc" download>download public key (.asc)</a></p>
+          </section>
+        </main>
+      </div>
+    </div>
+          <section
+            class="buttons-section"
+            id="buttons"
+            aria-label="Web buttons"
+          >
+            <div class="link-back">
+              <button id="copy-lumi" data-copy-embed="lumi-embed" type="button" aria-label="Copy Lumi button embed code">
+                <img src="/static/img/buttons/lumi.gif" width="88" height="31" alt="Lumi">
+              </button>
+              <button id="copy-lumi-garden" data-copy-embed="lumi-garden-embed" type="button" aria-label="Copy Lumi garden button embed code">
+                <img src="/static/img/buttons/lumi-garden.gif?v=13" width="88" height="31" alt="Lumi garden">
+              </button>
+              <p>click to copy my button, hotlinking preferred!</p>
+              <span id="copy-lumi-status" role="status"></span>
+              <textarea id="lumi-embed" aria-label="Lumi button embed code" readonly hidden>&lt;a href="https://lunarion31.dev/"&gt;&lt;img src="https://lunarion31.dev/static/img/buttons/lumi.gif" width="88" height="31" alt="Lumi"&gt;&lt;/a&gt;</textarea>
+              <textarea id="lumi-garden-embed" aria-label="Lumi garden button embed code" readonly hidden>&lt;a href="https://lunarion31.dev/"&gt;&lt;img src="https://lunarion31.dev/static/img/buttons/lumi-garden.gif" width="88" height="31" alt="Lumi"&gt;&lt;/a&gt;</textarea>
+            </div>
+            <div class="button-window">
+            <div class="buttons" aria-label="88 by 31 web buttons">
+              <a class="custom-button" href="https://tiago.zip"><img src="https://tiago.zip/button.gif" width="88" height="31" alt="tiago.zip" style="image-rendering:pixelated" loading="lazy"></a>
+              <a class="custom-button" href="https://wearr.dev/"><img src="https://wearr.dev/88x31.gif" width="88" height="31" alt="wearr.dev" loading="lazy"></a>
+              <a class="custom-button" href="https://percs.dev/"><img src="https://percs.dev/button.gif" width="88" height="31" alt="percs.dev" loading="lazy"></a>
+              <a class="custom-button" href="https://bomberfish.ca/"><img src="https://bomberfish.ca/button.gif" width="88" height="31" alt="Bomberfish" loading="lazy"></a>
+              <a class="custom-button" href="https://www.hrtowii.dev/"><img src="/assets/buttons/hrtowii.png" width="88" height="31" alt="hrtowii"></a>
+              <a class="custom-button" href="https://circulars.dev/"><img src="/assets/buttons/circulars.gif" width="88" height="31" alt="circulars.dev"></a>
+              <a class="custom-button" href="https://otomir23.me/"><img src="/assets/buttons/otomir23.png" width="88" height="31" alt="otomir23"></a>
+
+              <a class="custom-button" href="https://qwq.sh/"
+                ><img
+                  src="/assets/buttons/hazelcaffe.png"
+                  width="88"
+                  height="31"
+                  alt="Hazel’s website"
+                  loading="lazy"
+              /></a>
+              <span class="custom-button"
+                ><img
+                  src="/assets/buttons/css.png"
+                  width="88"
+                  height="31"
+                  alt="CSS is difficult"
+                  loading="lazy"
+              /></span>
+              <a class="custom-button" href="https://www.apple.com/os/macos/"
+                ><img
+                  src="/assets/buttons/macos.gif"
+                  width="88"
+                  height="31"
+                  alt="Made with Mac OS"
+                  loading="lazy"
+              /></a>
+              <a class="custom-button" href="https://www.vocaloid.com/"
+                ><img
+                  src="/assets/buttons/vocaloid.gif"
+                  width="88"
+                  height="31"
+                  alt="Vocaloid now!"
+                  loading="lazy"
+              /></a>
+              <a
+                class="custom-button"
+                href="https://en.wikipedia.org/wiki/Hatsune_Miku"
+                ><img
+                  src="/assets/buttons/miku.gif"
+                  width="88"
+                  height="31"
+                  alt="This site is Miku approved"
+                  loading="lazy"
+              /></a>
+              <a
+                class="custom-button"
+                href="https://store.steampowered.com/app/1761390/Hatsune_Miku_Project_DIVA_Mega_Mix/"
+                ><img
+                  src="/assets/buttons/diva.png"
+                  width="88"
+                  height="31"
+                  alt="Virtual Diva"
+                  loading="lazy"
+              /></a>
+              <a class="custom-button" href="https://github.com/"
+                ><img
+                  src="/assets/buttons/github.gif"
+                  width="88"
+                  height="31"
+                  alt="GitHub — social coding"
+                  loading="lazy"
+              /></a>
+              <a class="custom-button" href="https://xkcd.com/"
+                ><img
+                  src="/assets/buttons/xkcd.gif"
+                  width="88"
+                  height="31"
+                  alt="XKCD"
+                  loading="lazy"
+              /></a>
+              <span class="custom-button"
+                ><img
+                  src="/assets/buttons/affection.gif"
+                  width="88"
+                  height="31"
+                  alt="Made with affection"
+                  loading="lazy"
+              /></span>
+              <span class="custom-button"
+                ><img
+                  src="/assets/buttons/besteyes2.gif"
+                  width="88"
+                  height="31"
+                  alt="Best viewed with eyes"
+                  loading="lazy"
+              /></span>
+              <a class="custom-button" href="https://modarchive.org/"
+                ><img
+                  src="/assets/buttons/modarchive.gif"
+                  width="88"
+                  height="31"
+                  alt="The Mod Archive"
+                  loading="lazy"
+              /></a>
+              <span class="custom-button"
+                ><img
+                  src="/assets/buttons/imac.gif"
+                  width="88"
+                  height="31"
+                  alt="I love iMac"
+                  loading="lazy"
+              /></span>
+            </div>
+            </div>
+          </section>
+    <div class="page-controls">
+      <button type="button" class="theme-switch sparkle-switch" id="sparkle-switch" aria-pressed="true" hidden>✧ sparkles on</button>
+      <button type="button" class="theme-switch" id="intro-sound-switch" aria-pressed="true" hidden>♫ sound on</button>
+      <button type="button" class="theme-switch" id="replay-intro" hidden>↻ replay intro</button>
+      <button type="button" class="theme-switch" id="theme-switch" aria-pressed="false">☾ dark mode</button>
+    </div>
+    <aside class="right-sidebar" aria-label="Little extras">
+
+      <section class="greeble">
+        <h2>very important button</h2>
+        <p class="click-tally"><output id="click-total">0</output> <span>clicks. excellent work.</span></p>
+        <button class="tiny-button" id="click-greeble" type="button">click me</button>
+      </section>
+      <section class="greeble">
+        <h2><label for="pocket-note">pocket notepad</label></h2>
+        <textarea id="pocket-note" rows="5" maxlength="2000" placeholder="leave yourself a little note…" aria-describedby="note-status"></textarea>
+        <p class="widget-detail" id="note-status">Passwords are not case sensitive. They also go to a file on my computer labeled "Passwords.txt"</p>
+      </section>
+      <section class="greeble">
+        <h2>tiny forecast</h2>
+        <p class="widget-detail">New York, NY</p>
+        <p class="pixel-cloud" id="weather-icon" aria-hidden="true">☁</p>
+        <p id="weather-current" role="status">Checking the sky…</p>
+        <p class="widget-detail" id="weather-range"></p>
+        <button class="tiny-button" id="weather-units" type="button" aria-label="Show temperatures in Celsius">°C</button>
+        <p class="widget-detail"><a href="https://open-meteo.com/">Weather by Open-Meteo</a></p>
+      </section>
+
+      <section class="greeble guestbook" aria-labelledby="guestbook-title">
+        <div class="guestbook-head">
+          <h2 id="guestbook-title">guestbook</h2>
+          <p class="guestbook-count" id="guestbook-count">Opening the book…</p>
+        </div>
+        <ol class="guestbook-entries" id="guestbook-entries" aria-label="Signatures"></ol>
+        <form class="guestbook-form" id="guestbook-form" novalidate>
+          <label for="guestbook-name">your name</label>
+          <input id="guestbook-name" name="name" maxlength="32" autocomplete="nickname" required>
+          <label for="guestbook-message">say something nice</label>
+          <textarea id="guestbook-message" name="message" maxlength="280" rows="3" required></textarea>
+          <div class="guestbook-trap" aria-hidden="true"><label for="guestbook-website">website</label><input id="guestbook-website" name="website" tabindex="-1" autocomplete="off"></div>
+          <div class="guestbook-actions">
+            <span class="guestbook-left" id="guestbook-left" aria-hidden="true">280</span>
+            <button class="tiny-button" type="submit">sign the book</button>
+          </div>
+          <p class="guestbook-status" id="guestbook-status" role="status"></p>
+        </form>
+      </section>
+    </aside>
+    <footer class="site-footer">
+      <span>© 2026 Jamie</span><span>Made with ❤️ by me. Thanks for stopping by!</span>
+    </footer>
+<svg class="filter-definitions" width="0" height="0" aria-hidden="true" focusable="false">
+<defs><filter id="lava-flow" x="-50%" y="-30%" width="200%" height="160%" color-interpolation-filters="sRGB">
+<feGaussianBlur in="SourceGraphic" stdDeviation="6" result="soft"/>
+<feColorMatrix in="soft" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -9"/>
+</filter></defs></svg>
+    <canvas id="night-garden" class="garden-overlay" aria-hidden="true"></canvas>
+    <script src="/mobile-notice.js?v=2" defer></script>
+    <script src="/site-charms.js" defer></script>
+    <script src="/ascii-mode.js?v=18" defer></script>
+    <script src="/painted-sky.js?v=5" defer></script>
+    <script src="/painted-light.js?v=1" defer></script>
+    <script src="/painted-tiles.js?v=1" defer></script>
+    <script src="/painted-sections.js?v=7" defer></script>
+    <script src="/night-garden.js?v=26" defer></script>
+    <script type="module" src="/garden-intro.js?v=22"></script>
+    <script src="/copy-lumi.js?v=2" defer></script>
+    <script src="/button-marquee.js?v=2" defer></script>
+    <script src="/modern-touches.js?v=4" defer></script>
+    <script src="/sidebar-greebles.js?v=2" defer></script>
+    <script src="/intro-petal-sound.js?v=13" defer></script>
+    <script src="/theme-toggle.js?v=2" defer></script>
+    <script src="/sidebar-weather.js?v=2" defer></script>
+    <script src="/sparkle-trail.js" defer></script>
+    <script src="/widget-config.js"></script>
+    <script src="/sidebar-widgets.js?v=6" defer></script>
+    <script src="/guestbook.js?v=1" defer></script>
+    <script src="/sidebar-clock.js" defer></script>
+  </body>
+</html>
