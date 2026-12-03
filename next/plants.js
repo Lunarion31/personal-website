@@ -20,7 +20,7 @@
 // for the landing to finish before it appears. Soft finish: depth of field, a gentle glow, a
 // warm grade and film grain.
 import * as THREE from 'three/webgpu';
-import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, pass, mix, luminance, max } from 'three/tsl';
+import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
@@ -43,38 +43,73 @@ const all = [...document.querySelectorAll('[data-plants]')];
 const layers = [all.filter(el => el.dataset.plantsLayer !== 'front'), all.filter(el => el.dataset.plantsLayer === 'front')];
 
 if (!skip && all.length) {
-  // Wait for the landing (root.pre) to finish, then for a quiet moment.
-  const ready = () => !root.classList.contains('pre');
-  // Hold off until any page transition has played out (about 1.3 s), then wait for a quiet moment.
-  const start = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => layers.forEach((beds, front) => { if (beds.length) grow(beds, !!front).catch(e => console.warn('plants:', e)); }), { timeout: 1500 }), 1300);
-  if (ready()) start();
-  else new MutationObserver((_, mo) => { if (ready()) { mo.disconnect(); start(); } }).observe(root, { attributes: true, attributeFilter: ['class'] });
+  const ready = () => !root.matches('.pre, .forming, .vt-morph');
+  const observer = new MutationObserver(startWhenReady);
+
+  function startWhenReady() {
+    if (!ready()) return;
+    observer.disconnect();
+    const start = () => {
+      if (!ready()) return observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+      const assets = loadAssets();
+      layers.forEach((beds, front) => {
+        if (beds.length) grow(beds, Boolean(front), assets).catch(e => console.warn('plants:', e));
+      });
+    };
+    if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 250 });
+    else setTimeout(start, 0);
+  }
+
+  observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+  startWhenReady();
 }
 
-async function grow(beds, front) {
+async function loadAssets() {
+  const manager = new THREE.LoadingManager();
+  // The full-size source files are still used by the button and favicon renderers.
+  manager.setURLModifier(url => url.replace(/_1k\.jpg$/, '_web.webp'));
+  const loader = new GLTFLoader(manager);
+  const [sky, ...gltfs] = await Promise.all([
+    new HDRLoader().loadAsync(BASE + 'sky_1k.hdr'),
+    ...MODELS.map(({ id }) => loader.loadAsync(`${BASE}${id}/${id}.gltf`)),
+  ]);
+  sky.mapping = THREE.EquirectangularReflectionMapping;
+
+  const models = gltfs.map(gltf => {
+    const variants = [];
+    gltf.scene.traverse(src => {
+      if (!src.isMesh) return;
+      const geo = src.geometry.clone();
+      geo.computeBoundingBox();
+      const b = geo.boundingBox, height = b.max.y - b.min.y;
+      geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+      variants.push({ geo, height, material: src.material });
+    });
+    return variants;
+  });
+  return { sky, models };
+}
+
+async function grow(beds, front, assets) {
   const canvas = document.createElement('canvas');
   canvas.className = 'plants-canvas' + (front ? ' front' : '');
   canvas.setAttribute('aria-hidden', 'true');
-  document.body.append(canvas);
 
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));   // 2x cost 3x the frame time in the hero for little visible gain under the blur
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));   // the soft foliage does not need a full Retina post-processing pass
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  await renderer.init();
+  const [{ sky, models }] = await Promise.all([assets, renderer.init()]);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, .05, 20);
   camera.position.set(0, 0, 1.6);
 
-  const [sky, ...gltfs] = await Promise.all([
-    new HDRLoader().loadAsync(BASE + 'sky_1k.hdr'),
-    ...MODELS.map(m => new GLTFLoader().loadAsync(`${BASE}${m.id}/${m.id}.gltf`)),
-  ]);
-  sky.mapping = THREE.EquirectangularReflectionMapping;
-  scene.environment = sky;
+  // Three caches the lighting node by texture identity. Give each renderer its own
+  // texture wrapper so it builds its own lighting map from the same decoded sky.
+  scene.environment = sky.clone();
 
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
   sun.position.set(-1.2, 1.6, 1.4);
@@ -86,31 +121,15 @@ async function grow(beds, front) {
   scene.add(sun);
 
   // Every variant of every model, stood on the origin, with a cut-out leaf material and wind.
-  const variants = [];
-  gltfs.forEach((gltf, mi) => {
-    const list = [];
-    gltf.scene.traverse(o => { if (o.isMesh) list.push(o); });
-    for (const src of list) {
-      const geo = src.geometry.clone();
-      geo.computeBoundingBox();
-      const b = geo.boundingBox, height = b.max.y - b.min.y;
-      geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
-      const s = src.material;
-      const mat = new THREE.MeshStandardNodeMaterial({
-        map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap,
-        aoMap: s.aoMap, side: THREE.DoubleSide, alphaTest: .5, transparent: false,
-      });
-      mat.envMapIntensity = .9;
-      if (!reduced) {
-        const h = positionLocal.y.div(float(height)).clamp(0, 1);
-        const phase = float(instanceIndex).mul(1.7);
-        const sway = sin(time.mul(.9).add(phase)).mul(.6).add(sin(time.mul(2.1).add(phase.mul(.5))).mul(.15));
-        mat.positionNode = positionLocal.add(vec3(sway.mul(h.mul(h)).mul(height * .08), 0, sway.mul(h).mul(height * .03)));
-      }
-      variants.push({ model: mi, geo, mat, mesh: null, plants: [] });
-    }
-  });
-  const byModel = MODELS.map((_, mi) => variants.filter(v => v.model === mi));
+  const byModel = models.map(list => list.map(({ geo, height, material: s }) => {
+    const mat = new THREE.MeshStandardNodeMaterial({
+      map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap,
+      aoMap: s.aoMap, side: THREE.DoubleSide, alphaTest: .5, transparent: false,
+    });
+    mat.envMapIntensity = .9;
+    return { geo, height, mat, mesh: null, wind: null, plants: [] };
+  }));
+  const variants = byModel.flat();
   const totalWeight = MODELS.reduce((a, m) => a + m.weight, 0);
 
   let seed = 7;
@@ -156,6 +175,15 @@ async function grow(beds, front) {
       v.mesh.castShadow = v.mesh.receiveShadow = true;
       v.mesh.frustumCulled = false;
       v.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if (!reduced) {
+        // Keep a plant's wind phase when it moves to a different slot in the visible batch.
+        v.wind = new THREE.InstancedBufferAttribute(new Float32Array(v.plants.length), 1).setUsage(THREE.DynamicDrawUsage);
+        const h = positionLocal.y.div(float(v.height)).clamp(0, 1);
+        const phase = bufferAttribute(v.wind, 'float');
+        const sway = sin(time.mul(.9).add(phase)).mul(.6).add(sin(time.mul(2.1).add(phase.mul(.5))).mul(.15));
+        v.mat.positionNode = positionLocal.add(vec3(sway.mul(h.mul(h)).mul(v.height * .08), 0, sway.mul(h).mul(v.height * .03)));
+        v.mat.needsUpdate = true;
+      }
       scene.add(v.mesh);
     }
     stringUp();
@@ -241,10 +269,10 @@ async function grow(beds, front) {
     let any = false;
     for (const v of variants) {
       if (!v.mesh) continue;
+      let count = 0;
       v.plants.forEach((p, i) => {
         const b = rects[p.bed];
-        if (!b.on) { v.mesh.setMatrixAt(i, hidden); return; }
-        any = true;
+        if (!b.on) return;
         const d = camera.position.z - p.z, halfH = d * tan, halfW = halfH * camera.aspect;
         const sx = b.r.left + p.u * b.r.width;
         dummy.position.set((sx / W * 2 - 1) * halfW, -(b.base / H * 2 - 1) * halfH, p.z);
@@ -254,14 +282,26 @@ async function grow(beds, front) {
         if (p.wait !== undefined) {
           // Grows in as the bed comes into view, each plant a little after the last; stays grown.
           p.g = Math.max(p.g, Math.min(1, p.g + (reduced ? 1 : .02), Math.max(0, b.grow * 1.6 - p.wait * .6)));
-          if (p.g < .01) { v.mesh.setMatrixAt(i, hidden); return; }
+          if (p.g < .01) return;
           k *= 1 - (1 - p.g) ** 3;
         }
         dummy.scale.setScalar(b.h / H * 2 * halfH * k / REF);
         dummy.updateMatrix();
-        v.mesh.setMatrixAt(i, dummy.matrix);
+        if (v.wind) v.wind.setX(count, i * 1.7);
+        v.mesh.setMatrixAt(count++, dummy.matrix);
       });
+      v.mesh.count = count;
+      v.mesh.visible = count > 0;
+      if (!count) continue;
+      any = true;
+      v.mesh.instanceMatrix.clearUpdateRanges();
+      v.mesh.instanceMatrix.addUpdateRange(0, count * 16);
       v.mesh.instanceMatrix.needsUpdate = true;
+      if (v.wind) {
+        v.wind.clearUpdateRanges();
+        v.wind.addUpdateRange(0, count);
+        v.wind.needsUpdate = true;
+      }
     }
     hangLights(rects, root.dataset.theme === 'dark');
     return any;
@@ -293,7 +333,7 @@ async function grow(beds, front) {
     canvas.style.maskSize = canvas.style.webkitMaskSize = '100% 100%';
   }
   size(); plant(); holes();
-  document.fonts?.ready.then(holes);
+  if (document.fonts?.status === 'loading') document.fonts.ready.then(holes);
   let resizeT = 0;
   addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { size(); plant(); holes(); }, 200); });
 
@@ -315,6 +355,7 @@ async function grow(beds, front) {
   let shown = false, wasEmpty = false, moved = 0, lastFrame = 0;
   const stir = () => { moved = performance.now(); };
   addEventListener('scroll', stir, { passive: true }); addEventListener('resize', stir);
+  document.body.append(canvas);
   renderer.setAnimationLoop(now => {
     if (document.hidden) return;
     if (shown && now - moved > 400 && now - lastFrame < 30) return;

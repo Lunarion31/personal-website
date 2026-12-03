@@ -15,7 +15,7 @@ const tiles = board ? [...board.querySelectorAll('.flap-tile')] : [];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 if (tiles.length && !navigator.connection?.saveData) {
-  const ready = () => !root.classList.contains('pre');
+  const ready = () => !root.classList.contains('pre') && !root.classList.contains('forming');
   const go = () => start().catch(e => console.warn('flap3d:', e));
   if (ready()) go();
   else new MutationObserver((_, mo) => { if (ready()) { mo.disconnect(); go(); } }).observe(root, { attributes: true, attributeFilter: ['class'] });

@@ -27,8 +27,7 @@
       ph[i] = Math.random() * 100;
     }
   }
-  seed();
-  addEventListener('resize', () => { seed(); }, { passive: true });
+  addEventListener('resize', () => { if (N) seed(); }, { passive: true });
 
   // Pointer gusts.
   let mx = -1e4, my = -1e4, pvx = 0, pvy = 0, lastMove = 0;
@@ -88,5 +87,16 @@
     }
     requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+  const ready = () => !root.classList.contains('pre') && !root.classList.contains('forming');
+  function start() {
+    seed();
+    lastY = scrollY;
+    requestAnimationFrame(tick);
+  }
+  if (ready()) start();
+  else new MutationObserver((_, observer) => {
+    if (!ready()) return;
+    observer.disconnect();
+    start();
+  }).observe(root, { attributes: true, attributeFilter: ['class'] });
 })();

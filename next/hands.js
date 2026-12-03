@@ -135,7 +135,7 @@ void main() {
 
 
   /* ---------- Simulation ---------- */
-  let raf = 0, last = 0, visible = true;
+  let raf = 0, last = 0, visible = true, hadGrains = false;
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !raf && N) raf = requestAnimationFrame(tick); }).observe(hero);
 
   function tick(now) {
@@ -166,6 +166,8 @@ void main() {
     const windX=aimX/aimLength, windY=aimY/aimLength;
     const fanPulse=.85+.22*Math.sin(t*1.3)+.14*Math.sin(t*2.7);
     const airflow=1-Math.exp(-2.4*dt);
+    const blastDrag = Math.exp(-.9 * dt);
+    const airSpeed = (80 + 45 * fanPulse) * unit;
 
 
     // The touch: a few sparks fly from the fingertip.
@@ -202,7 +204,9 @@ void main() {
     pvx *= .9; pvy *= .9;
     const gust = Math.hypot(pvx, pvy), blowing = !reduced && gust > 120 && reach < .8 && (!landing() || hooked());
 
+    let drawn = 0;
     for (let i = 0; i < N; i++) {
+      if (state[i] === 3 && t < ret[i]) continue;
       const hx = home[i * 2], hy = home[i * 2 + 1];
       const ix = i * 2, iy = ix + 1;
       if (state[i] === 0) {
@@ -229,12 +233,10 @@ void main() {
         // Air carries detached flakes diagonally upward, with a little crosswind.
         if(ret[i]===0){
           const curl=18*Math.sin(x*.012+y*.018+t*2+hx*8);
-          const speed=(80+45*fanPulse)*unit;
-          vel[ix]+=(windX*speed-windY*curl*unit-vel[ix])*airflow;
-          vel[iy]+=(windY*speed+windX*curl*unit-vel[iy])*airflow;
+          vel[ix]+=(windX*airSpeed-windY*curl*unit-vel[ix])*airflow;
+          vel[iy]+=(windY*airSpeed+windX*curl*unit-vel[iy])*airflow;
         }else{
-          const drag=Math.exp(-.9*dt);
-          vel[ix]*=drag;vel[iy]*=drag;
+          vel[ix]*=blastDrag;vel[iy]*=blastDrag;
         }
         pos[ix] += vel[ix] * dt; pos[iy] += vel[iy] * dt;
         if (ret[i] > 0) { if (age[i] > life[i]) state[i] = 3; }   // obliterated: gone until its turn
@@ -265,26 +267,30 @@ void main() {
         }
       }
 
+      // Pack only points the GPU can draw. Offscreen grains keep their simulation state.
+      if (state[i] === 3 || px < -2 || py < -2 || px > W + 2 || py > H + 2) continue;
       // Brightness: crumbling grains fade out, re-forming ones fade in; the cut end of the arm stays soft.
       let al = bright[i] * Math.min(1, (1 - hx) * 6);
       if (state[i] === 1) al *= Math.max(0, 1 - age[i] / life[i]) * .9;
-      else if (state[i] === 3) al = 0;
       else if (state[i] === 2) al *= slow[i] ? Math.min(1, age[i] / life[i]) ** 1.5 : Math.min(1, .25 + age[i] / Math.max(.2, life[i]));
-      const o = i * 4;
+      const o = drawn++ * 4;
       attr[o] = px; attr[o + 1] = py; attr[o + 2] = al; attr[o + 3] = size[i];
     }
 
-    const dark = root.dataset.theme === 'dark' || root.classList.contains('pre');
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.enable(gl.BLEND);
-    if (dark) gl.blendFunc(gl.SRC_ALPHA, gl.ONE); else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.uniform2f(u.res, W, H);
-    gl.uniform1f(u.dpr, dpr);
-    gl.uniform3fv(u.color, dark ? [.95, .94, .91] : [.1, .1, .085]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, attr);
-    gl.drawArrays(gl.POINTS, 0, N);
+    if (drawn || hadGrains) gl.clear(gl.COLOR_BUFFER_BIT);
+    if (drawn) {
+      const dark = root.dataset.theme === 'dark' || root.classList.contains('pre');
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, dark ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniform2f(u.res, W, H);
+      gl.uniform1f(u.dpr, dpr);
+      gl.uniform3f(u.color, ...(dark ? [.95, .94, .91] : [.1, .1, .085]));
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, attr, 0, drawn * 4);
+      gl.drawArrays(gl.POINTS, 0, drawn);
+    }
+    hadGrains = drawn > 0;
     raf = requestAnimationFrame(tick);
   }
 

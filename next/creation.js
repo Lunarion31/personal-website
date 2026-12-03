@@ -23,14 +23,15 @@
   // Measure the dust targets ahead of time, while the landing sits idle, so the blast itself
   // never stalls on it. Re-measured if the window changes size.
   let targetsCache = null;
-  const premeasure = () => { if (!done) targetsCache = measureTargets(); };
-  if (!reduced) setTimeout(() => (window.requestIdleCallback || setTimeout)(premeasure, { timeout: 1500 }), 2800);
+  const premeasure = () => { if (!done && !targetsCache) targetsCache = measureTargets(); };
+  if (!reduced) (document.fonts?.ready || Promise.resolve()).then(() => {
+    if (window.requestIdleCallback) requestIdleCallback(premeasure, { timeout: 900 });
+    else setTimeout(premeasure, 0);
+  });
   addEventListener('resize', () => { targetsCache = null; });
 
   // A click on the star sets it off (hovering near it just makes the hand lean in).
-  let clicked = false;
   spark?.addEventListener('click', e => {
-    clicked = true;
     viaKeyboard = e.detail === 0;
     boom();   // no reach: the hands hold still and the touch point itself detonates
   });
@@ -54,6 +55,7 @@
     if (!calm) {
       // Charge: the star swells and collapses.
       root.classList.add('charging');
+      targetsCache ||= measureTargets();
       await wait(420);
       // A held breath: everything stops for a beat.
       root.classList.add('held');
@@ -119,22 +121,26 @@
     const nodes = [...document.querySelectorAll('[data-form]')];
     const ink = getComputedStyle(root).getPropertyValue('--ink').trim() || '#1a1915';
     const small = W < 821, MAX = small ? 6000 : 12000;
-    const scratch = document.createElement('canvas'); scratch.width = W; scratch.height = H;
+    const scratch = document.createElement('canvas'); scratch.width = scratch.height = 1;
     const sx = scratch.getContext('2d', { willReadFrequently: true });
     const firstColour = s => (s.match(/rgba?\([^)]*\)|#[0-9a-f]{3,8}/i) || [null])[0];
     const clear = c => !c || /rgba\([^)]*,\s*0\)$/.test(c) || c === 'transparent';
     const targets = [];   // [x, y, r, g, b, node]
     nodes.forEach((node, ni) => {
       const box = node.getBoundingClientRect();
-      if (box.width * box.height === 0 || box.bottom < 0 || box.top > H) return;
+      if (!box.width || !box.height) return;
+      const x0 = Math.max(0, Math.floor(box.left) - 4), y0 = Math.max(0, Math.floor(box.top) - 4);
+      const w = Math.min(W, Math.ceil(box.right) + 4) - x0, h = Math.min(H, Math.ceil(box.bottom) + 4) - y0;
+      if (w <= 0 || h <= 0) return;
+      if (scratch.width < w) scratch.width = w;
+      if (scratch.height < h) scratch.height = h;
       const chrome = !!node.closest('.chrome');   // the fixed chrome inverts; draw it in ink
       const sample = (stride, draw) => {
-        sx.clearRect(0, 0, W, H);
+        sx.resetTransform();
+        sx.clearRect(0, 0, w, h);
+        sx.translate(-x0, -y0);
         draw();
-        const x0 = Math.max(0, Math.floor(box.left) - 4), y0 = Math.max(0, Math.floor(box.top) - 4);
-        const w = Math.min(W - x0, Math.ceil(box.width) + 8), h = Math.min(H - y0, Math.ceil(box.height) + 8);
-        if (w <= 0 || h <= 0) return;
-        const d = sx.getImageData(x0, y0, w, h).data;
+        const d = sx.getImageData(0, 0, w, h).data;
         for (let y = 0; y < h; y += stride) for (let x = 0; x < w; x += stride) {
           const k = (y * w + x) * 4;
           if (d[k + 3] > 140) targets.push([x0 + x + Math.random() * stride * .6, y0 + y + Math.random() * stride * .6, d[k], d[k + 1], d[k + 2], ni]);
@@ -184,6 +190,7 @@
   function assemble(ox, oy) {
     const W = innerWidth, H = innerHeight;
     const m = targetsCache && targetsCache.W === W && targetsCache.H === H ? targetsCache : measureTargets();
+    targetsCache = null;
     const { nodes, targets: T } = m;
     if (!T.length) { nodes.forEach(n => n.classList.add('formed')); return; }
     const n = T.length, far = Math.hypot(W, H);
@@ -279,7 +286,7 @@
     const NB = HEAT.length;
     const N = (small ? 1300 : 2700) + (small ? 160 : 380), SPARKS = small ? 1300 : 2700;
     const px = new Float32Array(N), py = new Float32Array(N), qx = new Float32Array(N), qy = new Float32Array(N);
-    const vx = new Float32Array(N), vy = new Float32Array(N), life = new Float32Array(N), age = new Float32Array(N), sz = new Float32Array(N), seed = new Float32Array(N);
+    const vx = new Float32Array(N), vy = new Float32Array(N), life = new Float32Array(N), sz = new Float32Array(N), seed = new Float32Array(N);
     for (let i = 0; i < N; i++) {
       const spark = i < SPARKS, a = Math.random() * Math.PI * 2;
       const sp = spark ? far * DRAG * (.1 + 1.05 * Math.pow(Math.random(), .55)) : far * DRAG * (.04 + .32 * Math.random());
@@ -290,9 +297,11 @@
     // Reused lists: glowing sparks per heat step (thin, wide), glowing embers per step, ash.
     const gThin = Array.from({ length: NB }, () => []), gWide = Array.from({ length: NB }, () => []), gEmb = Array.from({ length: NB }, () => []);
     const aThin = [], aWide = [], aEmb = [];
-    let last = performance.now();
+    const start = performance.now();
+    let last = start;
     const step = now => {
-      const dt = Math.min(.04, (now - last) / 1000); last = now;
+      const age = Math.max(0, (now - start) / 1000);
+      const dt = Math.min(.04, Math.max(0, (now - last) / 1000)); last = now;
       x.clearRect(0, 0, W, H);
       const drag = Math.exp(-DRAG * dt), dragE = Math.exp(-1.6 * dt);
       const paperR = light && hole.r > 60 ? (hole.r - 60) * (hole.r - 60) : -1;
@@ -300,16 +309,17 @@
       aThin.length = aWide.length = aEmb.length = 0;
       let alive = 0;
       for (let i = 0; i < N; i++) {
-        age[i] += dt;
-        if (age[i] > life[i]) continue;
+        if (age > life[i]) continue;
         alive++;
         qx[i] = px[i]; qy[i] = py[i];
         if (i < SPARKS) { vx[i] *= drag; vy[i] = vy[i] * drag + 70 * dt; }
-        else { vx[i] = vx[i] * dragE + Math.sin(age[i] * 3 + seed[i]) * 20 * dt; vy[i] = vy[i] * dragE - 26 * dt; }  // embers rise and sway
+        else { vx[i] = vx[i] * dragE + Math.sin(age * 3 + seed[i]) * 20 * dt; vy[i] = vy[i] * dragE - 26 * dt; }  // embers rise and sway
         px[i] += vx[i] * dt; py[i] += vy[i] * dt;
+        if ((px[i] < -6 && qx[i] < -6) || (px[i] > W + 6 && qx[i] > W + 6) ||
+            (py[i] < -6 && qy[i] < -6) || (py[i] > H + 6 && qy[i] > H + 6)) continue;
         const dx = px[i] - ox, dy = py[i] - oy;
         const onPaper = dx * dx + dy * dy < paperR;
-        const b = Math.min(NB - 1, (age[i] / life[i] * NB) | 0);
+        const b = Math.min(NB - 1, (age / life[i] * NB) | 0);
         if (i < SPARKS) (onPaper ? (sz[i] > 1.6 ? aWide : aThin) : (sz[i] > 1.6 ? gWide[b] : gThin[b])).push(i);
         else (onPaper ? aEmb : gEmb[b]).push(i);
       }
@@ -325,7 +335,7 @@
         x.globalAlpha = alpha;
         x.beginPath();
         for (const i of list) {
-          const s = sz[i] * (1 - age[i] / life[i] * .5) * (.75 + .25 * Math.sin(age[i] * 22 + seed[i]));  // flicker
+          const s = sz[i] * (1 - age / life[i] * .5) * (.75 + .25 * Math.sin(age * 22 + seed[i]));  // flicker
           x.rect(px[i] - s, py[i] - s, s * 2, s * 2);
         }
         x.fill();

@@ -71,9 +71,10 @@
 
   // Section name in the corner.
   const where = document.getElementById('where');
+  const progress = document.getElementById('progress');
   const sections = [...document.querySelectorAll('[data-where]')];
 
-  // Smooth scroll, if the library loaded and motion is welcome.
+  // Ease wheel input and in-page jumps through the same scroll controller.
   let lenis = null;
   if (!reduced && window.Lenis) {
     lenis = new Lenis({ lerp: .1, smoothWheel: true });
@@ -100,24 +101,54 @@
 
   const cursor = document.getElementById('cursor');
   const cursorLabel = document.getElementById('cursor-label');
-  for (const el of document.querySelectorAll('[data-cursor]')) {
+  const cursorTargets = document.querySelectorAll('[data-cursor]');
+  for (const el of cursorTargets) {
     el.addEventListener('pointerenter', () => { cursorOn = true; cursorLabel.textContent = el.dataset.cursor; });
     el.addEventListener('pointerleave', () => { cursorOn = false; });
   }
 
   const art = document.getElementById('hero-art');
   let smx = 0, smy = 0, scale = 0;
+  let lastProgress, lastLit = 0;
+  const depths = tiles.map(el => ({ el, speed: Number(el.dataset.speed || 0), current: '', next: '' }));
 
   function frame(time) {
+    requestAnimationFrame(frame);
+    if (root.classList.contains('pre') || root.classList.contains('forming')) return;
     if (lenis) lenis.raf(time);
     const y = scrollY, vh = innerHeight;
 
-    // Progress bar and section name.
+    // Measure together before writing styles, so tile parallax doesn't invalidate layout
+    // between reads. Keep the progress variable local to the bar.
     const max = root.scrollHeight - vh;
-    root.style.setProperty('--scroll', max > 0 ? (y / max).toFixed(4) : 0);
+    const scrolled = max > 0 ? (y / max).toFixed(4) : '0';
     let name = 'Index';
     for (const s of sections) if (s.getBoundingClientRect().top < vh * .5) name = s.dataset.where;
+    const updateDepth = !reduced && wide.matches;
+    if (updateDepth) for (const tile of depths) {
+      const rect = tile.el.getBoundingClientRect();
+      if (rect.bottom < -300 || rect.top > vh + 300) continue;
+      const off = rect.top + rect.height / 2 - vh / 2;
+      tile.next = (off * tile.speed).toFixed(1) + 'px';
+    }
+    let lit = lastLit;
+    if (words.length) {
+      const r = statement.getBoundingClientRect();
+      lit = Math.round(clamp((vh * .85 - r.top) / (r.height + vh * .35)) * words.length);
+    }
+
+    if (scrolled !== lastProgress) {
+      progress?.style.setProperty('--scroll', scrolled);
+      lastProgress = scrolled;
+    }
     if (where.textContent !== name) where.textContent = name;
+    if (updateDepth) for (const tile of depths) {
+      if (tile.current === tile.next) continue;
+      tile.el.style.setProperty('--ty', tile.next);
+      tile.current = tile.next;
+    }
+    for (let i = Math.min(lit, lastLit); i < Math.max(lit, lastLit); i++) words[i].classList.toggle('on', i < lit);
+    lastLit = lit;
 
     if (!reduced) {
       // Hero background: drifts a little against the cursor and lags the scroll for depth.
@@ -128,24 +159,8 @@
         art.style.setProperty('--sy', (y * .35).toFixed(1) + 'px');
       }
 
-      // Tiles: different depths.
-      if (wide.matches) for (const t of tiles) {
-        const rect = t.getBoundingClientRect();
-        if (rect.bottom < -300 || rect.top > vh + 300) continue;
-        const off = rect.top + rect.height / 2 - vh / 2;
-        t.style.setProperty('--ty', (off * Number(t.dataset.speed || 0)).toFixed(1) + 'px');
-      }
-
-      // Statement words light up as it rises through the screen.
-      if (words.length) {
-        const r = statement.getBoundingClientRect();
-        const prog = clamp((vh * .85 - r.top) / (r.height + vh * .35));
-        const lit = Math.round(prog * words.length);
-        words.forEach((w, i) => w.classList.toggle('on', i < lit));
-      }
-
       // Cursor label eases after the pointer.
-      if (finePointer.matches) {
+      if (cursorTargets.length && finePointer.matches) {
         cx += (tx - cx) * .2; cy += (ty - cy) * .2;
         scale += ((cursorOn ? 1 : 0) - scale) * .18;
         cursor.style.setProperty('--cx', cx.toFixed(1) + 'px');
@@ -153,7 +168,6 @@
         cursor.style.setProperty('--cs', scale.toFixed(3));
       }
     }
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 

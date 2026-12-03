@@ -52,14 +52,26 @@
     return [px + dx / d * f, py + dy / d * f];
   }
   function line(x1, y1, x2, y2) {
-    // Straight unless it passes near the pointer; then a polyline that bends.
-    const near = power > .01 && (x1 === x2 ? Math.abs(x1 - ex) < R : Math.abs(y1 - ey) < R);
-    if (!near) { x.moveTo(x1, y1); x.lineTo(x2, y2); return; }
-    const steps = 48;
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps, [px, py] = warp(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
-      s ? x.lineTo(px, py) : x.moveTo(px, py);
+    const vertical = x1 === x2;
+    const offset = vertical ? x1 - ex : y1 - ey;
+    if (power <= .01 || Math.abs(offset) >= R) {
+      x.moveTo(x1, y1); x.lineTo(x2, y2); return;
     }
+    // Only subdivide the segment inside the pointer's distortion circle.
+    const half = Math.sqrt(R * R - offset * offset);
+    const center = vertical ? ey : ex;
+    const from = vertical ? y1 : x1, to = vertical ? y2 : x2;
+    const lo = Math.max(from, center - half), hi = Math.min(to, center + half);
+    if (hi <= lo) { x.moveTo(x1, y1); x.lineTo(x2, y2); return; }
+    if (lo > from) x.moveTo(x1, y1);
+    const steps = Math.ceil((hi - lo) / 14);
+    for (let i = 0; i <= steps; i++) {
+      const p = lo + (hi - lo) * i / steps;
+      const [px, py] = vertical ? warp(x1, p) : warp(p, y1);
+      if (!i && lo === from) x.moveTo(px, py);
+      else x.lineTo(px, py);
+    }
+    if (hi < to) x.lineTo(x2, y2);
   }
   const col = n => { let s = ''; n = Math.max(0, n); do { s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26) - 1; } while (n >= 0); return s; };
 
