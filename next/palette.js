@@ -146,7 +146,7 @@
             location.assign('/');
           },
         },
-        { label: '404', hidden: true, run: () => { dialog.close(); location.assign('/404.html'); } },
+        { label: '404', hidden: true, run: () => { window.foundEgg?.('notfound'); dialog.close(); location.assign('/404.html'); } },
       ]],
       ['open', socials.map(([label, href, keywords]) => ({
         label, keywords, detail: '↗',

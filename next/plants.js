@@ -321,7 +321,8 @@ async function grow(beds, front, assets) {
     return hour >= 2 && hour < 4;
   };
   let blooming = nightGarden(), blooms = null, hearts = null, flowers = [];
-  setInterval(() => { blooming = nightGarden(); }, 60000);
+  setInterval(() => { blooming = nightGarden(); if (blooming) window.foundEgg?.('garden'); }, 60000);
+  if (blooming) setTimeout(() => window.foundEgg?.('garden'), 6000);   // once the flowers have opened
   const petalGeo = (() => {
     const shape = new THREE.Shape();
     for (let i = 0; i <= 120; i++) {               // five rounded petals: a rose curve, r = |cos(2.5θ)|

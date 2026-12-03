@@ -250,7 +250,7 @@
     placeCaret();
     // Answer only once your word has landed and had a beat to be read.
     const word = typed.trim();
-    if (SPECIAL[word]) afterLanding(2500, () => { clearTimeout(backTimer); backTimer = setTimeout(revert, 6000); SPECIAL[word](); });
+    if (SPECIAL[word]) afterLanding(2500, () => { window.foundEgg?.('board'); clearTimeout(backTimer); backTimer = setTimeout(revert, 6000); SPECIAL[word](); });
     // Leave it up a while, then go back to the name.
     backTimer = setTimeout(revert, 6000);
   }

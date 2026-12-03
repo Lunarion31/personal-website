@@ -44,7 +44,9 @@
       const progress = Math.max(0, Math.min(1, position / (max() || 1)));
       thumb.style.transform = `translateY(${pad + (track - thumbHeight) * progress}px)`;
       // A secret: the page ruler has a scratch at y 3131. Stop right on it and the reading changes.
-      read.textContent = page && Math.abs(position - SCRATCH) < 12 ? `y ${SCRATCH} · jamie was here` : `y ${Math.round(position)}`;
+      const scratched = page && Math.abs(position - SCRATCH) < 12;
+      if (scratched) window.foundEgg?.('ruler');
+      read.textContent = scratched ? `y ${SCRATCH} · jamie was here` : `y ${Math.round(position)}`;
     }
 
     function draw() {

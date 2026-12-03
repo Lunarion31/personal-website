@@ -81,7 +81,7 @@
       hand = { a, t: now };
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      disc.addEventListener(type, () => { if (!hand) return; if (performance.now() - hand.t > 80) speed = 0; hand = null; np.classList.remove('is-scratching'); wake(); });
+      disc.addEventListener(type, () => { if (!hand) return; if (Math.abs(scratch) > 2) window.foundEgg?.('record'); if (performance.now() - hand.t > 80) speed = 0; hand = null; np.classList.remove('is-scratching'); wake(); });
     }
   }
 

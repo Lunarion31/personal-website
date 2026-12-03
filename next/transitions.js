@@ -7,17 +7,20 @@
 (() => {
   const PAGES = {
     '/': { disc: '#media-band .mb-disc', title: '.chrome-nav a[href="/next/media/"]' },
-    '/next/media/': { disc: '.np-disc', title: '#media-title' },
+    '/next/media/': { disc: '.np-disc', title: '#media-title', sleeve: '.np-cover' },
   };
   const page = url => { try { return PAGES[new URL(url, location.href).pathname] ? new URL(url, location.href).pathname : null; } catch { return null; } };
   const visible = el => { const r = el.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
   const root = document.documentElement;
 
-  function name(here, there, transition) {
+  function name(here, there, transition, arriving) {
     if (!here || !there || here === there) return;
     const named = [];
-    for (const [key, vt] of [['disc', 'media-disc'], ['title', 'media-title']]) {
-      const el = document.querySelector(PAGES[here][key]);
+    // The sleeve gets a layer too, so the record morphs in under its cover instead of over it
+    // (named layers stack in page order, and the sleeve comes after the disc).
+    for (const [key, vt] of [['disc', 'media-disc'], ['title', 'media-title'], ['sleeve', 'media-sleeve']]) {
+      if (key === 'sleeve' && !arriving) continue;
+      const sel = PAGES[here][key], el = sel && document.querySelector(sel);
       if (el && visible(el)) { el.style.viewTransitionName = vt; named.push(el); }
     }
     root.classList.add('vt-morph');
@@ -35,6 +38,6 @@
   addEventListener('pagereveal', e => {
     if (!e.viewTransition) return;
     const from = navigation?.activation?.from?.url;
-    name(page(location.href), page(from || ''), e.viewTransition);
+    name(page(location.href), page(from || ''), e.viewTransition, true);
   });
 })();

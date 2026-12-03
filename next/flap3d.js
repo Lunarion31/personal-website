@@ -216,6 +216,7 @@ async function start() {
     const w = document.createElement('div');
     w.className = 'legacy-wipe';
     document.body.append(w);
+    window.foundEgg?.('screw');
     const go = () => { location.href = '/legacy/'; };
     if (reduced) return go();
     w.getBoundingClientRect();

@@ -51,8 +51,9 @@
   }
   addEventListener('pointerdown', start, true);
   addEventListener('pointermove', event => { if (from) draw(event.clientX, event.clientY); }, { passive: true });
-  addEventListener('pointerup', () => {
+  addEventListener('pointerup', event => {
     if (!from) return;
+    if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > 24) window.foundEgg?.('measure');
     from = null;
     root.classList.remove('measuring');
     fade = setTimeout(() => { svg.classList.remove('on'); label.classList.remove('on'); }, 2600);
