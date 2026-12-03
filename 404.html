@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080807">
+  <meta name="robots" content="noindex">
+  <title>404 · Jamie</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=1">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=1">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=1">
+  <link rel="stylesheet" href="/next/home.css?v=125">
+  <script>document.documentElement.classList.add('js'); document.documentElement.dataset.theme = 'dark';</script>
+  <script type="importmap">
+    { "imports": {
+      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
+      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js"
+    } }
+  </script>
+</head>
+<body class="wall-page">
+  <!-- The whole screen is a split-flap wall (flapwall.js); plants hang in from the sides. -->
+  <h1 class="sr-only">404: this page doesn't exist</h1>
+  <div class="wall-beds" aria-hidden="true">
+    <div class="wall-bed-top" data-plants="ceiling" data-plants-h="260" data-plants-lights></div>
+    <div class="wall-bed-bottom" data-plants="corners" data-plants-h="380" data-plants-lights></div>
+  </div>
+  <!-- Shown only if the wall can't run (no WebGPU or WebGL). -->
+  <div class="wall-fallback"><p>404</p><a href="/">home</a></div>
+  <script type="module" src="/next/flapwall.js?v=2"></script>
+  <script type="module" src="/next/plants.js?v=27"></script>
+</body>
+</html>

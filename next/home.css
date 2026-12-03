@@ -895,3 +895,16 @@ html.has-ruler::-webkit-scrollbar { display: none; }
 }
 .ruler:hover .ruler-read, .ruler.live .ruler-read, .ruler.held .ruler-read { opacity: 1; }
 html.pre .ruler { opacity: 0; pointer-events: none; }
+
+/* The 404 wall (404.html, flapwall.js). */
+.wall-page { overflow: hidden; height: 100svh; background: #080807; }
+.flapwall { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; }
+.wall-beds { position: fixed; inset: 0; pointer-events: none; }
+.wall-bed-top { position: absolute; left: 0; right: 0; top: 0; height: 1px; }
+.wall-bed-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; }
+.wall-exit { position: fixed; z-index: 5; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 6px; }
+.wall-exit:focus-visible { outline: 2px solid var(--iris); outline-offset: 3px; }
+.wall-fallback { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; color: #eee8da; font: 400 clamp(80px, 20vw, 220px)/1 'Geist Mono', ui-monospace, monospace; }
+.wall-fallback p { margin: 0; }
+.wall-fallback a { font-size: 12px; color: #8f8b83; }
+html.wall-on .wall-fallback { display: none; }

@@ -176,7 +176,7 @@ async function grow(beds, front) {
     motes = [];
     beds.forEach((el, bi) => {
       const kind = el.dataset.plants;
-      if (!(kind === 'creep' || ((kind === 'ceiling' || kind === 'corners') && el.closest('.hero')))) return;   // the hero and the footer name
+      if (!(kind === 'creep' || ((kind === 'ceiling' || kind === 'corners') && el.closest('.hero, [data-plants-lights]')))) return;   // the hero and the footer name
       const creep = kind === 'creep';
       for (let k = 0, n = creep ? 26 : 18; k < n; k++) {
         const side = k & 1, a = creep ? rand(0, .5) : rand(.01, .26);
