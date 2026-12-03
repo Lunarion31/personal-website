@@ -442,7 +442,31 @@ async function grow(beds, front, assets) {
     });
     blooms.instanceMatrix.needsUpdate = hearts.instanceMatrix.needsUpdate = true;
   }
+  // The pull-cord bulb (toys.js) is a real light in dark mode: a warm point light at the bead, so
+  // the leaves near it catch its glow. Its reach is set in screen pixels so it looks the same at
+  // any window size. A slight flicker, unless motion is reduced.
+  const bead = document.querySelector('#cord .cord-bead');
+  const cordLight = new THREE.PointLight(0xffcf96, 0, 1, 1);
+  scene.add(cordLight);
+  let cordOn = 0;
+  function lightCord() {
+    const dark = root.dataset.theme === 'dark';
+    cordOn += ((dark ? 1 : 0) - cordOn) * .08;
+    if (!bead || cordOn < .01) { cordLight.intensity = 0; return cordOn > .01; }
+    const b = bead.getBoundingClientRect();
+    const sx = b.left + b.width / 2, sy = b.top + b.height * .6;
+    const z = .02, halfH = (camera.position.z - z) * tan, px = 2 / H * halfH;
+    cordLight.position.set((sx / W * 2 - 1) * halfH * camera.aspect, -(sy / H * 2 - 1) * halfH, z);
+    cordLight.distance = 380 * px;
+    const t = performance.now() / 1000;
+    const flicker = reduced ? 1 : 1 + Math.sin(t * 13.1) * .025 + Math.sin(t * 29.7) * .015;
+    // Linear falloff (decay 1) so it doesn't blow out up close: about 1.1 at 160px, gone by 380px.
+    cordLight.intensity = 1.1 * 160 * px * cordOn * flicker;
+    return true;
+  }
+
   function hangLights(rects, dark) {
+    lightCord();
     if (!bulbs) return;
     glowU.value = dark ? 4.2 : 1.8;
     const t = reduced ? 0 : performance.now() / 1000;

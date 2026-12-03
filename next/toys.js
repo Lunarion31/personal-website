@@ -24,18 +24,32 @@
   if (cord) {
     syncCord();
     let pull = 0, vel = 0, sway = 0, swayVel = 0, dragging = false, moved = false, sx = 0, sy = 0, fromPointer = false, raf = 0;
-    const paint = () => { cord.style.setProperty('--pull', pull.toFixed(1) + 'px'); cord.style.setProperty('--sway', sway.toFixed(2) + 'deg'); };
+    // The string is drawn as a curve so it bends while it swings: the bulb's weight lags behind the
+    // top, so the middle bows against the direction of travel. It's straight when it's at rest.
+    const line = cord.querySelector('.cord-line');
+    line.innerHTML = '<svg aria-hidden="true"><path/></svg>';
+    const svg = line.firstChild, path = svg.firstChild;
+    const paint = () => {
+      cord.style.setProperty('--pull', pull.toFixed(1) + 'px');
+      cord.style.setProperty('--sway', sway.toFixed(2) + 'deg');
+      cord.style.setProperty('--tilt', clamp(-swayVel * 2.2, -20, 20).toFixed(2) + 'deg');
+      const w = line.offsetWidth, h = line.offsetHeight, mid = w / 2;
+      const bow = clamp(swayVel * 3.2 + vel * (sway / 40) * .6, -w * .45, w * .45);
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      path.setAttribute('d', `M${mid} 0 Q${(mid + bow).toFixed(2)} ${(h * .55).toFixed(1)} ${mid} ${h}`);
+    };
     const spring = () => {
       raf = 0;
       if (!dragging) {
-        vel += -.14 * pull - .2 * vel; pull += vel;
-        swayVel += -.08 * sway - .1 * swayVel; sway += swayVel;
+        vel += -.09 * pull - .1 * vel; pull += vel;
+        swayVel += -.035 * sway - .035 * swayVel; sway = clamp(sway + swayVel, -75, 75);
       }
       paint();
-      if (dragging || Math.abs(pull) > .2 || Math.abs(vel) > .2 || Math.abs(sway) > .05) raf = requestAnimationFrame(spring);
+      if (dragging || Math.abs(pull) > .2 || Math.abs(vel) > .2 || Math.abs(sway) > .05 || Math.abs(swayVel) > .02) raf = requestAnimationFrame(spring);
       else { pull = vel = sway = swayVel = 0; paint(); }
     };
     const kick = () => { if (!raf) raf = requestAnimationFrame(spring); };
+    paint();
     cord.addEventListener('pointerdown', e => {
       dragging = true; moved = false; sx = e.clientX; sy = e.clientY;
       cord.setPointerCapture(e.pointerId); kick();
@@ -44,21 +58,22 @@
       if (!dragging) return;
       const raw = Math.max(0, e.clientY - sy);
       pull = raw < 90 ? raw : 90 + (raw - 90) * .25;
-      sway = clamp((sx - e.clientX) * .12, -18, 18);
+      const next = clamp((sx - e.clientX) * .3, -60, 60);
+      swayVel = clamp(next - sway, -5, 5); sway = next;   // keep the speed, so letting go mid-swing carries on
       if (raw > 4 || Math.abs(e.clientX - sx) > 4) moved = true;
     });
     const release = () => {
       if (!dragging) return;
       dragging = false; fromPointer = true;
       if (pull > 44 || !moved) setTheme(root.dataset.theme !== 'dark');
-      if (!moved) vel = 9; // a tap still gives it a tug
+      if (!moved) { vel = 9; swayVel += (Math.random() - .5) * 2.4; } // a tap still gives it a tug
       kick();
     };
     cord.addEventListener('pointerup', release);
     cord.addEventListener('pointercancel', () => { dragging = false; kick(); });
     cord.addEventListener('click', () => {
       if (fromPointer) { fromPointer = false; return; }
-      setTheme(root.dataset.theme !== 'dark'); vel = 9; kick(); // keyboard
+      setTheme(root.dataset.theme !== 'dark'); vel = 9; swayVel += (Math.random() - .5) * 2.4; kick(); // keyboard
     });
   }
 

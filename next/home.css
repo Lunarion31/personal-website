@@ -416,20 +416,22 @@ a:hover .roll > span + span, a:focus-visible .roll > span + span { transform: no
 /* Pull cord: hangs from the top edge, tug it to switch the theme. */
 .cord {
   position: absolute; left: 50%; top: 0; width: 36px; margin-left: -18px; padding: 0;
-  height: calc(70px + var(--pull, 0px)); border: 0; background: none; color: inherit;
+  height: calc(120px + var(--pull, 0px)); border: 0; background: none; color: inherit;
   cursor: grab; touch-action: none; pointer-events: auto;
   transform-origin: 50% 0; transform: rotate(var(--sway, 0deg));
 }
 .cord:active { cursor: grabbing; }
 /* The bead is a tiny bulb: a metal cap, a pear of glass and a filament. Off in light mode;
    in dark mode it glows warm, and switching it on flickers like a filament catching. */
-.cord-line { position: absolute; left: 50%; top: 0; bottom: 20px; width: 1px; background: currentColor; }
+.cord-line { position: absolute; inset: 0 0 19px; }
+.cord-line svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.cord-line path { fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; }
 .cord-bead {
   position: absolute; left: 50%; bottom: 0; width: 12px; height: 16px; margin-left: -6px;
   border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
   background: radial-gradient(circle at 36% 34%, color-mix(in srgb, currentColor 35%, transparent) 0 22%, color-mix(in srgb, currentColor 80%, transparent) 70%);
   box-shadow: inset 0 0 0 1px currentColor;
-  transform-origin: 50% 0;
+  transform-origin: 50% 0; rotate: var(--tilt, 0deg);
   transition: transform .2s var(--ease), background .7s ease, box-shadow .7s ease;
 }
 .cord-bead::before { content: ''; position: absolute; left: 3px; top: -4px; width: 6px; height: 5px; border-radius: 1px 1px 2px 2px;
@@ -512,7 +514,7 @@ a:hover .roll > span + span, a:focus-visible .roll > span + span { transform: no
 @media (prefers-reduced-motion: reduce) { .map-ink { transition: none; } }
 
 @media (max-width: 820px) {
-  .cord { left: auto; right: 4px; margin-left: 0; width: 24px; height: calc(52px + var(--pull, 0px)); }
+  .cord { left: auto; right: 4px; margin-left: 0; width: 24px; height: calc(84px + var(--pull, 0px)); }
   .contact-help { margin-top: -28px; }
 }
 @media (prefers-reduced-motion: reduce) {
