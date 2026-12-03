@@ -604,17 +604,20 @@ html.forming .hand-adam { transition: filter 1.2s ease .3s, opacity 1.2s ease .3
   html.pre.spark-on .spark .glint, html.pre.spark-on .spark .core { animation: none; }
 }
 
-.flap-sound {
+.hero-controls {
   position: absolute; z-index: 4; left: var(--gutter); bottom: calc(6vh + var(--tw) * 1.64 + 12px);
+  display: flex; align-items: center; gap: 16px;
+}
+.hero-controls button:not([hidden]) {
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; border: 0; background: none;
   color: var(--muted); font: 400 11px/1 'Geist Mono', ui-monospace, monospace; cursor: pointer;
 }
-.flap-sound::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .35; }
-.flap-sound[aria-pressed="true"]::before { opacity: 1; background: var(--iris); }
-.flap-sound:hover { color: var(--ink); }
-.flap-sound:focus-visible { outline: 2px solid var(--iris); outline-offset: 4px; }
-html.pre .flap-sound, html.forming .flap-sound { visibility: hidden; }
-@media (max-width: 820px) { .flap-sound { bottom: calc(4vh + var(--tw) * 1.64 + 10px); } }
+.hero-controls button::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .35; }
+.hero-controls button[aria-pressed="true"]::before { opacity: 1; background: var(--iris); }
+.hero-controls button:hover:not([hidden]) { color: var(--ink); }
+.hero-controls button:focus-visible { outline: 2px solid var(--iris); outline-offset: 4px; }
+html.pre .hero-controls, html.forming .hero-controls { visibility: hidden; }
+@media (max-width: 820px) { .hero-controls { bottom: calc(4vh + var(--tw) * 1.64 + 10px); } }
 
 /* ---------- Dust that never settled (ambient.js) ---------- */
 .ambient { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
@@ -812,9 +815,10 @@ html.pre .flap-sound, html.forming .flap-sound { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .mb-disc { animation: none; } }
 
 /* Greenery (plants.js): one fixed canvas behind the page content, fading in once it's ready. */
-.plants-canvas { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 1.6s ease; }
+.plants-layer { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.plants-layer.front { z-index: 3; }   /* above the footer, for beds inside it (contact cards) */
+.plants-canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.6s ease; }
 .plants-canvas.on { opacity: 1; }
-.plants-canvas.front { z-index: 3; }   /* above the footer, for beds inside it (contact cards) */
 
 /* Page transitions (transitions.js names the shared parts). The outgoing page breaks up into
    grains, sweeping across, while drifting slightly; the new page is already underneath. The

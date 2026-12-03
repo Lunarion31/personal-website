@@ -15,7 +15,7 @@
 //   data-plants-fill=".85" fill in a band's thin middle (0..1), and plant it closer together
 //   data-plants-h="180"    how tall the bed grows, in px (optional)
 //   data-plants-sink="30"  push the roots down past the edge, so an opaque element hides them
-// One fixed WebGPU canvas sits behind the page content and follows the beds as you scroll.
+// Fixed WebGPU layers follow their beds as you scroll.
 // It falls back to WebGL2 and stays off on touch, small screens and Save-Data, and it waits
 // for the landing to finish before it appears. Soft finish: depth of field, a gentle glow, a
 // warm grade and film grain.
@@ -39,14 +39,36 @@ const REF = .4;                        // a 0.4 m plant fills the bed's full hei
 
 const root = document.documentElement;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const qualityKey = 'jamie-plant-quality';
+let quality = new URLSearchParams(location.search).get('plant-quality');
+try { quality = localStorage.getItem(qualityKey) ?? quality; } catch {}
+const fullQuality = quality === 'full';
 const skip = matchMedia('(pointer: coarse)').matches || innerWidth < 760 || navigator.connection?.saveData;
 const all = [...document.querySelectorAll('[data-plants]')];
 const layers = [all.filter(el => el.dataset.plantsLayer !== 'front'), all.filter(el => el.dataset.plantsLayer === 'front')];
 
 const modelPath = id => BASE + id + '/' + id;
-const siteTexture = url => url.replace(/_1k\.jpg$/, '_web.webp');
+const siteTexture = url => fullQuality ? url : url.replace(/_1k\.jpg$/, '_web.webp');
 
 if (!skip && all.length) {
+  const toggle = document.getElementById('plants-quality');
+  if (toggle) {
+    toggle.hidden = false;
+    toggle.setAttribute('aria-pressed', String(fullQuality));
+    toggle.addEventListener('click', () => {
+      const next = fullQuality ? 'optimized' : 'full';
+      try {
+        localStorage.setItem(qualityKey, next);
+      } catch {
+        const url = new URL(location.href);
+        url.searchParams.set('plant-quality', next);
+        location.replace(url);
+        return;
+      }
+      // Multisampling is a renderer creation setting. Reload to rebuild both layers once.
+      location.reload();
+    });
+  }
   root.classList.add('plants-loading');
   if (root.classList.contains('pre')) {
     if (window.requestIdleCallback) requestIdleCallback(preloadAssets, { timeout: 500 });
@@ -133,14 +155,15 @@ async function loadAssets() {
 }
 
 async function grow(beds, front, assets) {
+  const layer = document.createElement('div');
+  layer.className = 'plants-layer' + (front ? ' front' : '');
   const canvas = document.createElement('canvas');
   canvas.className = 'plants-canvas' + (front ? ' front' : '');
-  canvas.setAttribute('aria-hidden', 'true');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.append(canvas);
 
-  // These canvases are composited through a soft full-screen pass, so extra scene
-  // samples mostly cost GPU time during startup and in the wind animation.
-  const renderer = new THREE.WebGPURenderer({ canvas, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));   // the soft foliage does not need a full Retina post-processing pass
+  const renderer = new THREE.WebGPURenderer({ canvas, alpha: true, antialias: fullQuality });
+  renderer.setPixelRatio(fullQuality ? devicePixelRatio : Math.min(devicePixelRatio, 1.25));
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.shadowMap.enabled = true;
@@ -158,7 +181,8 @@ async function grow(beds, front, assets) {
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
   sun.position.set(-1.2, 1.6, 1.4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  const shadowSize = fullQuality ? 2048 : 1024;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.radius = 4;
   sun.shadow.bias = -.0004;
   Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 1.2, bottom: -1.2, near: .1, far: 6 });
@@ -374,8 +398,9 @@ async function grow(beds, front, assets) {
       g.beginPath(); g.roundRect(b.left - 22, b.top - 18, b.width + 44, b.height + 36, 18); g.fill();
     }
     const url = `url(${m.toDataURL()})`;
-    canvas.style.maskImage = canvas.style.webkitMaskImage = url;
-    canvas.style.maskSize = canvas.style.webkitMaskSize = '100% 100%';
+    // Keep the header cutouts fixed while the plant frame follows the page.
+    layer.style.maskImage = layer.style.webkitMaskImage = url;
+    layer.style.maskSize = layer.style.webkitMaskSize = '100% 100%';
   }
   size(); plant(); holes();
   if (document.fonts?.status === 'loading') document.fonts.ready.then(holes);
@@ -385,7 +410,7 @@ async function grow(beds, front, assets) {
   // Finishing pass. The effects write an opaque background, so alpha is rebuilt from the
   // plants' coverage plus the brightness of the blur and glow around them.
   const post = new THREE.PostProcessing(renderer);
-  const scenePass = pass(scene, camera, { samples: 0 });
+  const scenePass = pass(scene, camera, fullQuality ? {} : { samples: 0 });
   const color = scenePass.getTextureNode('output');
   const soft = dof(color, scenePass.getViewZNode(), uniform(1.5), uniform(.55), uniform(front ? .8 : 1.3));
   const glow = bloom(soft, .22, .4, .72);
@@ -398,31 +423,51 @@ async function grow(beds, front, assets) {
   // Full rate while the page moves (the beds follow their elements); otherwise half rate, which
   // is plenty for the slow wind and halves the GPU work.
   let wasEmpty = false, moved = 0, lastFrame = 0;
+  let frameY = scrollY, offset = 0;
   const stir = () => { moved = performance.now(); };
-  function draw() {
+  function alignFrame(y) {
+    const next = frameY - y;
+    if (next === offset) return;
+    offset = next;
+    canvas.style.transform = next ? `translate3d(0, ${next}px, 0)` : '';
+  }
+  function draw(y) {
     const any = place();
-    if (!any && wasEmpty) return;          // nothing on screen: draw one empty frame, then rest
+    if (!any && wasEmpty) {
+      frameY = y;                         // an empty frame already fits the new position
+      alignFrame(y);
+      return;
+    }
     wasEmpty = !any;
     const dark = root.dataset.theme === 'dark';
     sun.intensity = dark ? 1.4 : 2.4;
     renderer.toneMappingExposure = dark ? .75 : 1;
     post.render();
+    frameY = y;
+    alignFrame(y);
     return true;
   }
 
   // Paint the page before the first render builds the lighting and effects shaders.
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-  draw();
+  draw(scrollY);
   await renderer.waitForGPU();
-  document.body.append(canvas);
+  alignFrame(scrollY);
+  document.body.append(layer);
   // Render the first visible frame on the next paint so the opacity transition can run.
   requestAnimationFrame(() => canvas.classList.add('on'));
   addEventListener('scroll', stir, { passive: true }); addEventListener('resize', stir);
   let pending = false;
   renderer.setAnimationLoop(now => {
-    if (document.hidden || pending || (now - moved > 400 && now - lastFrame < 30)) return;
+    if (document.hidden) return;
+    const y = scrollY;
+    // GPU backpressure may skip a draw. Move the last frame with its beds in the meantime.
+    if (pending || (y === frameY && now - moved > 400 && now - lastFrame < 30)) {
+      alignFrame(y);
+      return;
+    }
     lastFrame = now;
-    if (draw()) {
+    if (draw(y)) {
       pending = true;
       renderer.waitForGPU().then(() => { pending = false; }, error => {
         renderer.setAnimationLoop(null);

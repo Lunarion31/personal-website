@@ -27,7 +27,7 @@
   const soundButton = document.createElement('button');
   soundButton.type = 'button';
   soundButton.className = 'flap-sound';
-  board.after(soundButton);
+  document.getElementById('hero-controls').prepend(soundButton);
   function syncSound(){
     soundButton.textContent = sound ? 'sound on' : 'sound off';
     soundButton.setAttribute('aria-label', sound ? 'Mute split-flap sound' : 'Enable split-flap sound');
