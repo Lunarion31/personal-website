@@ -23,7 +23,7 @@
 // for the landing to finish before it appears. Soft finish: depth of field, a gentle glow, a
 // warm grade and film grain.
 import * as THREE from 'three/webgpu';
-import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, normalWorld, smoothstep } from 'three/tsl';
+import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, normalWorld, smoothstep, mrt, output, diffuseColor, normalView } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
@@ -243,6 +243,11 @@ async function grow(beds, front, assets) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const [{ sky, models }] = await Promise.all([assets, renderer.init()]);
+  // r181 removed the renderer wrapper. Keep the same fence for each backend.
+  const backend = renderer.backend;
+  const waitForGPU = () => backend.isWebGPUBackend
+    ? backend.device.queue.onSubmittedWorkDone()
+    : backend.utils._clientWaitAsync();
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, .05, 20);
@@ -603,19 +608,33 @@ async function grow(beds, front, assets) {
   // Finishing pass. The effects write an opaque background, so alpha is rebuilt from the
   // plants' coverage plus the brightness of the blur and glow around them.
   const post = new THREE.PostProcessing(renderer);
-  const scenePass = pass(scene, camera, fullQuality ? {} : { samples: 0 });
+  // r181 GTAO needs single-sample depth. GPU mode still supersamples the canvas.
+  const scenePass = pass(scene, camera, fullQuality && !gpuQuality ? {} : { samples: 0 });
   let color = scenePass.getTextureNode('output');
-  // GPU mode: ground-truth ambient occlusion (GTAO), so leaves shade each other where they crowd.
-  // (SSGI needs three r181+; this site is on r180.)
+  // GPU mode: screen-space global illumination (SSGI). Leaves shade each other where they crowd
+  // (its alpha is ambient occlusion) and light bounces between them, so the inner foliage picks up
+  // green from the leaves around it. Falls back to plain ambient occlusion (GTAO) if SSGI fails.
   if (gpuQuality) {
+    const lit = scenePass.getTextureNode('output');
     try {
-      // Ambient occlusion: darkens leaves where they crowd each other. Normals come from depth.
-      const { ao } = await import('three/addons/tsl/display/GTAONode.js');
-      const lit = scenePass.getTextureNode('output');
-      const occ = ao(scenePass.getTextureNode('depth'), null, camera);
-      occ.radius.value = .12; occ.resolutionScale = .5;
-      color = vec4(lit.rgb.mul(occ.getTextureNode().r.mul(.4).add(.6)), lit.a);
-    } catch (e) { console.warn('plants: no AO', e); }
+      const { ssgi } = await import('three/addons/tsl/display/SSGINode.js');
+      scenePass.setMRT(mrt({ output, diffuseColor, normal: normalView }));
+      const albedo = scenePass.getTextureNode('diffuseColor');
+      const gi = ssgi(lit, scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera);
+      gi.sliceCount.value = 2; gi.stepCount.value = 8; gi.radius.value = 4;
+      gi.giIntensity.value = 1.2; gi.aoIntensity.value = .6;
+      gi.useTemporalFiltering = false;   // no TAA here, and the wind would smear it anyway
+      color = vec4(lit.rgb.mul(gi.a.mul(.4).add(.6)).add(albedo.rgb.mul(gi.rgb)), lit.a);
+    } catch (e) {
+      console.warn('plants: no SSGI, using AO', e);
+      try {
+        scenePass.setMRT(null);
+        const { ao } = await import('three/addons/tsl/display/GTAONode.js');
+        const occ = ao(scenePass.getTextureNode('depth'), null, camera);
+        occ.radius.value = .12; occ.resolutionScale = .5;
+        color = vec4(lit.rgb.mul(occ.getTextureNode().r.mul(.4).add(.6)), lit.a);
+      } catch (e2) { console.warn('plants: no AO', e2); }
+    }
   }
   const soft = dof(color, scenePass.getViewZNode(), uniform(1.5), uniform(.55), uniform(front ? .8 : 1.3));
   const glow = bloom(soft, .22, .4, .72);
@@ -662,7 +681,7 @@ async function grow(beds, front, assets) {
   // Paint the page before the first render builds the lighting and effects shaders.
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
   draw(scrollY);
-  await renderer.waitForGPU();
+  await waitForGPU();
   if (optedOut) { renderer.dispose(); return; }
   alignFrame(scrollY);
   document.body.append(layer);
@@ -684,7 +703,7 @@ async function grow(beds, front, assets) {
     if (flinching || shyNear) moved = now;
     if (draw(y)) {
       pending = true;
-      renderer.waitForGPU().then(() => { pending = false; }, error => {
+      waitForGPU().then(() => { pending = false; }, error => {
         renderer.setAnimationLoop(null);
         console.warn('plants:', error);
       });
