@@ -144,7 +144,7 @@ void main() {
     // Idle (no pointer for a moment, nothing reaching, not the landing): half rate. The dust
     // only drifts then, and this halves its cost.
     const idle = !landing() && !root.classList.contains('forming') && !root.classList.contains('boom') && reach < .01 && now - lastMove > 1500;
-    if (idle && last && now - last < 30) { raf = requestAnimationFrame(tick); return; }
+    if (last && now - last < (idle ? 30 : 15)) { raf = requestAnimationFrame(tick); return; }   // 60 fps at most; 30 idle
     const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
     const t = now / 1000;
     const dpr = Math.min(2, devicePixelRatio || 1);

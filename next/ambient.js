@@ -42,6 +42,7 @@
 
   let lastY = scrollY, last = 0, fade = 0;
   function tick(now) {
+    if (last && now - last < 30) { requestAnimationFrame(tick); return; }   // slow dust: 30 fps is plenty
     const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
     const t = now / 1000;
     const hidden = root.classList.contains('pre') || root.classList.contains('forming');

@@ -79,6 +79,7 @@
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
   function tick(now) {
     raf = 0;
+    if (last && now - last < 15) { kick(); return; }   // 60 fps at most
     const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
     const hidden = root.classList.contains('pre');
     const fadeT = hidden ? 0 : 1;

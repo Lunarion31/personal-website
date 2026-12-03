@@ -179,7 +179,11 @@ async function grow(beds, front, assets) {
   layer.append(canvas);
 
   const renderer = new THREE.WebGPURenderer({ canvas, alpha: true, antialias: fullQuality });
-  renderer.setPixelRatio(fullQuality ? devicePixelRatio : Math.min(devicePixelRatio, 1.25));
+  // A pixel budget per layer: on big, dense screens the soft foliage and its blur don't need
+  // every pixel, and both layers render the whole viewport. ~2.4 MP (a 1400×900 window at 1.25×).
+  const ratio = () => fullQuality ? devicePixelRatio
+    : Math.max(.6, Math.min(devicePixelRatio, 1.25, Math.sqrt(2.4e6 / (innerWidth * innerHeight))));
+  renderer.setPixelRatio(ratio());
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.shadowMap.enabled = true;
@@ -398,6 +402,7 @@ async function grow(beds, front, assets) {
 
   function size() {
     W = innerWidth; H = innerHeight;
+    renderer.setPixelRatio(ratio());
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
@@ -488,7 +493,8 @@ async function grow(beds, front, assets) {
     if (document.hidden) return;
     const y = scrollY;
     // GPU backpressure may skip a draw. Move the last frame with its beds in the meantime.
-    if (pending || (y === frameY && now - moved > 400 && now - lastFrame < 30)) {
+    // 60 fps at most (high-refresh screens would otherwise double it); 30 when nothing moves.
+    if (pending || now - lastFrame < 15 || (y === frameY && now - moved > 400 && now - lastFrame < 30)) {
       alignFrame(y);
       return;
     }
