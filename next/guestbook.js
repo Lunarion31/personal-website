@@ -27,6 +27,28 @@
     closed: 'The guestbook is closed for the moment.',
   };
 
+  // A secret: sign the book, and on your next visit there's a pressed leaf beside your entry,
+  // kept from whatever the weather was in Rochester when you signed. Only you see it; it lives in
+  // this browser (the ids of entries signed here).
+  const KEEP = 'jamie-signed';
+  const signed = (() => { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch { return {}; } })();
+  const LEAVES = {   // leaf, vein, and what the weather left on it
+    clear: ['#9cb862', '#6f8c44'], cloudy: ['#8fa577', '#687e56'], rain: ['#6f9455', '#4c6b3a', 'dew'],
+    storm: ['#628450', '#435f36', 'dew'], snow: ['#b7c6bb', '#8b9d92', 'frost'], fog: ['#a3b09f', '#7b8977'],
+  };
+  function pressedLeaf(weather) {
+    const [leaf, vein, extra] = LEAVES[weather] || LEAVES.clear;
+    const span = document.createElement('span');
+    span.className = 'gb-leaf';
+    const word = { clear: 'clear', cloudy: 'cloudy', rain: 'rainy', storm: 'stormy', snow: 'snowy', fog: 'foggy' }[weather];
+    span.title = word ? `Pressed on a ${word} day in Rochester, when you signed` : 'Pressed the day you signed';
+    span.setAttribute('aria-label', span.title);
+    span.innerHTML = `<svg viewBox="0 0 24 32" width="24" height="32"><path d="M12 30C12 24 12.4 17 12 4" stroke="${vein}" stroke-width="1" fill="none"/><path d="M12 3C4 9 3 19 12 27C21 19 20 9 12 3Z" fill="${leaf}" opacity=".88"/><path d="M12 6V26M12 12L7.5 9.5M12 12L16.5 9.5M12 17L6.5 14M12 17L17.5 14M12 22L8 19.5M12 22L16 19.5" stroke="${vein}" stroke-width=".7" fill="none" opacity=".8"/>${
+      extra === 'dew' ? '<circle cx="9" cy="15" r="1.3" fill="#d8e6f0" opacity=".85"/><circle cx="15" cy="20" r=".9" fill="#d8e6f0" opacity=".8"/>' :
+      extra === 'frost' ? '<path d="M12 3C4 9 3 19 12 27C21 19 20 9 12 3Z" fill="none" stroke="#f2f5f8" stroke-width="1.2" stroke-dasharray="1 1.6" opacity=".9"/>' : ''}</svg>`;
+    return span;
+  }
+
   function row(entry, n, fresh = false) {
     const li = document.createElement('li');
     li.className = 'gb-entry' + (fresh ? ' is-fresh' : '');
@@ -46,6 +68,7 @@
     when.textContent = ago(entry.createdAt);
     meta.append(who, ' · ', when);
     li.append(num, text, meta);
+    if (!fresh && entry.id != null && signed[entry.id]) li.append(pressedLeaf(signed[entry.id]));
     return li;
   }
   function tally() {
@@ -88,6 +111,10 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) { status.textContent = errors[data.error] || 'That didn’t go through. Try again in a bit.'; return; }
+      if (data.entry?.id != null) {
+        signed[data.entry.id] = window.siteWeather?.kind || 'clear';
+        try { localStorage.setItem(KEEP, JSON.stringify(signed)); } catch {}
+      }
       if (data.entry?.id) { total += 1; list.prepend(row(data.entry, total, true)); tally(); fold(); }
       form.reset();
       left.textContent = '280 left';

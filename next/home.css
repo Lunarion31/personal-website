@@ -170,7 +170,21 @@ a:hover .roll > span + span, a:focus-visible .roll > span + span { transform: no
 .flap3d { position: absolute; z-index: 1; pointer-events: none; }
 .hero-name.is-3d .board { background: transparent; box-shadow: none; }
 .hero-name.is-3d .flap-tile { visibility: hidden; }
-.hero-name:focus-visible .board { outline: 2px solid var(--iris); outline-offset: 6px; }
+/* Focus on the board: four drafting corner marks around the housing instead of a ring. */
+.hero-name:focus-visible, .hero-name:focus-visible .board { outline: none; }
+.hero-name::after {
+  --m: rgb(238 232 218 / .8); --l: calc(var(--tw) * .18); --w: max(1.5px, calc(var(--tw) * .016));
+  content: ''; position: absolute; inset: calc(var(--tw) * -.12); z-index: 2; pointer-events: none; opacity: 0;
+  background:
+    linear-gradient(var(--m) 0 0) top left / var(--l) var(--w), linear-gradient(var(--m) 0 0) top left / var(--w) var(--l),
+    linear-gradient(var(--m) 0 0) top right / var(--l) var(--w), linear-gradient(var(--m) 0 0) top right / var(--w) var(--l),
+    linear-gradient(var(--m) 0 0) bottom left / var(--l) var(--w), linear-gradient(var(--m) 0 0) bottom left / var(--w) var(--l),
+    linear-gradient(var(--m) 0 0) bottom right / var(--l) var(--w), linear-gradient(var(--m) 0 0) bottom right / var(--w) var(--l);
+  background-repeat: no-repeat;
+  transform: scale(1.02); transition: opacity .25s ease, transform .35s var(--ease);
+}
+.hero-name:focus-visible::after, .hero-name.takes-typing:focus::after { opacity: 1; transform: none; }
+:root:not([data-theme="dark"]) .hero-name::after { --m: rgb(40 37 32 / .75); }
 .flap-tile { position: relative; display: block; width: var(--tw); height: calc(var(--tw) * 1.42); }
 .flap-tile .half, .flap-tile .flap {
   position: absolute; left: 0; right: 0; height: calc(50% - var(--slot) / 2); overflow: hidden; color: var(--flap-ink); font-weight: inherit;  /* the halves are <b>, which browsers bold by default */
@@ -970,3 +984,40 @@ html.pre .weather-haze { visibility: hidden; }
   background: radial-gradient(380px 70px at 50% 50%, rgb(var(--fog) / .2), transparent) 300px 40% / 700px 200px repeat-x; }
 html.calm-motion .weather-haze i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .weather-haze i { animation: none; } }
+
+/* The hero's sound and plant buttons live in the command palette now; the buttons stay in the
+   page (hidden) because the palette's commands press them. */
+.hero-controls { display: none; }
+
+/* The flap board takes typing (flap.js): after it's been focused a moment, a caret blinks on the
+   last tile. The only hint. */
+.flap-caret {
+  position: absolute; z-index: 2; pointer-events: none; opacity: 0;
+  left: calc(var(--pad) + var(--tw) * .25); bottom: calc(var(--pad) + var(--tw) * .2);   /* the j tile: the one leaves keep clear of */
+  width: calc(var(--tw) * .5); height: max(2px, calc(var(--tw) * .035)); background: var(--flap-ink); transition: translate .12s var(--ease);
+}
+.hero-name.takes-typing .flap-caret { animation: flap-caret 1.1s steps(1) infinite; }
+.hero-name:not(:focus) .flap-caret { animation: none; opacity: 0; }
+@keyframes flap-caret { 0%, 100% { opacity: .75; } 50% { opacity: 0; } }
+
+/* Shift-drag to measure (measure.js). */
+.measure { position: fixed; inset: 0; z-index: 46; width: 100%; height: 100%; pointer-events: none; overflow: visible; opacity: 0; transition: opacity .5s ease; }
+.measure.on { opacity: 1; transition: none; }
+.measure line { stroke: var(--iris); stroke-width: 1; }
+.measure .m-ext { stroke-dasharray: 2 2; opacity: .7; }
+.measure circle { fill: none; stroke: var(--iris); stroke-width: 1; }
+.measure-read {
+  position: fixed; left: 0; top: 0; z-index: 46; pointer-events: none; white-space: nowrap;
+  font: 400 10px/1 'Geist Mono', monospace; color: var(--ink);
+  background: var(--paper); padding: 3px 5px; box-shadow: inset 0 0 0 1px var(--iris);
+  opacity: 0; transition: opacity .5s ease;
+}
+.measure-read.on { opacity: 1; transition: none; }
+html.shift-held body, html.measuring body, html.measuring * { cursor: crosshair !important; }
+html.measuring { user-select: none; }
+
+/* A pressed leaf beside entries signed in this browser (guestbook.js), tucked in at the right
+   like it was left between the pages. */
+.gb-entry { position: relative; }
+.gb-leaf { position: absolute; right: 4px; top: 16px; transform: rotate(-24deg); opacity: .9; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .25)); }
+.gb-leaf svg { display: block; }

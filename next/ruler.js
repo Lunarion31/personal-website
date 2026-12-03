@@ -3,6 +3,7 @@
   if (matchMedia('(pointer: coarse)').matches) return;
   const root = document.documentElement;
 
+  const SCRATCH = 3131;
   function attach(scroller) {
     const page = scroller === window;
     const viewport = page ? root : scroller;
@@ -42,7 +43,8 @@
       const position = current();
       const progress = Math.max(0, Math.min(1, position / (max() || 1)));
       thumb.style.transform = `translateY(${pad + (track - thumbHeight) * progress}px)`;
-      read.textContent = `y ${Math.round(position)}`;
+      // A secret: the page ruler has a scratch at y 3131. Stop right on it and the reading changes.
+      read.textContent = page && Math.abs(position - SCRATCH) < 12 ? `y ${SCRATCH} · jamie was here` : `y ${Math.round(position)}`;
     }
 
     function draw() {
@@ -86,6 +88,13 @@
           const y = Math.round(pad + track * Math.min(1, top / contentHeight)) + .5;
           pen.beginPath(); pen.moveTo(line - 10, y); pen.lineTo(line + 4, y); pen.stroke();
           pen.fillText(section.dataset.where[0], line - 12, y);
+        }
+        // The scratch: a short nick across the rule, as if someone marked it with a knife.
+        if (max() > SCRATCH) {
+          const y = pad + track * SCRATCH / contentHeight;
+          pen.globalAlpha = .5;
+          pen.strokeStyle = cs.getPropertyValue('--muted').trim() || '#888';
+          pen.beginPath(); pen.moveTo(line - 5, y + 2.5); pen.lineTo(line + 2.5, y - 1.5); pen.stroke();
         }
       }
 

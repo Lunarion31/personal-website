@@ -38,9 +38,9 @@
 
   const state = window.siteWeather = {
     kind: 'clear', amount: 0, night: false, wind: 10, temp: null, text: '', mode,
-    set(next) {
+    set(next, keep = true) {          // keep: remember it for the next visit
       mode = state.mode = next;
-      try { next === 'live' ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, next); } catch {}
+      if (keep) try { next === 'live' ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, next); } catch {}
       apply();
     },
   };

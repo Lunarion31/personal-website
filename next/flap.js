@@ -142,9 +142,12 @@
   function show(index) {
     if (showing === index) return;
     showing = index;
+    spell(words[index]);
+  }
+  function spell(word) {
     state.forEach((cell, i) => {
       clearTimeout(cell.timer);
-      cell.target = words[index][i] || ' ';
+      cell.target = word[i] || ' ';
       const distance=(wheel.indexOf(cell.target)-wheel.indexOf(cell.current)+wheel.length)%wheel.length;
       cell.remaining=Math.min(distance,4+i%2);
       cell.timer = setTimeout(() => run(cell), motion.matches ? 0 : i * 24);
@@ -190,11 +193,93 @@
     show(1);
   });
   board.addEventListener('blur', () => { if (!hovering) show(0); });
+  // A secret: the board takes typing. Click it (or tab to it) and wait; a caret starts blinking
+  // under the last tile. Letters flip in as you type, up to eight. A few words do something.
+  const caret = document.createElement('i');
+  caret.className = 'flap-caret';
+  caret.setAttribute('aria-hidden', 'true');
+  board.append(caret);
+  let typed = '', typeTimer, backTimer, caretTimer;
+  const hold = () => { clearTimeout(caretTimer); caretTimer = setTimeout(() => board.classList.add('takes-typing'), 2200); };
+  board.addEventListener('focus', hold);
+  board.addEventListener('blur', () => { clearTimeout(caretTimer); board.classList.remove('takes-typing'); });
+
+  // rain, snow, fog, storm: a passing shower of it (weather.js), for half a minute.
+  function weatherFor(word) {
+    const w = window.siteWeather;
+    if (!w) return false;
+    const before = w.mode;
+    w.set(word, false);
+    setTimeout(() => { if (w.mode === word) w.set(before, false); }, 30000);
+    return true;
+  }
+  const SPECIAL = {
+    rain: () => weatherFor('rain'), snow: () => weatherFor('snow'), fog: () => weatherFor('fog'), storm: () => weatherFor('storm'),
+    legacy: () => answer('nice try'),   // the screw is the only way there
+    hello: () => answer('hi there'),
+    hi: () => answer('hello'),
+  };
+  // The caret sits under the next empty tile, like a text cursor (on the last tile once it's full).
+  function placeCaret() {
+    const tiles = board.querySelectorAll('.flap-tile');
+    const tile = tiles[Math.min(typed.length, tiles.length - 1)];
+    if (!tile) return;
+    const t = tile.getBoundingClientRect();
+    caret.style.translate = `${t.left - tiles[0].getBoundingClientRect().left}px 0`;
+  }
+  const landed = () => state.every(cell => !cell.busy && cell.current === cell.target);
+  // Run next() once every tile has stopped, after a pause to read what's there.
+  const afterLanding = (pause, next) => {
+    const wait = () => { typeTimer = setTimeout(() => landed() ? (typeTimer = setTimeout(next, pause)) : wait(), 60); };
+    wait();
+  };
+  // The board writes back: it clears, then types its reply a letter at a time, caret leading.
+  function answer(text) {
+    typed = ''; spell(''); placeCaret();
+    afterLanding(500, function next() {
+      typed = text.slice(0, typed.length + 1); spell(typed); placeCaret();
+      if (typed.length < text.length) typeTimer = setTimeout(next, 140 + Math.random() * 140);
+      else { clearTimeout(backTimer); backTimer = setTimeout(revert, 6000); }
+    });
+  }
+  const revert = () => { typed = ''; placeCaret(); showing = -1; show(hovering || board.matches(':focus-visible') ? 1 : 0); };
+  function typedWord() {
+    clearTimeout(typeTimer); clearTimeout(backTimer);
+    showing = -1;
+    spell(typed);
+    placeCaret();
+    // Answer only once your word has landed and had a beat to be read.
+    const word = typed.trim();
+    if (SPECIAL[word]) afterLanding(2500, () => { clearTimeout(backTimer); backTimer = setTimeout(revert, 6000); SPECIAL[word](); });
+    // Leave it up a while, then go back to the name.
+    backTimer = setTimeout(revert, 6000);
+  }
+
   board.addEventListener('keydown', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (/^[a-z]$/.test(key) || (key === ' ' && typed)) {
+      event.preventDefault();
+      if (typed.length < state.length) typed += key;
+      board.classList.add('takes-typing');
+      typedWord();
+      return;
+    }
+    if (event.key === 'Backspace' && typed) {
+      event.preventDefault();
+      typed = typed.slice(0, -1);
+      typedWord();
+      return;
+    }
+    if (event.key === 'Escape' && typed) {
+      typed = '';
+      typedWord();
+      return;
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (event.repeat) return;
-      show(showing ? 0 : 1);
+      show(showing === 1 ? 0 : 1);
     }
   });
 })();

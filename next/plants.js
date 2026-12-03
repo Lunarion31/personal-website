@@ -280,6 +280,7 @@ async function grow(beds, front, assets) {
       scene.add(v.mesh);
     }
     stringUp();
+    bloomUp();
   }
 
   // Fairy lights: loose warm motes floating among the hanging and corner leaves, each on its
@@ -311,6 +312,63 @@ async function grow(beds, front, assets) {
     bulbs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(bulbs);
     for (let i = 0; i < motes.length; i += 6) { const l = new THREE.PointLight(0xffa04a, 0, .22, 2); l.mote = i; lamps.push(l); scene.add(l); }
+  }
+  // A secret with no hint: between 2 and 4 am in Rochester, pale flowers open in the beds that
+  // grow up from the ground, glowing faintly among the leaves. Gone by morning.
+  const nightGarden = () => {
+    if (/[?&]night-garden\b/.test(location.search)) return true;
+    const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+    return hour >= 2 && hour < 4;
+  };
+  let blooming = nightGarden(), blooms = null, hearts = null, flowers = [];
+  setInterval(() => { blooming = nightGarden(); }, 60000);
+  const petalGeo = (() => {
+    const shape = new THREE.Shape();
+    for (let i = 0; i <= 120; i++) {               // five rounded petals: a rose curve, r = |cos(2.5θ)|
+      const th = i / 120 * Math.PI * 2, r = .35 + .65 * Math.abs(Math.cos(2.5 * th));
+      i ? shape.lineTo(Math.cos(th) * r, Math.sin(th) * r) : shape.moveTo(r, 0);
+    }
+    return new THREE.ShapeGeometry(shape, 1);
+  })();
+  const bloomU = uniform(0);
+  const petalMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
+  petalMat.colorNode = vec3(.78, .86, 1).mul(bloomU).mul(sin(time.mul(.7).add(instanceIndex.toFloat())).mul(.12).add(.9));
+  const heartMat = new THREE.MeshBasicNodeMaterial();
+  heartMat.colorNode = vec3(1, .86, .55).mul(bloomU.mul(1.3));
+  function bloomUp() {
+    if (blooms) { scene.remove(blooms, hearts); blooms.dispose(); hearts.dispose(); blooms = hearts = null; }
+    flowers = [];
+    beds.forEach((el, bi) => {
+      const kind = el.dataset.plants;
+      if (!['corners', 'band', 'floor', 'creep'].includes(kind)) return;
+      for (let k = 0, n = kind === 'band' ? 9 : 5; k < n; k++) {
+        const edge = rand(.02, .22);   // corner beds only grow at their two ends
+        flowers.push({ bed: bi, u: kind === 'corners' ? (k & 1 ? 1 - edge : edge) : rand(.03, .97), v: rand(.25, .7), z: rand(-.1, .12), s: rand(7, 12), r: rand(0, 6.283), tilt: rand(-.5, .5), p: rand(0, 6.283) });
+      }
+    });
+    if (!flowers.length) return;
+    blooms = new THREE.InstancedMesh(petalGeo, petalMat, flowers.length);
+    hearts = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), heartMat, flowers.length);
+    for (const m of [blooms, hearts]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+  }
+  function openBlooms(rects) {
+    if (!blooms) return;
+    bloomU.value += ((blooming ? 1.7 : 0) - bloomU.value) * .05;
+    const open = bloomU.value > .02, t = reduced ? 0 : performance.now() / 1000;
+    flowers.forEach((f, i) => {
+      const b = rects[f.bed];
+      if (!open || !b.on || b.hang || (b.grow ?? 1) < .8) { blooms.setMatrixAt(i, hidden); hearts.setMatrixAt(i, hidden); return; }
+      const sx = b.r.left + f.u * b.r.width + Math.sin(t * .4 + f.p) * 2;
+      const sy = b.base - f.v * b.h;
+      const halfH = (camera.position.z - f.z) * tan, px = 2 / H * halfH;
+      dummy.position.set((sx / W * 2 - 1) * halfH * camera.aspect, -(sy / H * 2 - 1) * halfH, f.z);
+      dummy.rotation.set(f.tilt, 0, f.r + t * .03);
+      dummy.scale.setScalar(f.s * px * Math.min(1, bloomU.value / 1.7));
+      dummy.updateMatrix(); blooms.setMatrixAt(i, dummy.matrix);
+      dummy.position.z += .002; dummy.scale.setScalar(f.s * .22 * px * Math.min(1, bloomU.value / 1.7));
+      dummy.updateMatrix(); hearts.setMatrixAt(i, dummy.matrix);
+    });
+    blooms.instanceMatrix.needsUpdate = hearts.instanceMatrix.needsUpdate = true;
   }
   function hangLights(rects, dark) {
     if (!bulbs) return;
@@ -397,6 +455,7 @@ async function grow(beds, front, assets) {
       }
     }
     hangLights(rects, root.dataset.theme === 'dark' || wx.night);
+    openBlooms(rects);
     return any;
   }
 
