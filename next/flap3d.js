@@ -5,7 +5,7 @@
 // letter's bottom half on its back, like the real mechanism. If WebGPU/WebGL can't start, the
 // HTML board stays as it is.
 import * as THREE from 'three/webgpu';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { loadPlantSky } from './plant-sky.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const root = document.documentElement;
@@ -27,7 +27,8 @@ async function start() {
   canvas.className = 'flap3d';
   canvas.setAttribute('aria-hidden', 'true');
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  // Supersampled (1.5x the screen, up to 3x): the canvas is only the board, so it's cheap.
+  renderer.setPixelRatio(Math.min(devicePixelRatio * 1.5, 3));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.shadowMap.enabled = true;
@@ -35,7 +36,7 @@ async function start() {
   await renderer.init();
 
   const scene = new THREE.Scene();
-  const sky = await new HDRLoader().loadAsync('/assets/plants/sky_1k.hdr');
+  const sky = await loadPlantSky();
   sky.mapping = THREE.EquirectangularReflectionMapping;
   scene.environment = sky;
   scene.environmentIntensity = .22;
@@ -51,8 +52,10 @@ async function start() {
   const texs = new Map();
   const tex = ch => {
     if (texs.has(ch)) return texs.get(ch);
-    const c = document.createElement('canvas'); c.width = 256; c.height = 364;
+    // Painted at 1024 wide (4x a 256 layout) so the letters stay crisp on Retina screens.
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 1456;
     const g = c.getContext('2d');
+    g.scale(4, 4);
     let gr = g.createLinearGradient(0, 0, 0, 182); gr.addColorStop(0, '#2e2c28'); gr.addColorStop(1, '#262420');
     g.fillStyle = gr; g.fillRect(0, 0, 256, 182);
     gr = g.createLinearGradient(0, 182, 0, 364); gr.addColorStop(0, '#22201d'); gr.addColorStop(1, '#1b1a17');
@@ -63,7 +66,7 @@ async function start() {
       g.fillText(ch, 128, 182 - 256 * .025 + 6);
     }
     const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
     texs.set(ch, t);
     return t;
   };
