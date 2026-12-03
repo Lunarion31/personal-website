@@ -85,10 +85,10 @@
   async function start(){
     active=true;savePreference(true);dispatchEvent(new CustomEvent('ascii-mode-change',{detail:{enabled:true}}));const token=++generation;loading=announce('Opening the character garden…');
     try{
-      await Promise.all([load('/assets/vendor/textmode/textmode.umd.js'),load('/ascii-landscape.js?v=4'),load('/ascii-sakura.js'),document.fonts.ready]);
+      await Promise.all([load('/assets/vendor/textmode/textmode.umd.js'),load('/legacy/ascii-landscape.js?v=4'),load('/legacy/ascii-sakura.js'),document.fonts.ready]);
       if(!active||token!==generation)return;
       await window.prepareLunarionLandscape();
-      ({drawGardenIntro:drawIntro}=await import('/garden-intro-art.js?v=4'));
+      ({drawGardenIntro:drawIntro}=await import('/legacy/garden-intro-art.js?v=4'));
       if(!active||token!==generation)return;
       document.documentElement.classList.add('textmode-active');
       description=document.createElement('span');description.className='ascii-scene-description';description.textContent='ASCII wonderland: a waterfall feeds a flowing river beneath sakura trees, mist, a rainbow, and swaying flowers.';document.body.append(description);

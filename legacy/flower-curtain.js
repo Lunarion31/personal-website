@@ -246,7 +246,7 @@ async function mountPage(page,url,fade=false){
   document.title=page.title;currentPath=url.pathname;
   for(const script of page.scripts||[]){
     const name=new URL(script.src).pathname;
-    if(['/night-garden.js','/ascii-mode.js','/sidebar-widgets.js'].includes(name)||loadedScripts.has(script.src))continue;
+    if(['/legacy/night-garden.js','/legacy/ascii-mode.js','/legacy/sidebar-widgets.js'].includes(name)||loadedScripts.has(script.src))continue;
     loadedScripts.add(script.src);
     await new Promise(resolve=>{
       const tag=document.createElement('script');tag.src=script.src;

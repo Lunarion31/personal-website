@@ -175,7 +175,6 @@
   const slot = document.getElementById('now-listening');
   const api = window.LUNARION_API_BASE;
   if (!slot || !api) return;
-  const safe = url => { try { const u = new URL(url); return u.protocol === 'https:' ? u.href : null; } catch { return null; } };
   // The band above the guestbook: the current track, leading to the media page.
   function band(track) {
     const state = document.getElementById('mb-state'), title = document.getElementById('mb-title'), art = document.getElementById('mb-art');

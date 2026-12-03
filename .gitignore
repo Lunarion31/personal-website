@@ -15,9 +15,13 @@ guestbook-key.txt
 *.pem
 .claude/settings.local.json
 
-# Working notes
+# Working notes and local setup
 REDESIGN-BRIEF.md
 TODO.md
+CLOUDFLARE-SETUP.md
+
+# Claude Code's local project files
+.claude/
 
 # Throwaway preview pages and button builders
 previews/

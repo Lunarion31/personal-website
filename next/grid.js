@@ -100,7 +100,6 @@
     x.globalAlpha = fade;
     const sy = scrollY;
     const ox = gutter % CELL, oy = -(sy % CELL);
-    const firstCol = Math.floor(-gutter / CELL), firstRow = Math.floor(sy / CELL);
 
     // Cells near the pointer glow faintly.
     if (power > .01) {
