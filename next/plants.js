@@ -330,11 +330,17 @@ async function grow(beds, front, assets) {
       if (!reduced) {
         // Keep a plant's wind phase when it moves to a different slot in the visible batch.
         v.wind = new THREE.InstancedBufferAttribute(new Float32Array(v.plants.length), 1).setUsage(THREE.DynamicDrawUsage);
+        v.flinch = new THREE.InstancedBufferAttribute(new Float32Array(v.plants.length), 1).setUsage(THREE.DynamicDrawUsage);
         const height = uniform(v.height);
         const h = positionLocal.y.div(height).clamp(0, 1);
         const phase = bufferAttribute(v.wind, 'float');
+        // Shy plants (mimosa): a flinching plant folds its leaves in toward the stem and droops,
+        // the outer, higher parts most, so it closes from the tips.
+        const f = bufferAttribute(v.flinch, 'float');
+        const reach = h.mul(h).mul(f);
+        const folded = vec3(positionLocal.x.mul(float(1).sub(reach.mul(.62))), positionLocal.y.mul(float(1).sub(reach.mul(.42))), positionLocal.z.mul(float(1).sub(reach.mul(.62))));
         const sway = sin(time.mul(.9).add(phase)).mul(.6).add(sin(time.mul(2.1).add(phase.mul(.5))).mul(.15));
-        v.mat.positionNode = positionLocal.add(vec3(sway.mul(windU).mul(h.mul(h)).mul(height.mul(.08)), 0, sway.mul(windU).mul(h).mul(height.mul(.03))));
+        v.mat.positionNode = folded.add(vec3(sway.mul(windU).mul(h.mul(h)).mul(height.mul(.08)), 0, sway.mul(windU).mul(h).mul(height.mul(.03))));
         v.mat.needsUpdate = true;
       }
       scene.add(v.mesh);
@@ -459,7 +465,32 @@ async function grow(beds, front, assets) {
   const dummy = new THREE.Object3D(), hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   let W = 0, H = 0, clip = '';
+  // The caption under the hero ("After Michelangelo…") asks you to move the pointer; when you do,
+  // the plants behind it shy away like a mimosa: they fold fast and open again slowly.
+  const shy = reduced ? null : document.querySelector('.hero-hint');
+  let pointer = null, shyNear = false, shyBox = null;
+  if (shy) {
+    addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pointer = [e.clientX, e.clientY]; }, { passive: true });
+    document.addEventListener('pointerleave', () => { pointer = null; });
+  }
+  function shyState() {
+    if (!shy) return;
+    const b = shy.getBoundingClientRect();
+    shyBox = b.width ? b : null;
+    const pad = 30;
+    shyNear = !!(shyBox && pointer && pointer[0] > b.left - pad && pointer[0] < b.right + pad && pointer[1] > b.top - pad && pointer[1] < b.bottom + pad);
+  }
+  // Does a plant's rough footprint (rooted at sx, base; this tall) cross the caption?
+  const behindShy = (sx, base, tall, hang) => {
+    if (!shyBox) return false;
+    const top = hang ? base : base - tall, bottom = hang ? base + tall : base, half = tall * .45;
+    return sx + half > shyBox.left - 10 && sx - half < shyBox.right + 10 && bottom > shyBox.top - 10 && top < shyBox.bottom + 10;
+  };
+  let flinching = false;
+
   function place() {
+    shyState();
+    flinching = false;
     const rects = beds.map(el => {
       const r = el.getBoundingClientRect(), kind = el.dataset.plants;
       const h = Number(el.dataset.plantsH) || (kind === 'corners' ? 280 : kind === 'floor' ? r.height * .36 : kind === 'cover' ? r.height * 1.25 : kind === 'creep' ? r.height * .7 : 170);
@@ -500,6 +531,13 @@ async function grow(beds, front, assets) {
         dummy.scale.setScalar(b.h / H * 2 * halfH * k / REF);
         dummy.updateMatrix();
         if (v.wind) v.wind.setX(count, i * 1.7);
+        if (v.flinch) {
+          const want = shyNear && behindShy(sx, b.base, b.h * k * v.height / REF, b.hang) ? 1 : 0;
+          p.f = (p.f || 0) + (want - (p.f || 0)) * (want > (p.f || 0) ? .22 : .014);   // ~0.3 s to close, ~4 s to open
+          if (p.f < .002) p.f = 0;
+          if (p.f) flinching = true;
+          v.flinch.setX(count, p.f);
+        }
         v.mesh.setMatrixAt(count++, dummy.matrix);
       });
       v.mesh.count = count;
@@ -509,10 +547,11 @@ async function grow(beds, front, assets) {
       v.mesh.instanceMatrix.clearUpdateRanges();
       v.mesh.instanceMatrix.addUpdateRange(0, count * 16);
       v.mesh.instanceMatrix.needsUpdate = true;
-      if (v.wind) {
-        v.wind.clearUpdateRanges();
-        v.wind.addUpdateRange(0, count);
-        v.wind.needsUpdate = true;
+      for (const attr of [v.wind, v.flinch]) {
+        if (!attr) continue;
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, count);
+        attr.needsUpdate = true;
       }
     }
     hangLights(rects, root.dataset.theme === 'dark' || wx.night);
@@ -565,7 +604,19 @@ async function grow(beds, front, assets) {
   // plants' coverage plus the brightness of the blur and glow around them.
   const post = new THREE.PostProcessing(renderer);
   const scenePass = pass(scene, camera, fullQuality ? {} : { samples: 0 });
-  const color = scenePass.getTextureNode('output');
+  let color = scenePass.getTextureNode('output');
+  // GPU mode: ground-truth ambient occlusion (GTAO), so leaves shade each other where they crowd.
+  // (SSGI needs three r181+; this site is on r180.)
+  if (gpuQuality) {
+    try {
+      // Ambient occlusion: darkens leaves where they crowd each other. Normals come from depth.
+      const { ao } = await import('three/addons/tsl/display/GTAONode.js');
+      const lit = scenePass.getTextureNode('output');
+      const occ = ao(scenePass.getTextureNode('depth'), null, camera);
+      occ.radius.value = .12; occ.resolutionScale = .5;
+      color = vec4(lit.rgb.mul(occ.getTextureNode().r.mul(.8).add(.2)), lit.a);
+    } catch (e) { console.warn('plants: no AO', e); }
+  }
   const soft = dof(color, scenePass.getViewZNode(), uniform(1.5), uniform(.55), uniform(front ? .8 : 1.3));
   const glow = bloom(soft, .22, .4, .72);
   let rgb = soft.rgb.add(glow.rgb);
@@ -630,6 +681,7 @@ async function grow(beds, front, assets) {
       return;
     }
     lastFrame = now;
+    if (flinching || shyNear) moved = now;
     if (draw(y)) {
       pending = true;
       renderer.waitForGPU().then(() => { pending = false; }, error => {

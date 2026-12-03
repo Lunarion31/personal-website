@@ -25,7 +25,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=1">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=1">
   <link rel="preload" href="/assets/fonts/geist-bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/next/home.css?v=144">
+  <link rel="stylesheet" href="/next/home.css?v=145">
   <link rel="stylesheet" href="/next/palette.css?v=13">
   <script>
     document.documentElement.classList.add('js');
@@ -73,10 +73,10 @@
 
   <!-- Hero: after Michelangelo. Adam's hand is an engraving; God's is the same, turned to drifting dust. -->
   <div class="hero-track" id="hero-track">
-    <section class="hero" aria-label="Introduction" data-plants="corners">
+    <section class="hero" aria-label="Introduction" data-plants="corners" data-plants-avoid=".hero-hint">
       <div class="hero-ceiling" data-plants="ceiling" data-plants-h="200" data-plants-avoid=".chrome-home, .chrome-nav, .cord" aria-hidden="true"></div>
       <!-- The name on a split-flap board: hover (or focus) flips it to "lunarion" (flap.js). -->
-      <h1 class="hero-name" id="flap-board" data-plants="cover" data-plants-layer="front" data-plants-root=".hero" data-form tabindex="0" aria-label="jamie, also known as lunarion"><span class="board" aria-hidden="true"><span class="flap-tile" data-char="j"><b class="half top"><i>j</i></b><b class="half bottom"><i>j</i></b></span><span class="flap-tile" data-char="a"><b class="half top"><i>a</i></b><b class="half bottom"><i>a</i></b></span><span class="flap-tile" data-char="m"><b class="half top"><i>m</i></b><b class="half bottom"><i>m</i></b></span><span class="flap-tile" data-char="i"><b class="half top"><i>i</i></b><b class="half bottom"><i>i</i></b></span><span class="flap-tile" data-char="e"><b class="half top"><i>e</i></b><b class="half bottom"><i>e</i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span></span></h1>
+      <h1 class="hero-name" id="flap-board" data-plants="cover" data-plants-layer="front" data-plants-root=".hero" data-plants-avoid=".hero-hint, .turbo" data-form tabindex="0" aria-label="jamie, also known as lunarion"><span class="board" aria-hidden="true"><span class="flap-tile" data-char="j"><b class="half top"><i>j</i></b><b class="half bottom"><i>j</i></b></span><span class="flap-tile" data-char="a"><b class="half top"><i>a</i></b><b class="half bottom"><i>a</i></b></span><span class="flap-tile" data-char="m"><b class="half top"><i>m</i></b><b class="half bottom"><i>m</i></b></span><span class="flap-tile" data-char="i"><b class="half top"><i>i</i></b><b class="half bottom"><i>i</i></b></span><span class="flap-tile" data-char="e"><b class="half top"><i>e</i></b><b class="half bottom"><i>e</i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span></span></h1>
 
       <div class="hero-controls" id="hero-controls">
         <button class="plants-quality" id="plants-quality" type="button" aria-pressed="false" title="Reloads the page to apply plant quality" hidden>full-res plants</button>
@@ -288,15 +288,16 @@
   <script src="/next/hands.js?v=47" defer></script>
   <script src="/next/creation.js?v=26" defer></script>
   <script src="/next/flap.js?v=17" defer></script>
+  <script src="/next/turbo.js?v=1" defer></script>
   <script src="/next/toys.js?v=7" defer></script>
   <script src="/next/measure.js?v=2" defer></script>
   <script src="/next/sign.js?v=2" defer></script>
-  <script src="/next/eggs.js?v=3" defer></script>
+  <script src="/next/eggs.js?v=4" defer></script>
   <script src="/next/palette.js?v=17" defer></script>
   <script src="/next/dial.js?v=5" defer></script>
   <script src="/next/guestbook.js?v=3" defer></script>
   <script src="/next/weather.js?v=6" defer></script>
-  <script type="module" src="/next/plants.js?v=59"></script>
+  <script type="module" src="/next/plants.js?v=63"></script>
   <script type="module" src="/next/flap3d.js?v=15"></script>
 </body>
 </html>

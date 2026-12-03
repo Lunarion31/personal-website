@@ -2,7 +2,7 @@
 // kept in this browser. A note under the nav says how many there are (once, on the home page, a
 // while after the intro), and finding a new one brings the note back for a moment with the count.
 (() => {
-  const EGGS = ['board', 'measure', 'ruler', 'screw', 'record', 'notfound', 'garden'];
+  const EGGS = ['board', 'measure', 'ruler', 'screw', 'record', 'notfound', 'garden', 'turbo'];
   const SEEN = 'jamie-eggs-note', FOUND = 'jamie-eggs-found';
   const root = document.documentElement;
   const read = () => { try { return JSON.parse(localStorage.getItem(FOUND)) || []; } catch { return []; } };
