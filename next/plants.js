@@ -614,7 +614,7 @@ async function grow(beds, front, assets) {
       const lit = scenePass.getTextureNode('output');
       const occ = ao(scenePass.getTextureNode('depth'), null, camera);
       occ.radius.value = .12; occ.resolutionScale = .5;
-      color = vec4(lit.rgb.mul(occ.getTextureNode().r.mul(.8).add(.2)), lit.a);
+      color = vec4(lit.rgb.mul(occ.getTextureNode().r.mul(.4).add(.6)), lit.a);
     } catch (e) { console.warn('plants: no AO', e); }
   }
   const soft = dof(color, scenePass.getViewZNode(), uniform(1.5), uniform(.55), uniform(front ? .8 : 1.3));
