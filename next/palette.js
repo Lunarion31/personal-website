@@ -267,6 +267,18 @@
             return true;
           },
         },
+        ...(document.querySelector('[data-plants]') && plantLevel() !== 'off' ? [{
+          // Plant night mode (plants.js): sun down, lights on. Applies at once, no reload.
+          label: 'Night mode',
+          detail: plantNight() ? 'On' : 'Off',
+          keywords: 'plants night dark lights glow ssgi gi bounce moody',
+          run: () => {
+            const on = !plantNight();
+            save('jamie-plant-night', on ? '1' : null);
+            dispatchEvent(new CustomEvent('plants-night', { detail: on }));
+            render(active, results.scrollTop);
+          },
+        }] : []),
         ...(window.siteWeather ? [{
           // One row: ‹ RAIN ›. Left and right arrows (or the chevrons) step through the
           // weathers; Enter steps forward. Each one applies at once.
@@ -302,6 +314,7 @@
   const WEATHERS = ['live', 'clear', 'cloudy', 'rain', 'snow', 'fog', 'storm', 'off'];
   const PLANT_LEVELS = ['off', 'low', 'full', 'gpu'];
   const PLANT_NAMES = { gpu: 'I paid for the GPU' };
+  const plantNight = () => { try { return localStorage.getItem('jamie-plant-night') === '1'; } catch { return false; } };
   const GPU_WARNING = 'Only pick this on a device you are absolutely sure can handle a heavy graphical load. It renders the plants far past your screen’s resolution and can make slower machines stutter, heat up or drain the battery.';
   let plantPick = null;   // a level picked in the palette but not applied yet
   const socials = [

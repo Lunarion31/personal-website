@@ -76,6 +76,11 @@ function readWeather() {
 }
 readWeather();
 document.addEventListener('siteweather', readWeather);
+// Night mode for the plants (a palette toggle): the sun and sky go almost dark, the hanging lights
+// come on, and GPU mode's bounce light is turned up so the glow between the leaves shows.
+let plantNight = false;
+try { plantNight = localStorage.getItem('jamie-plant-night') === '1'; } catch {}
+addEventListener('plants-night', e => { plantNight = !!e.detail; });
 
 // The first time someone lands on a page with plants (on a device that would draw them), a note
 // asks whether to keep them: they're the heaviest thing on the site. The answer is remembered
@@ -583,7 +588,7 @@ async function grow(beds, front, assets) {
         attr.needsUpdate = true;
       }
     }
-    hangLights(rects, root.dataset.theme === 'dark' || wx.night);
+    hangLights(rects, root.dataset.theme === 'dark' || wx.night || plantNight);
     openBlooms(rects);
     return any;
   }
@@ -638,13 +643,14 @@ async function grow(beds, front, assets) {
   // GPU mode: screen-space global illumination (SSGI). Leaves shade each other where they crowd
   // (its alpha is ambient occlusion) and light bounces between them, so the inner foliage picks up
   // green from the leaves around it. Falls back to plain ambient occlusion (GTAO) if SSGI fails.
+  let gi = null;
   if (gpuQuality) {
     const lit = scenePass.getTextureNode('output');
     try {
       const { ssgi } = await import('three/addons/tsl/display/SSGINode.js');
       scenePass.setMRT(mrt({ output, diffuseColor, normal: normalView }));
       const albedo = scenePass.getTextureNode('diffuseColor');
-      const gi = ssgi(lit, scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera);
+      gi = ssgi(lit, scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera);
       gi.sliceCount.value = 2; gi.stepCount.value = 8; gi.radius.value = 4;
       gi.giIntensity.value = 1.2; gi.aoIntensity.value = .6;
       gi.useTemporalFiltering = false;   // no TAA here, and the wind would smear it anyway
@@ -673,6 +679,7 @@ async function grow(beds, front, assets) {
   let wasEmpty = false, moved = 0, lastFrame = 0;
   let frameY = scrollY, offset = 0;
   const stir = () => { moved = performance.now(); };
+  let nightEase = plantNight ? 1 : 0;
   function alignFrame(y) {
     const next = frameY - y;
     if (next === offset) return;
@@ -694,7 +701,10 @@ async function grow(beds, front, assets) {
     snowU.value += (wx.snow - snowU.value) * ease;
     windU.value += (wx.wind - windU.value) * ease;
     const flash = window.siteWeather?.flash && performance.now() - window.siteWeather.flash < 500 ? 2.2 : 1;
-    sun.intensity = (dark ? 1.4 : 2.4) * wx.sun * (wx.night ? .5 : 1) * flash;
+    nightEase += ((plantNight ? 1 : 0) - nightEase) * (wx.first ? 1 : .05);
+    sun.intensity = (dark ? 1.4 : 2.4) * wx.sun * (wx.night ? .5 : 1) * flash * (1 - .88 * nightEase);
+    scene.environmentIntensity = 1 - .8 * nightEase;
+    if (gi) gi.giIntensity.value = 1.2 + 2 * nightEase;
     renderer.toneMappingExposure = dark ? .75 : 1;
     post.render();
     frameY = y;
