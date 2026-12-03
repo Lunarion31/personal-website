@@ -8,7 +8,7 @@
   const hero = stage?.closest('.hero');
   const img = document.getElementById('god-src');
   if (!stage || !hero || !img) return;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
   const root = document.documentElement;
 
   // God's engraving in stage fractions (fresco units: the stage is x 700–1900, y 560–860).

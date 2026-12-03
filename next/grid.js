@@ -9,7 +9,7 @@
 // Hidden on the black landing. Touch and reduced motion get the still version (no warp/readout).
 (() => {
   const root = document.documentElement;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
   const canvas = document.createElement('canvas');
   canvas.className = 'gridcanvas';

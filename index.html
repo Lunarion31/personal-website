@@ -25,10 +25,13 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=1">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=1">
   <link rel="preload" href="/assets/fonts/geist-bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/next/home.css?v=127">
-  <link rel="stylesheet" href="/next/palette.css?v=3">
+  <link rel="stylesheet" href="/next/home.css?v=128">
+  <link rel="stylesheet" href="/next/palette.css?v=6">
   <script>
     document.documentElement.classList.add('js');
+    // Saved settings from the command palette (palette.js).
+    try { if (localStorage.getItem('jamie-calm') === '1') document.documentElement.classList.add('calm-motion');
+      if (localStorage.getItem('jamie-scrollbar') === 'native') document.documentElement.classList.add('native-scroll'); } catch {}
     // The landing: pitch black, just the hands, until the fingers touch (creation.js).
     // Skipped for the rest of the session once you've been through it.
     (() => { let seen = false; try { seen = sessionStorage.getItem('jamie-created') === '1'; } catch {}
@@ -274,20 +277,20 @@
   <script src="/widget-config.js"></script>
   <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" defer></script>
   <script src="/copy-lumi.js?v=3" defer></script>
-  <script src="/next/home.js?v=16" defer></script>
+  <script src="/next/home.js?v=17" defer></script>
   <script src="/next/ruler.js?v=2" defer></script>
-  <script src="/next/grid.js?v=2" defer></script>
-  <script src="/next/ambient.js?v=2" defer></script>
-  <script src="/next/construct.js?v=12" defer></script>
-  <script src="/next/dustcards.js?v=18" defer></script>
-  <script src="/next/hands.js?v=45" defer></script>
-  <script src="/next/creation.js?v=25" defer></script>
+  <script src="/next/grid.js?v=3" defer></script>
+  <script src="/next/ambient.js?v=3" defer></script>
+  <script src="/next/construct.js?v=13" defer></script>
+  <script src="/next/dustcards.js?v=19" defer></script>
+  <script src="/next/hands.js?v=46" defer></script>
+  <script src="/next/creation.js?v=26" defer></script>
   <script src="/next/flap.js?v=11" defer></script>
-  <script src="/next/toys.js?v=6" defer></script>
-  <script src="/next/palette.js?v=3" defer></script>
-  <script src="/next/dial.js?v=4" defer></script>
+  <script src="/next/toys.js?v=7" defer></script>
+  <script src="/next/palette.js?v=8" defer></script>
+  <script src="/next/dial.js?v=5" defer></script>
   <script src="/next/guestbook.js?v=1" defer></script>
-  <script type="module" src="/next/plants.js?v=43"></script>
-  <script type="module" src="/next/flap3d.js?v=12"></script>
+  <script type="module" src="/next/plants.js?v=44"></script>
+  <script type="module" src="/next/flap3d.js?v=13"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 // rolling link text, a cursor label over the work, and the live "listening" line.
 (() => {
   const root = document.documentElement;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
   const wide = matchMedia('(min-width: 821px)');
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));

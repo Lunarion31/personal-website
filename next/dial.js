@@ -16,7 +16,7 @@
   const open = document.getElementById('email-open');
   const count = document.getElementById('dial-count');
   const status = document.getElementById('email-status');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
   const NOTCH = 44;               // px of drag per address
   let at = 0;
 

@@ -11,7 +11,7 @@
 // Lines over the black cards are drawn light; everything on the paper is drawn in ink.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
   const made = new Map();   // section → { svg, drawn }
 
   function svgFor(section) {   // any container: a section, or a card

@@ -88,15 +88,16 @@
   const page = (label, href, keywords = '') => ({ label, keywords, run: () => navigate(href) });
   const homeSection = (label, id, keywords) => page(label, `${onMedia ? '/' : ''}#${id}`, keywords);
 
-  function toggle(selector, labels, details, keywords) {
+  function toggle(selector, labels, details, keywords, closes = false) {
     const control = document.querySelector(selector);
     if (!control || control.hidden) return [];
     const enabled = Number(control.getAttribute('aria-pressed') === 'true');
     return [{
       label: labels[enabled], detail: details[enabled], keywords,
       run: () => {
+        if (closes) dialog.close();
         control.click();
-        render(active, results.scrollTop);
+        if (!closes) render(active, results.scrollTop);
       },
     }];
   }
@@ -108,11 +109,10 @@
         homeSection('Work', 'work', 'projects portfolio'),
         homeSection('About', 'about', 'bio me'),
         ...(onMedia ? [
-          page('Now playing', '#now', 'music listening song'),
           page('Playlist', '#playlist', 'music songs apple music'),
           page('Games', '#games', 'video games'),
         ] : [page('Media', '/next/media/', 'music listening playlist games')]),
-        homeSection('Guestbook', 'guestbook', 'sign hello'),
+        homeSection('Guestbook', 'guestbook', 'notes hello'),
         homeSection('Contact', 'contact', 'email socials'),
       ]],
       ['do', [
@@ -128,11 +128,123 @@
             }
           },
         },
-        ...toggle('#cord', ['Switch to dark mode', 'Switch to light mode'], ['Light', 'Dark'], 'theme appearance light dark'),
+        copySectionLink(),
+        {
+          label: 'Sign the guestbook', keywords: 'guestbook write note hello',
+          run: () => {
+            if (onMedia) return navigate('/#guestbook');
+            navigate('#guestbook');
+            setTimeout(() => document.querySelector('#guestbook input[name="name"]')?.focus({ preventScroll: true }), 1500);
+          },
+        },
+        nowPlaying(),
+        {
+          label: 'Replay the intro', keywords: 'hands creation adam landing start again',
+          run: () => {
+            try { sessionStorage.removeItem('jamie-created'); } catch {}
+            dialog.close();
+            location.assign('/');
+          },
+        },
+        { label: '404', hidden: true, run: () => { dialog.close(); location.assign('/404.html'); } },
+      ]],
+      ['open', socials.map(([label, href, keywords]) => ({
+        label, keywords, detail: '↗',
+        run: () => { dialog.close(); href.startsWith('/') || href.startsWith('mailto:') ? location.assign(href) : window.open(href, '_blank', 'noopener'); },
+      }))],
+      ['settings', [
+        ...toggle('#cord', ['Switch to dark mode', 'Switch to light mode'], ['Light', 'Dark'], 'theme appearance light dark', true),
         ...toggle('.flap-sound', ['Enable split-flap sound', 'Mute split-flap sound'], ['Off', 'On'], 'audio quiet sound on off'),
-        ...toggle('#plants-quality', ['Enable full-res plants', 'Use optimized plants'], ['Reloads page', 'Reloads page'], 'resolution quality full-res optimized plants'),
+        ...['off', 'optimized', 'full'].map(level => ({
+          label: `Plants: ${level}`, keywords: 'plants greenery quality performance slow resolution full-res',
+          detail: plantLevel() === level ? 'Current' : 'Reloads page',
+          run: () => {
+            if (plantLevel() === level) return;
+            save('jamie-plant-quality', level);
+            location.reload();
+          },
+        })),
+        {
+          label: root.classList.contains('calm-motion') ? 'Turn off calm motion' : 'Turn on calm motion',
+          detail: 'Reloads page', keywords: 'calm motion reduce animation still dust wind performance slow',
+          run: () => {
+            save('jamie-calm', root.classList.contains('calm-motion') ? null : '1');
+            location.reload();
+          },
+        },
+        {
+          label: root.classList.contains('native-scroll') ? 'Use the ruler scrollbar' : 'Use the normal scrollbar',
+          keywords: 'scrollbar ruler native scroll',
+          run: () => {
+            const native = root.classList.toggle('native-scroll');
+            save('jamie-scrollbar', native ? 'native' : null);
+            render(active, results.scrollTop);
+          },
+        },
       ]],
     ];
+  }
+
+  const socials = [
+    ['X', 'https://x.com/Lunarion31', 'twitter x social'],
+    ['Bluesky', 'https://bsky.app/profile/lunarion31.bsky.social', 'bluesky bsky social'],
+    ['Matrix', 'https://matrix.to/#/@lnrin:matrix.org', 'matrix chat'],
+    ['Signal', 'https://signal.me/#eu/27DSIxguyICM7_q32VJmRf4IYaS4UyNBkmRyg01xqWkO1--xjyZEY7Vt3T2XX25G', 'signal chat message'],
+    ['PGP key', '/publickey.asc', 'pgp gpg public key encrypt'],
+  ];
+
+  function save(key, value) {
+    try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch {}
+  }
+  function plantLevel() {
+    let level = null;
+    try { level = localStorage.getItem('jamie-plant-quality'); } catch {}
+    return level === 'off' || level === 'full' ? level : 'optimized';
+  }
+
+  // The section in view: the last one whose top has passed a third of the way down.
+  function currentSection() {
+    let here = null;
+    for (const section of document.querySelectorAll('[data-where]')) {
+      if (section.getBoundingClientRect().top <= innerHeight / 3) here = section;
+    }
+    return here;
+  }
+  function copySectionLink() {
+    const section = currentSection();
+    const url = location.origin + location.pathname + (section?.id ? `#${section.id}` : '');
+    return {
+      label: 'Copy link to this section', detail: section?.dataset.where || 'Top', keywords: 'share url link copy',
+      run: async () => {
+        try {
+          await navigator.clipboard.writeText(url);
+          status.textContent = 'Link copied.';
+        } catch {
+          status.textContent = `Copy unavailable. ${url}`;
+        }
+      },
+    };
+  }
+
+  // What's playing, from the same endpoint the media page uses. Fetched once per page.
+  let listening, nowTrack = null;
+  function nowPlaying() {
+    const api = (window.LUNARION_API_BASE || '').replace(/\/+$/, '');
+    if (!listening && api) {
+      listening = fetch(api + '/api/listening', { signal: AbortSignal.timeout(8000) })
+        .then(response => response.ok ? response.json() : null)
+        .then(data => data?.track || null, () => null);
+      listening.then(track => {
+        nowTrack = track;
+        if (dialog.open) render(active, results.scrollTop);
+      });
+    }
+    const detail = nowTrack ? `${nowTrack.name} · ${nowTrack.artist}` : '';
+    return {
+      label: nowTrack && !nowTrack.nowPlaying ? 'Last played' : 'Now playing', detail,
+      keywords: 'music listening song track now playing',
+      run: () => navigate(onMedia ? '#now' : '/next/media/#now'),
+    };
   }
 
   function select(index, scroll = false) {
@@ -154,7 +266,7 @@
     results.replaceChildren();
     const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     for (const [label, items] of commands()) {
-      const filtered = items.filter(item => terms.every(term =>
+      const filtered = items.filter(item => item.hidden ? terms.join(' ') === item.label : terms.every(term =>
         `${item.label} ${item.keywords}`.toLowerCase().includes(term)));
       if (!filtered.length) continue;
 

@@ -2,7 +2,7 @@
 // a rubber stamp when the email is copied, and the friends' 88×31 buttons pinned to a map.
 (() => {
   const root = document.documentElement;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   /* ---------- Pull cord → light / dark ---------- */

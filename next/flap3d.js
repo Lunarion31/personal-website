@@ -12,7 +12,7 @@ const root = document.documentElement;
 const h1 = document.getElementById('flap-board');
 const board = h1?.querySelector('.board');
 const tiles = board ? [...board.querySelectorAll('.flap-tile')] : [];
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
 
 if (tiles.length && !navigator.connection?.saveData) {
   const ready = () => !root.matches('.pre, .forming, .plants-loading');

@@ -7,7 +7,7 @@
 (() => {
   const cards = [...document.querySelectorAll('[data-dust]')];
   if (!cards.length) return;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
   const TAU = Math.PI * 2;
   const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
   const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); };

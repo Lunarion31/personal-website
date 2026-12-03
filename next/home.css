@@ -880,8 +880,9 @@ html.pre .hero-planter { visibility: hidden; }
 .legacy-wipe.on { transform: none; }
 
 /* The ruler scrollbar (ruler.js): the native bar is hidden and a measuring rule takes its place. */
-html.has-ruler { scrollbar-width: none; }
-html.has-ruler::-webkit-scrollbar { display: none; }
+html.has-ruler:not(.native-scroll) { scrollbar-width: none; }
+html.has-ruler:not(.native-scroll)::-webkit-scrollbar { display: none; }
+html.native-scroll .ruler:not(.command-palette .ruler) { display: none; }
 .ruler { position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; width: 34px; cursor: pointer; transition: opacity .6s ease; }
 .ruler canvas { display: block; }
 .ruler-thumb {

@@ -38,12 +38,12 @@ const MODELS = [                       // weight = how often it's picked
 const REF = .4;                        // a 0.4 m plant fills the bed's full height
 
 const root = document.documentElement;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
 const qualityKey = 'jamie-plant-quality';
 let quality = new URLSearchParams(location.search).get('plant-quality');
 try { quality = localStorage.getItem(qualityKey) ?? quality; } catch {}
 const fullQuality = quality === 'full';
-const skip = matchMedia('(pointer: coarse)').matches || innerWidth < 760 || navigator.connection?.saveData;
+const skip = quality === 'off' || matchMedia('(pointer: coarse)').matches || innerWidth < 760 || navigator.connection?.saveData;
 const all = [...document.querySelectorAll('[data-plants]')];
 const layers = [all.filter(el => el.dataset.plantsLayer !== 'front'), all.filter(el => el.dataset.plantsLayer === 'front')];
 

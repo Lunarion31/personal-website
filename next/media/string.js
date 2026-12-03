@@ -5,7 +5,7 @@
   const bar = document.querySelector('.np-bar');
   const fill = document.getElementById('np-fill');
   if (!bar || !fill) return;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
 
   const canvas = document.createElement('canvas');
   canvas.className = 'np-string';

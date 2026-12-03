@@ -1,19 +1,25 @@
+/* Reads like the nav links, framed by four crop marks instead of a box (the blueprint corners). */
 .palette-trigger {
+  --mark: color-mix(in srgb, currentColor 55%, transparent);
   position: relative;
   align-self: center;
-  padding: 0 5px;
-  margin-block: -5px;
-  min-height: 22px;
-  border: 1px solid color-mix(in srgb, currentColor 42%, transparent);
-  border-radius: 4px;
-  background: none;
+  padding: 7px 10px;
+  margin-block: -7px;
+  border: 0;
+  background:
+    linear-gradient(var(--mark) 0 0) top left / 5px 1px, linear-gradient(var(--mark) 0 0) top left / 1px 5px,
+    linear-gradient(var(--mark) 0 0) top right / 5px 1px, linear-gradient(var(--mark) 0 0) top right / 1px 5px,
+    linear-gradient(var(--mark) 0 0) bottom left / 5px 1px, linear-gradient(var(--mark) 0 0) bottom left / 1px 5px,
+    linear-gradient(var(--mark) 0 0) bottom right / 5px 1px, linear-gradient(var(--mark) 0 0) bottom right / 1px 5px;
+  background-repeat: no-repeat;
   color: inherit;
   cursor: pointer;
   pointer-events: auto;
 }
 .palette-trigger::before { content: ''; position: absolute; inset: -5px -3px; }
-.palette-trigger:hover { border-color: currentColor; }
-.palette-trigger kbd { font: 400 10px/1 'Geist Mono', monospace; white-space: nowrap; }
+.palette-trigger:hover, .palette-trigger:focus-visible { --mark: currentColor; }
+.palette-trigger:focus-visible { outline: none; }
+.palette-trigger kbd { font: 400 12px/1 'Geist Mono', monospace; white-space: nowrap; letter-spacing: .3em; margin-right: -.3em; }
 html.forming .palette-trigger { visibility: hidden; }
 
 .command-palette {

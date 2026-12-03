@@ -4,7 +4,7 @@
 // black landing; fades in once the site has formed. Still under reduced motion.
 (() => {
   const root = document.documentElement;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
   const canvas = document.createElement('canvas');
   canvas.className = 'ambient';
   canvas.setAttribute('aria-hidden', 'true');

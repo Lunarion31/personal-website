@@ -9,7 +9,7 @@
   window.creationReady = true;
   if (!root.classList.contains('pre')) return;
 
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
   const spark = document.getElementById('spark');
   const skip = document.getElementById('skip');
   let done = false, viaKeyboard = false;

@@ -9,8 +9,11 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=1">
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=1">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="/next/home.css?v=127">
-  <script>document.documentElement.classList.add('js'); document.documentElement.dataset.theme = 'dark';</script>
+  <link rel="stylesheet" href="/next/home.css?v=128">
+  <script>document.documentElement.classList.add('js');
+    // Saved settings from the command palette (palette.js).
+    try { if (localStorage.getItem('jamie-calm') === '1') document.documentElement.classList.add('calm-motion');
+      if (localStorage.getItem('jamie-scrollbar') === 'native') document.documentElement.classList.add('native-scroll'); } catch {} document.documentElement.dataset.theme = 'dark';</script>
   <script type="importmap">
     { "imports": {
       "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
@@ -29,7 +32,7 @@
   </div>
   <!-- Shown only if the wall can't run (no WebGPU or WebGL). -->
   <div class="wall-fallback"><p>404</p><a href="/">home</a></div>
-  <script type="module" src="/next/flapwall.js?v=2"></script>
-  <script type="module" src="/next/plants.js?v=43"></script>
+  <script type="module" src="/next/flapwall.js?v=3"></script>
+  <script type="module" src="/next/plants.js?v=44"></script>
 </body>
 </html>

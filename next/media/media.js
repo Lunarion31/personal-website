@@ -101,7 +101,7 @@
   // Playlist card. playlist.json comes from scripts/build-playlist.py (song, artist, album, year
   // only). It fills in the totals, then "Pull a record" drops a random song onto the stack.
   const pl = $('pl'), count = $('pl-n');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
   function rollCount() {
     const target = Number(count.dataset.n) || 0;
     if (still || !('IntersectionObserver' in window)) { count.textContent = target.toLocaleString('en-US'); return; }
