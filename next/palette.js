@@ -21,6 +21,11 @@
         autocomplete="off" spellcheck="false" autofocus>
       <button class="palette-close" type="button" aria-label="Close command palette">esc</button>
     </div>
+    <div class="palette-monitor-head" role="group" aria-labelledby="palette-monitor-title" tabindex="-1" hidden>
+      <button class="palette-close" data-monitor-back type="button">← Commands</button>
+      <h2 id="palette-monitor-title">Performance Monitor</h2>
+      <button class="palette-close" data-monitor-close type="button" aria-label="Close command palette">×</button>
+    </div>
     <div class="palette-result-area" data-lenis-prevent>
       <div class="palette-results" id="palette-results" role="listbox" aria-label="Commands"></div>
     </div>
@@ -30,16 +35,102 @@
   trigger.hidden = false;
 
   const input = dialog.querySelector('input');
+  const search = dialog.querySelector('.palette-search');
+  const monitorHead = dialog.querySelector('.palette-monitor-head');
+  const monitorBack = dialog.querySelector('[data-monitor-back]');
   const results = dialog.querySelector('.palette-results');
+  const resultArea = results.parentElement;
   window.attachScrollRuler?.(results);
   const status = dialog.querySelector('.palette-status');
   const material = dialog.querySelector('.palette-material');
   const solidPanel = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let glassModules;
   let glassRoot;
   let matches = [];
   let options = [];
   let active = -1;
+  let monitorOpen = false;
+  let stopMonitor;
+  let commandScroll = 0;
+  let viewAnimations = [];
+
+  function stopViewAnimations() {
+    for (const animation of viewAnimations) animation.cancel();
+    viewAnimations = [];
+  }
+
+  function capturePanel() {
+    const before = dialog.getBoundingClientRect();
+    stopViewAnimations();
+    return before;
+  }
+
+  function animateView(before, header, direction) {
+    if (!before || !dialog.open || reducedMotion.matches || root.classList.contains('calm-motion')) return;
+    const after = dialog.getBoundingClientRect();
+    const panel = rect => ({ top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, maxHeight: `${rect.height}px` });
+    const timing = { duration: 270, easing: 'cubic-bezier(.2, .75, .25, 1)' };
+    viewAnimations = [
+      dialog.animate([panel(before), panel(after)], timing),
+      ...[header, resultArea].map(element => element.animate([
+        { opacity: 0, transform: `translateY(${direction * 7}px)` },
+        { opacity: 1, transform: 'translateY(0)' },
+      ], { ...timing, duration: 220, delay: 30, fill: 'backwards' })),
+    ];
+    return viewAnimations[0];
+  }
+
+  async function showMonitor() {
+    const before = capturePanel();
+    monitorOpen = true;
+    monitorHead.hidden = false;
+    search.hidden = true;
+    status.textContent = '';
+    dialog.classList.add('show-monitor');
+    dialog.setAttribute('aria-label', 'Performance Monitor');
+    results.classList.add('palette-monitor');
+    results.setAttribute('role', 'region');
+    results.setAttribute('aria-label', 'Performance metrics');
+    results.textContent = 'Loading performance metrics…';
+    results.scrollTop = 0;
+    monitorHead.focus({ preventScroll: true });
+    animateView(before, monitorHead, 1);
+    try {
+      const { mountMonitor } = await import('/next/performance-monitor.js?v=2');
+      if (monitorOpen && dialog.open && !stopMonitor) stopMonitor = mountMonitor(results, status);
+    } catch {
+      if (monitorOpen && dialog.open) results.textContent = 'Performance metrics could not load.';
+    }
+  }
+
+  function leaveMonitor(restoreFocus) {
+    if (!monitorOpen) return;
+    const before = restoreFocus ? capturePanel() : null;
+    monitorOpen = false;
+    stopMonitor?.();
+    stopMonitor = undefined;
+    dialog.classList.remove('show-monitor');
+    dialog.setAttribute('aria-label', 'Command palette');
+    results.classList.remove('palette-monitor');
+    results.setAttribute('role', 'listbox');
+    results.setAttribute('aria-label', 'Commands');
+    search.hidden = false;
+    if (restoreFocus) {
+      const scrollTop = commandScroll;
+      status.textContent = '';
+      render(active, scrollTop);
+      input.focus({ preventScroll: true });
+    }
+    monitorHead.hidden = true;
+    const animation = animateView(before, search, -1);
+    if (animation && commandScroll > results.scrollTop) {
+      const query = input.value;
+      animation.finished.then(() => {
+        if (dialog.open && !monitorOpen && input.value === query) results.scrollTop = commandScroll;
+      }, () => {});
+    }
+  }
 
   function mountGlass() {
     if (solidPanel.matches) return;
@@ -139,6 +230,10 @@
         },
         nowPlaying(),
         {
+          label: 'Performance Monitor', detail: '→', keywords: 'fps diagnostics frame rate timing graphics memory stats benchmark',
+          run: () => { commandScroll = results.scrollTop; showMonitor(); },
+        },
+        {
           label: 'Replay the intro', keywords: 'hands creation adam landing start again',
           run: () => {
             try { sessionStorage.removeItem('jamie-created'); } catch {}
@@ -155,15 +250,23 @@
       ['settings', [
         ...toggle('#cord', ['Switch to dark mode', 'Switch to light mode'], ['Light', 'Dark'], 'theme appearance light dark', true),
         ...toggle('.flap-sound', ['Enable split-flap sound', 'Mute split-flap sound'], ['Off', 'On'], 'audio quiet sound on off'),
-        ...['off', 'optimized', 'full'].map(level => ({
-          label: `Plants: ${level}`, keywords: 'plants greenery quality performance slow resolution full-res',
-          detail: plantLevel() === level ? 'Current' : 'Reloads page',
-          run: () => {
-            if (plantLevel() === level) return;
-            save('jamie-plant-quality', level);
-            location.reload();
+        {
+          // One row: ‹ FULL ›. The arrows pick a level; Enter reloads the page with it.
+          label: 'Plants', keywords: 'plants greenery quality performance slow resolution full-res gpu low off',
+          cycle: PLANT_LEVELS, value: () => plantPick ?? plantLevel(), names: PLANT_NAMES,
+          warn: value => value === 'gpu' ? GPU_WARNING : '',
+          step: dir => {
+            const i = PLANT_LEVELS.indexOf(plantPick ?? plantLevel());
+            plantPick = PLANT_LEVELS[(i + dir + PLANT_LEVELS.length) % PLANT_LEVELS.length];
+            return plantPick === plantLevel() ? 'Current plant quality.' : `Press Enter to reload the plants at “${PLANT_NAMES[plantPick] ?? plantPick}”.`;
           },
-        })),
+          apply: () => {
+            if (!plantPick || plantPick === plantLevel()) return false;
+            save('jamie-plant-quality', plantPick);
+            location.reload();
+            return true;
+          },
+        },
         ...(window.siteWeather ? [{
           // One row: ‹ RAIN ›. Left and right arrows (or the chevrons) step through the
           // weathers; Enter steps forward. Each one applies at once.
@@ -172,6 +275,7 @@
           step: dir => {
             const i = WEATHERS.indexOf(window.siteWeather.mode);
             window.siteWeather.set(WEATHERS[(i + dir + WEATHERS.length) % WEATHERS.length]);
+            return window.siteWeather?.text || 'Weather off.';
           },
         }] : []),
         {
@@ -196,6 +300,10 @@
   }
 
   const WEATHERS = ['live', 'clear', 'cloudy', 'rain', 'snow', 'fog', 'storm', 'off'];
+  const PLANT_LEVELS = ['off', 'low', 'full', 'gpu'];
+  const PLANT_NAMES = { gpu: 'I paid for the GPU' };
+  const GPU_WARNING = 'Only pick this on a device you are absolutely sure can handle a heavy graphical load. It renders the plants far past your screen’s resolution and can make slower machines stutter, heat up or drain the battery.';
+  let plantPick = null;   // a level picked in the palette but not applied yet
   const socials = [
     ['X', 'https://x.com/Lunarion31', 'twitter x social'],
     ['Bluesky', 'https://bsky.app/profile/lunarion31.bsky.social', 'bluesky bsky social'],
@@ -210,7 +318,8 @@
   function plantLevel() {
     let level = null;
     try { level = localStorage.getItem('jamie-plant-quality'); } catch {}
-    return level === 'off' || level === 'full' ? level : 'optimized';
+    if (level === 'optimized') level = 'low';
+    return PLANT_LEVELS.includes(level) ? level : 'low';
   }
 
   // The section in view: the last one whose top has passed a third of the way down.
@@ -247,7 +356,7 @@
         .then(data => data?.track || null, () => null);
       listening.then(track => {
         nowTrack = track;
-        if (dialog.open) render(active, results.scrollTop);
+        if (dialog.open && !monitorOpen) render(active, results.scrollTop);
       });
     }
     const detail = nowTrack ? `${nowTrack.name} · ${nowTrack.artist}` : '';
@@ -301,7 +410,7 @@
           pick.className = 'palette-cycle';
           pick.innerHTML = '<button type="button" tabindex="-1" data-step="-1" aria-label="Previous">‹</button><span class="palette-cycle-value"></span><button type="button" tabindex="-1" data-step="1" aria-label="Next">›</button>';
           option.append(pick);
-          item.run = () => step(item, 1);
+          item.run = () => { if (!item.apply?.()) step(item, 1); };
         } else if (item.detail) {
           const detail = document.createElement('span');
           detail.className = 'palette-detail';
@@ -330,20 +439,32 @@
     matches.forEach((item, i) => {
       if (!item.cycle) return;
       const value = item.value();
-      options[i].querySelector('.palette-cycle-value').textContent = value === 'live' ? 'live · ROC' : value;
-      options[i].setAttribute('aria-label', `${item.label}: ${value}. Left and right arrows to change.`);
+      const name = value === 'live' ? 'live · ROC' : item.names?.[value] ?? value;
+      options[i].querySelector('.palette-cycle-value').textContent = name;
+      const warning = item.warn?.(value) || '';
+      let note = options[i].querySelector('.palette-warning');
+      if (warning && !note) {
+        note = document.createElement('span');
+        note.className = 'palette-warning';
+        options[i].append(note);
+      }
+      if (note) { note.textContent = warning; note.hidden = !warning; }
+      options[i].classList.toggle('has-warning', !!warning);
+      options[i].setAttribute('aria-label', `${item.label}: ${name}. ${warning ? warning + ' ' : ''}Left and right arrows to change${item.apply ? ', Enter to apply' : ''}.`);
     });
   }
   function step(item, dir) {
-    item.step(dir);
+    const said = item.step(dir);
     paintCycles();
-    status.textContent = window.siteWeather?.text || 'Weather off.';
+    status.textContent = said || '';
   }
 
   function open() {
     if (root.matches('.pre, .forming') || document.querySelector('dialog[open]')) return;
+    leaveMonitor(false);
     input.value = '';
     status.textContent = '';
+    plantPick = null;
     render();
     dialog.showModal();
     mountGlass();
@@ -351,7 +472,19 @@
 
   trigger.addEventListener('click', open);
   dialog.querySelector('.palette-close').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => { if (!dialog.open) unmountGlass(); });
+  dialog.querySelector('[data-monitor-close]').addEventListener('click', () => dialog.close());
+  monitorBack.addEventListener('click', () => leaveMonitor(true));
+  dialog.addEventListener('cancel', event => {
+    if (!monitorOpen) return;
+    event.preventDefault();
+    leaveMonitor(true);
+  });
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    stopViewAnimations();
+    leaveMonitor(false);
+    unmountGlass();
+  });
   solidPanel.addEventListener('change', () => {
     if (solidPanel.matches) unmountGlass();
     else if (dialog.open) mountGlass();
@@ -403,6 +536,7 @@
     if (root.matches('.pre, .forming')) return;
     const modifier = event.metaKey || event.ctrlKey;
     const shortcutPressed = modifier && event.key.toLowerCase() === 'k';
+    if (monitorOpen && !shortcutPressed) return;
     const editable = event.target.isContentEditable || event.target.closest?.('input, textarea, select, [role="textbox"]');
     if (!shortcutPressed && (modifier || event.key !== '/' || editable)) return;
     if (!dialog.open && document.querySelector('dialog[open]')) return;

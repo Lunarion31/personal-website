@@ -1,4 +1,5 @@
-// Greenery: Poly Haven CC0 scans (fern, calathea, two wildflowers) growing in "beds" pinned to
+// Greenery: Poly Haven CC0 scans (fern, calathea, anthurium, sorrel, a weed, periwinkle vines,
+// moss, celandine and two wildflowers) growing in "beds" pinned to
 // page elements. Mark an element with data-plants:
 //   data-plants="band"     a strip of plants growing up from just above its top edge,
 //                          thick at the two ends and thinner across the middle (section headers)
@@ -12,7 +13,9 @@
 //                          clipped to its box (contact cards; front layer only)
 //   data-plants-layer="front"  draw this bed on a second canvas above the page content, for
 //                          beds inside opaque areas like the footer
-//   data-plants-fill=".85" fill in a band's thin middle (0..1), and plant it closer together
+//   (MODELS: size scales a small species up; front keeps it ahead of the taller leaves so it isn't buried)
+//   data-plants-fill=".85" fill in a band's thin middle (0..1), and plant it closer together;
+//                          on corners and ceiling beds it spreads the clumps across the whole width
 //   data-plants-h="180"    how tall the bed grows, in px (optional)
 //   data-plants-sink="30"  push the roots down past the edge, so an opaque element hides them
 // Fixed WebGPU layers follow their beds as you scroll.
@@ -29,20 +32,31 @@ import { film } from 'three/addons/tsl/display/FilmNode.js';
 
 const BASE = '/assets/plants/';
 const SKY = BASE + 'sky_1k.hdr';
-const MODELS = [                       // weight = how often it's picked
-  { id: 'fern_02', weight: 14 },
-  { id: 'calathea_orbifolia_01', weight: 9 },
-  { id: 'flower_ursinia', weight: 6 },
-  { id: 'flower_empodium', weight: 6 },
+const MODELS = [                       // weight = how often it's picked; hang = the same, for beds that hang
+  { id: 'fern_02', weight: 14, hang: 8 },
+  { id: 'calathea_orbifolia_01', weight: 9, hang: 4 },
+  { id: 'anthurium_botany_01', weight: 5, hang: 2 },
+  { id: 'shrub_sorrel_01', weight: 5, hang: 0 },
+  { id: 'weed_plant_02', weight: 3, hang: 1 },
+  { id: 'periwinkle_plant', weight: 2, hang: 12 },   // the trailing vine: mostly hangs from ceilings
+  { id: 'celandine_01', weight: 3, hang: 0, size: 1.5, front: true },        // small yellow star flowers (trial)
+  { id: 'moss_01', weight: 4, hang: 0, size: 2.4, front: true },             // low moss cushions at the roots (trial; scripts/build-moss.py)
+  { id: 'flower_ursinia', weight: 6, hang: 0 },
+  { id: 'flower_empodium', weight: 6, hang: 0 },
 ];
+const CUTOUT = new Set(['moss_01', 'celandine_01']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
 const REF = .4;                        // a 0.4 m plant fills the bed's full height
 
 const root = document.documentElement;
 const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
 const qualityKey = 'jamie-plant-quality';
+// Plant quality, picked in the command palette: off, low (the default), full, or gpu
+// ("I paid for the GPU": supersampled, sharper shadows and a denser planting).
 let quality = new URLSearchParams(location.search).get('plant-quality');
 try { quality = localStorage.getItem(qualityKey) ?? quality; } catch {}
-const fullQuality = quality === 'full';
+if (quality === 'optimized') quality = 'low';   // the old name
+if (!['off', 'low', 'full', 'gpu'].includes(quality)) quality = 'low';
+const fullQuality = quality === 'full' || quality === 'gpu', gpuQuality = quality === 'gpu';
 const skip = quality === 'off' || matchMedia('(pointer: coarse)').matches || innerWidth < 760 || navigator.connection?.saveData;
 const all = [...document.querySelectorAll('[data-plants]')];
 const layers = [all.filter(el => el.dataset.plantsLayer !== 'front'), all.filter(el => el.dataset.plantsLayer === 'front')];
@@ -64,7 +78,7 @@ readWeather();
 document.addEventListener('siteweather', readWeather);
 
 const modelPath = id => BASE + id + '/' + id;
-const siteTexture = url => fullQuality ? url : url.replace(/_1k\.jpg$/, '_web.webp');
+const siteTexture = url => fullQuality ? url : url.replace(/_1k\.(jpg|png)$/, '_web.webp');
 
 if (!skip && all.length) {
   const toggle = document.getElementById('plants-quality');
@@ -72,7 +86,7 @@ if (!skip && all.length) {
     toggle.hidden = false;
     toggle.setAttribute('aria-pressed', String(fullQuality));
     toggle.addEventListener('click', () => {
-      const next = fullQuality ? 'optimized' : 'full';
+      const next = fullQuality ? 'low' : 'full';
       try {
         localStorage.setItem(qualityKey, next);
       } catch {
@@ -127,7 +141,7 @@ function preloadAssets() {
     const model = modelPath(id);
     urls.push(model + '.gltf', model + '.bin');
     for (const map of ['diff', 'nor_gl', 'arm']) {
-      urls.push(siteTexture(`${BASE}${id}/textures/${id}_${map}_1k.jpg`));
+      urls.push(siteTexture(`${BASE}${id}/textures/${id}_${map}_1k.${map === 'diff' && CUTOUT.has(id) ? 'png' : 'jpg'}`));
     }
   }
   // Warm the browser's fetch cache without parsing models or decoding textures during the intro.
@@ -179,9 +193,11 @@ async function grow(beds, front, assets) {
   layer.append(canvas);
 
   const renderer = new THREE.WebGPURenderer({ canvas, alpha: true, antialias: fullQuality });
-  // A pixel budget per layer: on big, dense screens the soft foliage and its blur don't need
-  // every pixel, and both layers render the whole viewport. ~2.4 MP (a 1400×900 window at 1.25×).
-  const ratio = () => fullQuality ? devicePixelRatio
+  // A pixel budget per layer. Low: ~2.4 MP at up to 1.25× (soft foliage and its blur don't need
+  // every pixel, and both layers render the whole viewport). Full: the screen's own density.
+  // GPU: rendered half again past the screen's density and scaled down, for the cleanest edges.
+  const ratio = () => gpuQuality ? Math.min(devicePixelRatio * 1.5, 3)
+    : fullQuality ? devicePixelRatio
     : Math.max(.6, Math.min(devicePixelRatio, 1.25, Math.sqrt(2.4e6 / (innerWidth * innerHeight))));
   renderer.setPixelRatio(ratio());
   renderer.setClearColor(0x000000, 0);
@@ -201,7 +217,7 @@ async function grow(beds, front, assets) {
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
   sun.position.set(-1.2, 1.6, 1.4);
   sun.castShadow = true;
-  const shadowSize = fullQuality ? 2048 : 1024;
+  const shadowSize = gpuQuality ? 4096 : fullQuality ? 2048 : 1024;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.radius = 4;
   sun.shadow.bias = -.0004;
@@ -221,14 +237,15 @@ async function grow(beds, front, assets) {
     mat.roughnessNode = mix(mix(materialRoughness, float(.14), wetU), float(.85), settled);
     return { geo, height, mat, mesh: null, wind: null, plants: [] };
   }));
+  byModel.forEach((list, mi) => list.forEach(v => { v.size = MODELS[mi].size || 1; v.front = !!MODELS[mi].front; }));
   const variants = byModel.flat();
-  const totalWeight = MODELS.reduce((a, m) => a + m.weight, 0);
+  const weightOf = (m, hang) => hang ? m.hang : m.weight;
 
   let seed = 7;
   const rand = (a = 0, b = 1) => a + (((seed = (seed * 16807) % 2147483647) - 1) / 2147483646) * (b - a);
-  const pick = () => {
-    let w = rand(0, totalWeight), mi = 0;
-    while (w > MODELS[mi].weight) w -= MODELS[mi++].weight;
+  const pick = (hang = false) => {
+    let w = rand(0, MODELS.reduce((a, m) => a + weightOf(m, hang), 0)), mi = 0;
+    while (w > weightOf(MODELS[mi], hang)) w -= weightOf(MODELS[mi++], hang);
     const list = byModel[mi];
     return list[Math.floor(rand(0, list.length))];
   };
@@ -240,10 +257,11 @@ async function grow(beds, front, assets) {
     beds.forEach((el, bi) => {
       const kind = el.dataset.plants, box = el.getBoundingClientRect(), w = box.width;
       const fill = Number(el.dataset.plantsFill) || 0;   // data-plants-fill: how full a band's middle is, 0..1
-      const count = Math.round(w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 26 : kind === 'creep' ? 22 : kind === 'ceiling' ? 16 : 20));
+      const count = Math.round((gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 26 : kind === 'creep' ? 22 : kind === 'ceiling' ? 16 : 20));
       for (let k = 0; k < count; k++) {
         let u = rand();
-        if (kind === 'corners') u = u < .5 ? Math.pow(u * 2, 1.7) * .2 : 1 - Math.pow((1 - u) * 2, 1.7) * .2;
+        if ((kind === 'corners' || kind === 'ceiling') && fill) u = rand() < fill ? -.03 + u * 1.06 : u < .5 ? Math.pow(u * 2, 1.4) * .3 : 1 - Math.pow((1 - u) * 2, 1.4) * .3;
+        else if (kind === 'corners') u = u < .5 ? Math.pow(u * 2, 1.7) * .2 : 1 - Math.pow((1 - u) * 2, 1.7) * .2;
         else if (kind === 'floor') u = .03 + u * .94;
         else if (kind === 'cover') u = -.06 + u * 1.12;
         else if (kind === 'creep') u = -.03 + u * 1.06;
@@ -253,7 +271,7 @@ async function grow(beds, front, assets) {
           if (rand() > Math.max(fill, .3 + .7 * Math.pow(edge, 1.5))) continue;
         }
         const edge = 1 - Math.min(u, 1 - u) * 2;
-        if (kind === 'ceiling') { pick().plants.push({ bed: bi, u, z: rand(-.4, .2), k: rand(.55, 1) * (.45 + edge * .55), ry: rand(0, 6.283) }); continue; }
+        if (kind === 'ceiling') { pick(true).plants.push({ bed: bi, u, z: rand(-.4, .2), k: rand(.55, 1) * (.45 + Math.max(edge, fill * .8) * .55), ry: rand(0, 6.283) }); continue; }
         if (kind === 'creep') { pick().plants.push({ bed: bi, u, z: rand(-.3, .2), k: rand(.4, .95), ry: rand(0, 6.283), wait: rand(0, 1), g: 0 }); continue; }
         if (kind === 'cover') { const word = u < .66;
           if (u < .16) continue;   // nothing in front of the first tile, so the j stays clear   // keep it low under the letters of 'jamie'
@@ -261,6 +279,10 @@ async function grow(beds, front, assets) {
         pick().plants.push({ bed: bi, u, z: rand(-.4, .25), k: rand(.55, 1) * (kind === 'corners' ? 1 : .55 + edge * .45), ry: rand(0, 6.283) });
       }
     });
+    for (const v of variants) for (const p of v.plants) {
+      p.k *= v.size;
+      if (v.front) p.z = .2 + rand(0, .15);
+    }
     for (const v of variants) {
       if (!v.plants.length) continue;
       v.mesh = new THREE.InstancedMesh(v.geo, v.mat, v.plants.length);

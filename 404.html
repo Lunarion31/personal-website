@@ -24,16 +24,16 @@
   </script>
 </head>
 <body class="wall-page">
-  <!-- The whole screen is a split-flap wall (flapwall.js); plants hang in from the sides. -->
+  <!-- The whole screen is a split-flap wall (flapwall.js), long abandoned: vines hang across it and the floor has grown over. -->
   <h1 class="sr-only">404: this page doesn't exist</h1>
   <div class="wall-beds" aria-hidden="true">
-    <div class="wall-bed-top" data-plants="ceiling" data-plants-h="260" data-plants-lights></div>
-    <div class="wall-bed-bottom" data-plants="corners" data-plants-h="380" data-plants-lights></div>
+    <div class="wall-bed-top" data-plants="ceiling" data-plants-h="400" data-plants-fill=".75" data-plants-lights></div>
+    <div class="wall-bed-bottom" data-plants="corners" data-plants-h="420" data-plants-fill=".7" data-plants-lights></div>
   </div>
   <!-- Shown only if the wall can't run (no WebGPU or WebGL). -->
   <div class="wall-fallback"><p>404</p><a href="/">home</a></div>
   <script type="module" src="/next/flapwall.js?v=4"></script>
   <script src="/next/weather.js?v=6" defer></script>
-  <script type="module" src="/next/plants.js?v=52"></script>
+  <script type="module" src="/next/plants.js?v=58"></script>
 </body>
 </html>
