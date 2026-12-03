@@ -1059,4 +1059,16 @@ html.measuring { user-select: none; }
 }
 .eggs-note button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }
 @media (prefers-reduced-motion: reduce) { .eggs-note { transition: opacity .2s ease; translate: none; } }
+.plants-note { align-items: flex-start; max-width: min(340px, calc(100vw - 2 * var(--gutter))); padding: 12px 14px 12px; }
+.plants-note-choices { display: flex; gap: 8px; margin: 10px 0 8px; }
+.plants-note-choices button {
+  width: auto; height: auto; padding: 6px 11px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  color: var(--ink); font: 400 12px/1 'Geist Mono', monospace;
+}
+.plants-note-choices [data-keep] { background: var(--ink); color: var(--paper); border-color: transparent; }
+.plants-note-choices [data-keep]:hover { background: color-mix(in srgb, var(--ink) 85%, transparent); color: var(--paper); }
+.plants-note kbd { font: inherit; }
+/* On the black landing, the note is light on dark whatever the theme. */
+html.pre .plants-note { --ink: #f3f1ec; --paper: #111; }
 .eggs-note .eggs-tally { display: block; margin-top: 2px; color: color-mix(in srgb, var(--ink) 60%, transparent); }

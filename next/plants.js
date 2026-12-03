@@ -77,6 +77,44 @@ function readWeather() {
 readWeather();
 document.addEventListener('siteweather', readWeather);
 
+// The first time someone lands on a page with plants (on a device that would draw them), a note
+// asks whether to keep them: they're the heaviest thing on the site. The answer is remembered
+// (as the plant quality: "low" to keep, "off" to drop) and can be changed later in the palette.
+// Turning them off takes effect at once, whether or not the plants have appeared yet.
+let optedOut = false;
+const live = [];   // each layer's renderer and element, so opting out can tear them down
+addEventListener('plants-off', () => {
+  optedOut = true;
+  for (const { renderer, layer } of live.splice(0)) { renderer.setAnimationLoop(null); layer.remove(); renderer.dispose(); }
+  root.classList.remove('plants-loading');
+  document.getElementById('plants-quality')?.setAttribute('hidden', '');
+});
+function askAboutPlants() {
+  let asked = true;
+  try { asked = localStorage.getItem(qualityKey) !== null; } catch {}
+  if (asked || new URLSearchParams(location.search).has('plant-quality')) return;
+  const note = document.createElement('aside');
+  note.className = 'eggs-note plants-note';
+  note.setAttribute('role', 'dialog');
+  note.setAttribute('aria-label', 'Plants');
+  note.innerHTML = `<div>
+      <p>The plants here are real 3D models, and they're the heaviest thing on the site. On a slower device, turn them off.</p>
+      <div class="plants-note-choices"><button type="button" data-keep>Keep them</button><button type="button" data-off>Turn them off</button></div>
+      <span class="eggs-tally">You can change this any time with <kbd>⌘K</kbd>.</span>
+    </div>`;
+  const answer = level => {
+    try { localStorage.setItem(qualityKey, level); } catch {}
+    note.classList.remove('on');
+    setTimeout(() => note.remove(), 500);
+    if (level === 'off') dispatchEvent(new Event('plants-off'));
+  };
+  note.querySelector('[data-keep]').addEventListener('click', () => answer('low'));
+  note.querySelector('[data-off]').addEventListener('click', () => answer('off'));
+  document.body.append(note);
+  requestAnimationFrame(() => requestAnimationFrame(() => note.classList.add('on')));
+}
+if (!skip && all.length) askAboutPlants();
+
 const modelPath = id => BASE + id + '/' + id;
 const siteTexture = url => fullQuality ? url : url.replace(/_1k\.(jpg|png)$/, '_web.webp');
 
@@ -115,7 +153,7 @@ if (!skip && all.length) {
       const assets = loadAssets();
       try {
         for (const [front, beds] of layers.entries()) {
-          if (!beds.length) continue;
+          if (!beds.length || optedOut) continue;
           await grow(beds, Boolean(front), assets);
           // Give the browser a paint between the first frame of each layer.
           await new Promise(requestAnimationFrame);
@@ -574,8 +612,10 @@ async function grow(beds, front, assets) {
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
   draw(scrollY);
   await renderer.waitForGPU();
+  if (optedOut) { renderer.dispose(); return; }
   alignFrame(scrollY);
   document.body.append(layer);
+  live.push({ renderer, layer });
   // Render the first visible frame on the next paint so the opacity transition can run.
   requestAnimationFrame(() => canvas.classList.add('on'));
   addEventListener('scroll', stir, { passive: true }); addEventListener('resize', stir);

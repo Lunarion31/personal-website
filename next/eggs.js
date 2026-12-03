@@ -45,7 +45,7 @@
   try { seen = !!localStorage.getItem(SEEN); } catch {}
   if (seen || !document.getElementById('flap-board')) return;
   function wait() {
-    if (root.matches('.pre, .forming')) return setTimeout(wait, 500);
+    if (root.matches('.pre, .forming') || document.querySelector('.plants-note')) return setTimeout(wait, 500);   // after the plants question, if it's up
     setTimeout(() => open(`There are a few easter eggs hidden around here. <span class="eggs-tally">${tally()}</span>`, { sticky: true }), 9000);
   }
   wait();
