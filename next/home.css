@@ -1021,3 +1021,13 @@ html.measuring { user-select: none; }
 .gb-entry { position: relative; }
 .gb-leaf { position: absolute; right: 4px; top: 16px; transform: rotate(-24deg); opacity: .9; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .25)); }
 .gb-leaf svg { display: block; }
+
+/* The wordmark signs itself when clicked (sign.js). */
+.chrome-home { transition: opacity .35s ease, filter .35s ease; }
+.chrome-home .signature {
+  position: absolute; left: -4px; top: 50%; width: 4.1em; height: auto; translate: 0 -46%;
+  overflow: visible; pointer-events: none; opacity: 0; transition: opacity .45s ease;
+  fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.chrome-home.signing { -webkit-text-fill-color: transparent; }
+.chrome-home.signing .signature { opacity: 1; transition: none; }

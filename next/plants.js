@@ -299,10 +299,10 @@ async function grow(beds, front, assets) {
     beds.forEach((el, bi) => {
       const kind = el.dataset.plants;
       if (!(kind === 'creep' || ((kind === 'ceiling' || kind === 'corners') && el.closest('.hero, [data-plants-lights]')))) return;   // the hero and the footer name
-      const creep = kind === 'creep';
-      for (let k = 0, n = creep ? 26 : 18; k < n; k++) {
-        const side = k & 1, a = creep ? rand(0, .5) : rand(.01, .26);
-        motes.push({ bed: bi, hang: kind === 'ceiling', u: side ? 1 - a : a, v: rand(.1, .6), z: rand(-.15, .15),
+      const creep = kind === 'creep', lit = 'plantsLights' in el.dataset;   // a footer asking for lights gets a fuller string, out in front
+      for (let k = 0, n = creep ? 26 : lit ? 30 : 18; k < n; k++) {
+        const side = k & 1, a = creep ? rand(0, .5) : rand(.01, lit ? .3 : .26);
+        motes.push({ bed: bi, hang: kind === 'ceiling', u: side ? 1 - a : a, v: rand(.1, .6), z: lit ? rand(.08, .22) : rand(-.15, .15), s: lit ? rand(3.2, 4.6) : 3,
           ax: rand(8, 22), ay: rand(6, 16), fx: rand(.05, .14), fy: rand(.06, .17), p: rand(0, 6.283), q: rand(0, 6.283) });
       }
     });
@@ -382,7 +382,7 @@ async function grow(beds, front, assets) {
       const halfH = (camera.position.z - m.z) * tan;
       dummy.position.set((sx / W * 2 - 1) * halfH * camera.aspect, -(sy / H * 2 - 1) * halfH, m.z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(3 / H * 2 * halfH);
+      dummy.scale.setScalar(m.s / H * 2 * halfH);
       dummy.updateMatrix(); bulbs.setMatrixAt(i, dummy.matrix);
     });
     for (const l of lamps) {
@@ -469,23 +469,32 @@ async function grow(beds, front, assets) {
   // Soft holes in the canvas around fixed text named by data-plants-avoid, so leaves fade out
   // around the header instead of covering it.
   const avoidSel = [...new Set(beds.map(el => el.dataset.plantsAvoid).filter(Boolean))].join(',');
+  // Text that scrolls (the media footer) gets holes too, so the mask is redrawn as the page moves,
+  // on a quarter-size canvas to keep that cheap.
+  let lastMask = '';
   function holes() {
     if (!avoidSel) return;
-    const m = document.createElement('canvas'); m.width = W; m.height = H;
+    const q = 4, m = document.createElement('canvas'); m.width = Math.ceil(W / q); m.height = Math.ceil(H / q);
     const g = m.getContext('2d');
+    g.scale(1 / q, 1 / q);
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     g.globalCompositeOperation = 'destination-out';
-    g.filter = 'blur(14px)';
+    g.filter = `blur(${14 / q}px)`;
+    let any = false;
     for (const a of document.querySelectorAll(avoidSel)) {
       const b = a.getBoundingClientRect();
-      if (!b.width || b.top > H * .5) continue;
+      if (!b.width || b.bottom < -40 || b.top > H + 40) continue;
+      any = true;
       g.beginPath(); g.roundRect(b.left - 22, b.top - 18, b.width + 44, b.height + 36, 18); g.fill();
     }
-    const url = `url(${m.toDataURL()})`;
-    // Keep the header cutouts fixed while the plant frame follows the page.
-    layer.style.maskImage = layer.style.webkitMaskImage = url;
+    const url = any ? `url(${m.toDataURL()})` : '';
+    if (url === lastMask) return;
+    lastMask = url;
+    layer.style.maskImage = layer.style.webkitMaskImage = url || 'none';
     layer.style.maskSize = layer.style.webkitMaskSize = '100% 100%';
   }
+  const movingHoles = avoidSel && [...document.querySelectorAll(avoidSel)].some(a => !a.closest('.chrome'));
+  if (movingHoles) { let hq = 0; addEventListener('scroll', () => { if (!hq) hq = requestAnimationFrame(() => { hq = 0; holes(); }); }, { passive: true }); }
   size(); plant(); holes();
   if (document.fonts?.status === 'loading') document.fonts.ready.then(holes);
   let resizeT = 0;

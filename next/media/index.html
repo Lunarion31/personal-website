@@ -10,8 +10,8 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=1">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=1">
   <link rel="preload" href="/assets/fonts/geist-bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/next/home.css?v=138">
-  <link rel="stylesheet" href="/next/media/media.css?v=14">
+  <link rel="stylesheet" href="/next/home.css?v=139">
+  <link rel="stylesheet" href="/next/media/media.css?v=20">
   <link rel="stylesheet" href="/next/palette.css?v=7">
   <script>
     document.documentElement.classList.add('js');
@@ -134,9 +134,10 @@
 
   <div class="game-peek" id="game-peek" aria-hidden="true"><img alt=""></div>
 
-  <footer class="media-foot section" data-plants="band" data-plants-h="200">
+  <footer class="media-foot section" data-plants="corners" data-plants-fill="1" data-plants-lights data-plants-avoid=".media-foot .pill, .media-foot p">
     <a class="pill ghost" href="/"><span data-roll="Back">Back</span></a>
     <p class="mono">Made with ♥️ © 2026 Jamie</p>
+    <div class="media-foot-bed" data-plants="band" data-plants-h="170" data-plants-fill="1" data-plants-sink="20" aria-hidden="true"></div>
   </footer>
 
   <div class="cursor" id="cursor" aria-hidden="true"><span id="cursor-label"></span></div>
@@ -149,10 +150,11 @@
   <script src="/next/ambient.js?v=3" defer></script>
   <script src="/next/toys.js?v=7" defer></script>
   <script src="/next/measure.js?v=1" defer></script>
+  <script src="/next/sign.js?v=2" defer></script>
   <script src="/next/palette.js?v=10" defer></script>
   <script src="/next/weather.js?v=6" defer></script>
-  <script type="module" src="/next/plants.js?v=49"></script>
-  <script src="/next/media/media.js?v=11" defer></script>
+  <script type="module" src="/next/plants.js?v=51"></script>
+  <script src="/next/media/media.js?v=15" defer></script>
   <script src="/next/media/string.js?v=4" defer></script>
 </body>
 </html>

@@ -27,11 +27,63 @@
     if (!playback) { time.hidden = true; return; }
     time.hidden = false;
     const extra = playback.playing ? Math.min(600, Math.max(0, Date.now() / 1000 - playback.updatedAt)) : 0;
-    const at = Math.min(playback.duration, playback.position + extra);
+    const at = Math.max(0, Math.min(playback.duration, playback.position + extra + scratch));
     pos.textContent = clock(at); dur.textContent = clock(playback.duration);
     fill.style.width = (at / playback.duration * 100).toFixed(2) + '%';
   }
   setInterval(() => { if (!document.hidden) paintTime(); }, 1000);
+
+  // The record is a real one: grab the bare vinyl and turn it. It follows your hand, the time
+  // scrubs with it (one turn is 10 s of song, so you can feel it), and when you let go it coasts on
+  // what you gave it, then finds its speed again and the time slides back to where the song is.
+  { const foot = document.querySelector('.media-foot');
+    if (foot) new IntersectionObserver(([e]) => document.documentElement.classList.toggle('at-foot', e.isIntersecting), { rootMargin: '0px 0px -40px 0px' }).observe(foot); }
+
+  let scratch = 0;
+  {
+    const disc = np.querySelector('.np-disc'), grooves = np.querySelector('.np-grooves');
+    const TURN = 1.8, reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let angle = 0, speed = 0, hand = null, last = 0, raf = 0;
+    const cruise = () => np.classList.contains('is-playing') && !reduce.matches ? 360 / TURN : 0;   // deg/s
+    const center = () => { const r = grooves.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const at = e => { const [cx, cy] = center(); return Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI; };
+    const turn = deg => { angle += deg; grooves.style.transform = `rotate(${angle}deg)`; };
+    function frame(now) {
+      const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
+      if (!hand) {
+        speed += (cruise() - speed) * Math.min(1, dt * 2.2);          // coast, then back to speed
+        turn(speed * dt);
+        if (scratch) { scratch *= Math.pow(.02, dt); if (Math.abs(scratch) < .05) scratch = 0; paintTime(); }
+      }
+      const idle = !hand && !scratch && Math.abs(speed - cruise()) < .5 && !cruise();
+      raf = idle || document.hidden ? 0 : requestAnimationFrame(frame);
+    }
+    const wake = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
+    grooves.style.animation = 'none';
+    new MutationObserver(wake).observe(np, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('visibilitychange', wake);
+    wake();
+
+    disc.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      hand = { a: at(e), t: performance.now() };
+      disc.setPointerCapture(e.pointerId);
+      np.classList.add('is-scratching');
+      e.preventDefault();
+    });
+    disc.addEventListener('pointermove', e => {
+      if (!hand) return;
+      const a = at(e), now = performance.now();
+      let d = a - hand.a; if (d > 180) d -= 360; if (d < -180) d += 360;
+      turn(d);
+      speed = Math.max(-1080, Math.min(1080, speed * .6 + d / Math.max(.016, (now - hand.t) / 1000) * .4));   // what it'll coast on
+      if (playback) { scratch += d / 360 * 10; paintTime(); }
+      hand = { a, t: now };
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      disc.addEventListener(type, () => { if (!hand) return; if (performance.now() - hand.t > 80) speed = 0; hand = null; np.classList.remove('is-scratching'); wake(); });
+    }
+  }
 
   // The last track that loaded is kept in this browser, so if the music can't be reached the
   // card still shows what was last playing instead of an empty sleeve.

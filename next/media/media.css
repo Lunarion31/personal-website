@@ -213,3 +213,14 @@
 .np-bar.strung::before, .np-bar.strung::after { display: none; }
 .np-bar.strung b { background: none; }
 .np-bar.strung b::after { display: none; }
+
+/* The bare vinyl can be grabbed and turned (media.js). */
+.np-disc { cursor: grab; touch-action: none; }
+.np.is-scratching .np-disc { cursor: grabbing; }
+.np.is-scratching .np-disc, .np.is-scratching ~ * { user-select: none; }
+
+/* The footer's leaves part around its text, like the ceiling leaves around the wordmark. */
+.media-foot-bed { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
+/* The page readout can't sit on glass (the chrome blends), so it steps aside for the footer. */
+.chrome-where { transition: opacity .4s ease; }
+html.at-foot .chrome-where { opacity: 0; }
