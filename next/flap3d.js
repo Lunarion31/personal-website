@@ -15,7 +15,7 @@ const tiles = board ? [...board.querySelectorAll('.flap-tile')] : [];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 if (tiles.length && !navigator.connection?.saveData) {
-  const ready = () => !root.classList.contains('pre') && !root.classList.contains('forming');
+  const ready = () => !root.matches('.pre, .forming, .plants-loading');
   const go = () => start().catch(e => console.warn('flap3d:', e));
   if (ready()) go();
   else new MutationObserver((_, mo) => { if (ready()) { mo.disconnect(); go(); } }).observe(root, { attributes: true, attributeFilter: ['class'] });
@@ -27,7 +27,7 @@ async function start() {
   canvas.className = 'flap3d';
   canvas.setAttribute('aria-hidden', 'true');
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.shadowMap.enabled = true;
@@ -227,6 +227,7 @@ async function start() {
   h1.prepend(canvas);
   h1.append(hit);
   if (!build()) return;
+  await renderer.compileAsync(scene, camera);
   let resizeT = 0;
   new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(build, 100); }).observe(board);
   new MutationObserver(() => { dirty = true; }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });

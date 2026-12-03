@@ -28,6 +28,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { film } from 'three/addons/tsl/display/FilmNode.js';
 
 const BASE = '/assets/plants/';
+const SKY = BASE + 'sky_1k.hdr';
 const MODELS = [                       // weight = how often it's picked
   { id: 'fern_02', weight: 14 },
   { id: 'calathea_orbifolia_01', weight: 9 },
@@ -42,19 +43,36 @@ const skip = matchMedia('(pointer: coarse)').matches || innerWidth < 760 || navi
 const all = [...document.querySelectorAll('[data-plants]')];
 const layers = [all.filter(el => el.dataset.plantsLayer !== 'front'), all.filter(el => el.dataset.plantsLayer === 'front')];
 
+const modelPath = id => BASE + id + '/' + id;
+const siteTexture = url => url.replace(/_1k\.jpg$/, '_web.webp');
+
 if (!skip && all.length) {
+  root.classList.add('plants-loading');
+  if (root.classList.contains('pre')) {
+    if (window.requestIdleCallback) requestIdleCallback(preloadAssets, { timeout: 500 });
+    else setTimeout(preloadAssets, 0);
+  }
   const ready = () => !root.matches('.pre, .forming, .vt-morph');
   const observer = new MutationObserver(startWhenReady);
 
   function startWhenReady() {
     if (!ready()) return;
     observer.disconnect();
-    const start = () => {
+    const start = async () => {
       if (!ready()) return observer.observe(root, { attributes: true, attributeFilter: ['class'] });
       const assets = loadAssets();
-      layers.forEach((beds, front) => {
-        if (beds.length) grow(beds, Boolean(front), assets).catch(e => console.warn('plants:', e));
-      });
+      try {
+        for (const [front, beds] of layers.entries()) {
+          if (!beds.length) continue;
+          await grow(beds, Boolean(front), assets);
+          // Give the browser a paint between the first frame of each layer.
+          await new Promise(requestAnimationFrame);
+        }
+      } catch (e) {
+        console.warn('plants:', e);
+      } finally {
+        root.classList.remove('plants-loading');
+      }
     };
     if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 250 });
     else setTimeout(start, 0);
@@ -64,14 +82,38 @@ if (!skip && all.length) {
   startWhenReady();
 }
 
+function preloadAssets() {
+  if (!root.classList.contains('pre')) return;
+  const urls = [SKY];
+  for (const { id } of MODELS) {
+    const model = modelPath(id);
+    urls.push(model + '.gltf', model + '.bin');
+    for (const map of ['diff', 'nor_gl', 'arm']) {
+      urls.push(siteTexture(`${BASE}${id}/textures/${id}_${map}_1k.jpg`));
+    }
+  }
+  // Warm the browser's fetch cache without parsing models or decoding textures during the intro.
+  const links = document.createDocumentFragment();
+  for (const url of urls) {
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'fetch';
+    link.crossOrigin = 'anonymous';
+    link.setAttribute('fetchpriority', 'low');
+    link.href = url;
+    links.append(link);
+  }
+  document.head.append(links);
+}
+
 async function loadAssets() {
   const manager = new THREE.LoadingManager();
   // The full-size source files are still used by the button and favicon renderers.
-  manager.setURLModifier(url => url.replace(/_1k\.jpg$/, '_web.webp'));
+  manager.setURLModifier(siteTexture);
   const loader = new GLTFLoader(manager);
   const [sky, ...gltfs] = await Promise.all([
-    new HDRLoader().loadAsync(BASE + 'sky_1k.hdr'),
-    ...MODELS.map(({ id }) => loader.loadAsync(`${BASE}${id}/${id}.gltf`)),
+    new HDRLoader().loadAsync(SKY),
+    ...MODELS.map(({ id }) => loader.loadAsync(modelPath(id) + '.gltf')),
   ]);
   sky.mapping = THREE.EquirectangularReflectionMapping;
 
@@ -95,7 +137,9 @@ async function grow(beds, front, assets) {
   canvas.className = 'plants-canvas' + (front ? ' front' : '');
   canvas.setAttribute('aria-hidden', 'true');
 
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true });
+  // These canvases are composited through a soft full-screen pass, so extra scene
+  // samples mostly cost GPU time during startup and in the wind animation.
+  const renderer = new THREE.WebGPURenderer({ canvas, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));   // the soft foliage does not need a full Retina post-processing pass
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.AgXToneMapping;
@@ -114,7 +158,7 @@ async function grow(beds, front, assets) {
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
   sun.position.set(-1.2, 1.6, 1.4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.radius = 4;
   sun.shadow.bias = -.0004;
   Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 1.2, bottom: -1.2, near: .1, far: 6 });
@@ -178,10 +222,11 @@ async function grow(beds, front, assets) {
       if (!reduced) {
         // Keep a plant's wind phase when it moves to a different slot in the visible batch.
         v.wind = new THREE.InstancedBufferAttribute(new Float32Array(v.plants.length), 1).setUsage(THREE.DynamicDrawUsage);
-        const h = positionLocal.y.div(float(v.height)).clamp(0, 1);
+        const height = uniform(v.height);
+        const h = positionLocal.y.div(height).clamp(0, 1);
         const phase = bufferAttribute(v.wind, 'float');
         const sway = sin(time.mul(.9).add(phase)).mul(.6).add(sin(time.mul(2.1).add(phase.mul(.5))).mul(.15));
-        v.mat.positionNode = positionLocal.add(vec3(sway.mul(h.mul(h)).mul(v.height * .08), 0, sway.mul(h).mul(v.height * .03)));
+        v.mat.positionNode = positionLocal.add(vec3(sway.mul(h.mul(h)).mul(height.mul(.08)), 0, sway.mul(h).mul(height.mul(.03))));
         v.mat.needsUpdate = true;
       }
       scene.add(v.mesh);
@@ -340,7 +385,7 @@ async function grow(beds, front, assets) {
   // Finishing pass. The effects write an opaque background, so alpha is rebuilt from the
   // plants' coverage plus the brightness of the blur and glow around them.
   const post = new THREE.PostProcessing(renderer);
-  const scenePass = pass(scene, camera);
+  const scenePass = pass(scene, camera, { samples: 0 });
   const color = scenePass.getTextureNode('output');
   const soft = dof(color, scenePass.getViewZNode(), uniform(1.5), uniform(.55), uniform(front ? .8 : 1.3));
   const glow = bloom(soft, .22, .4, .72);
@@ -352,14 +397,9 @@ async function grow(beds, front, assets) {
 
   // Full rate while the page moves (the beds follow their elements); otherwise half rate, which
   // is plenty for the slow wind and halves the GPU work.
-  let shown = false, wasEmpty = false, moved = 0, lastFrame = 0;
+  let wasEmpty = false, moved = 0, lastFrame = 0;
   const stir = () => { moved = performance.now(); };
-  addEventListener('scroll', stir, { passive: true }); addEventListener('resize', stir);
-  document.body.append(canvas);
-  renderer.setAnimationLoop(now => {
-    if (document.hidden) return;
-    if (shown && now - moved > 400 && now - lastFrame < 30) return;
-    lastFrame = now;
+  function draw() {
     const any = place();
     if (!any && wasEmpty) return;          // nothing on screen: draw one empty frame, then rest
     wasEmpty = !any;
@@ -367,6 +407,27 @@ async function grow(beds, front, assets) {
     sun.intensity = dark ? 1.4 : 2.4;
     renderer.toneMappingExposure = dark ? .75 : 1;
     post.render();
-    if (!shown) { shown = true; requestAnimationFrame(() => canvas.classList.add('on')); }
+    return true;
+  }
+
+  // Paint the page before the first render builds the lighting and effects shaders.
+  await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  draw();
+  await renderer.waitForGPU();
+  document.body.append(canvas);
+  // Render the first visible frame on the next paint so the opacity transition can run.
+  requestAnimationFrame(() => canvas.classList.add('on'));
+  addEventListener('scroll', stir, { passive: true }); addEventListener('resize', stir);
+  let pending = false;
+  renderer.setAnimationLoop(now => {
+    if (document.hidden || pending || (now - moved > 400 && now - lastFrame < 30)) return;
+    lastFrame = now;
+    if (draw()) {
+      pending = true;
+      renderer.waitForGPU().then(() => { pending = false; }, error => {
+        renderer.setAnimationLoop(null);
+        console.warn('plants:', error);
+      });
+    }
   });
 }
