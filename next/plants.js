@@ -20,7 +20,7 @@
 // for the landing to finish before it appears. Soft finish: depth of field, a gentle glow, a
 // warm grade and film grain.
 import * as THREE from 'three/webgpu';
-import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max } from 'three/tsl';
+import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, normalWorld, smoothstep } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
@@ -46,6 +46,22 @@ const fullQuality = quality === 'full';
 const skip = quality === 'off' || matchMedia('(pointer: coarse)').matches || innerWidth < 760 || navigator.connection?.saveData;
 const all = [...document.querySelectorAll('[data-plants]')];
 const layers = [all.filter(el => el.dataset.plantsLayer !== 'front'), all.filter(el => el.dataset.plantsLayer === 'front')];
+
+// Rochester's weather (weather.js): how wet the leaves are, how much snow sits on them, and how
+// hard the wind blows. Shared by both layers; eased in draw() so a change washes over.
+const wetU = uniform(0), snowU = uniform(0), windU = uniform(1);
+const wx = { wet: 0, snow: 0, wind: 1, sun: 1, night: false, first: true };
+function readWeather() {
+  const w = window.siteWeather || { kind: 'off', amount: 0, wind: 10 };
+  const wetKind = w.kind === 'rain' || w.kind === 'storm';
+  wx.wet = wetKind ? .6 + .4 * (w.kind === 'storm' ? 1 : w.amount) : w.kind === 'fog' ? .3 : 0;
+  wx.snow = w.kind === 'snow' ? .55 + .35 * w.amount : 0;
+  wx.wind = w.kind === 'off' ? 1 : Math.min(2.2, Math.max(.6, .6 + w.wind / 30));
+  wx.sun = { clear: 1.1, cloudy: .55, rain: .42, storm: .3, snow: .65, fog: .45 }[w.kind] ?? 1;
+  wx.night = !!w.night;
+}
+readWeather();
+document.addEventListener('siteweather', readWeather);
 
 const modelPath = id => BASE + id + '/' + id;
 const siteTexture = url => fullQuality ? url : url.replace(/_1k\.jpg$/, '_web.webp');
@@ -195,6 +211,10 @@ async function grow(beds, front, assets) {
       aoMap: s.aoMap, side: THREE.DoubleSide, alphaTest: .5, transparent: false,
     });
     mat.envMapIntensity = .9;
+    // Wet leaves darken and turn glossy; snow settles on the faces that look up.
+    const settled = snowU.mul(smoothstep(.6, .95, normalWorld.y)).mul(.55);
+    mat.colorNode = vec4(mix(materialColor.rgb.mul(float(1).sub(wetU.mul(.32))), vec3(.5, .53, .57), settled), materialColor.a);
+    mat.roughnessNode = mix(mix(materialRoughness, float(.14), wetU), float(.85), settled);
     return { geo, height, mat, mesh: null, wind: null, plants: [] };
   }));
   const variants = byModel.flat();
@@ -250,7 +270,7 @@ async function grow(beds, front, assets) {
         const h = positionLocal.y.div(height).clamp(0, 1);
         const phase = bufferAttribute(v.wind, 'float');
         const sway = sin(time.mul(.9).add(phase)).mul(.6).add(sin(time.mul(2.1).add(phase.mul(.5))).mul(.15));
-        v.mat.positionNode = positionLocal.add(vec3(sway.mul(h.mul(h)).mul(height.mul(.08)), 0, sway.mul(h).mul(height.mul(.03))));
+        v.mat.positionNode = positionLocal.add(vec3(sway.mul(windU).mul(h.mul(h)).mul(height.mul(.08)), 0, sway.mul(windU).mul(h).mul(height.mul(.03))));
         v.mat.needsUpdate = true;
       }
       scene.add(v.mesh);
@@ -372,7 +392,7 @@ async function grow(beds, front, assets) {
         v.wind.needsUpdate = true;
       }
     }
-    hangLights(rects, root.dataset.theme === 'dark');
+    hangLights(rects, root.dataset.theme === 'dark' || wx.night);
     return any;
   }
 
@@ -440,7 +460,13 @@ async function grow(beds, front, assets) {
     }
     wasEmpty = !any;
     const dark = root.dataset.theme === 'dark';
-    sun.intensity = dark ? 1.4 : 2.4;
+    const ease = wx.first ? 1 : .03;
+    wx.first = false;
+    wetU.value += (wx.wet - wetU.value) * ease;
+    snowU.value += (wx.snow - snowU.value) * ease;
+    windU.value += (wx.wind - windU.value) * ease;
+    const flash = window.siteWeather?.flash && performance.now() - window.siteWeather.flash < 500 ? 2.2 : 1;
+    sun.intensity = (dark ? 1.4 : 2.4) * wx.sun * (wx.night ? .5 : 1) * flash;
     renderer.toneMappingExposure = dark ? .75 : 1;
     post.render();
     frameY = y;

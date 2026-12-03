@@ -164,6 +164,16 @@
             location.reload();
           },
         })),
+        ...(window.siteWeather ? [{
+          // One row: ‹ RAIN ›. Left and right arrows (or the chevrons) step through the
+          // weathers; Enter steps forward. Each one applies at once.
+          label: 'Weather', keywords: 'weather rochester live rain snow sun fog storm cloudy clear sky simulate preview',
+          cycle: WEATHERS, value: () => window.siteWeather.mode,
+          step: dir => {
+            const i = WEATHERS.indexOf(window.siteWeather.mode);
+            window.siteWeather.set(WEATHERS[(i + dir + WEATHERS.length) % WEATHERS.length]);
+          },
+        }] : []),
         {
           label: root.classList.contains('calm-motion') ? 'Turn off calm motion' : 'Turn on calm motion',
           detail: 'Reloads page', keywords: 'calm motion reduce animation still dust wind performance slow',
@@ -185,6 +195,7 @@
     ];
   }
 
+  const WEATHERS = ['live', 'clear', 'cloudy', 'rain', 'snow', 'fog', 'storm', 'off'];
   const socials = [
     ['X', 'https://x.com/Lunarion31', 'twitter x social'],
     ['Bluesky', 'https://bsky.app/profile/lunarion31.bsky.social', 'bluesky bsky social'],
@@ -285,7 +296,13 @@
         const title = document.createElement('span');
         title.textContent = item.label;
         option.append(title);
-        if (item.detail) {
+        if (item.cycle) {
+          const pick = document.createElement('span');
+          pick.className = 'palette-cycle';
+          pick.innerHTML = '<button type="button" tabindex="-1" data-step="-1" aria-label="Previous">‹</button><span class="palette-cycle-value"></span><button type="button" tabindex="-1" data-step="1" aria-label="Next">›</button>';
+          option.append(pick);
+          item.run = () => step(item, 1);
+        } else if (item.detail) {
           const detail = document.createElement('span');
           detail.className = 'palette-detail';
           detail.textContent = item.detail;
@@ -305,6 +322,22 @@
     if (!matches.length) results.innerHTML = '<div class="palette-empty" role="status">No matching commands.</div>';
     results.scrollTop = scrollTop;
     select(Math.min(selection, matches.length - 1));
+    paintCycles();
+  }
+
+  // Selector rows show their current value; the option's label carries it for screen readers.
+  function paintCycles() {
+    matches.forEach((item, i) => {
+      if (!item.cycle) return;
+      const value = item.value();
+      options[i].querySelector('.palette-cycle-value').textContent = value === 'live' ? 'live · ROC' : value;
+      options[i].setAttribute('aria-label', `${item.label}: ${value}. Left and right arrows to change.`);
+    });
+  }
+  function step(item, dir) {
+    item.step(dir);
+    paintCycles();
+    status.textContent = window.siteWeather?.text || 'Weather off.';
   }
 
   function open() {
@@ -333,6 +366,9 @@
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
       select((active + step + matches.length) % matches.length, true);
+    } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && matches[active]?.cycle) {
+      event.preventDefault();
+      step(matches[active], event.key === 'ArrowRight' ? 1 : -1);
     } else if (event.key === 'Enter') {
       event.preventDefault();
       matches[active].run();
@@ -348,7 +384,11 @@
   });
   results.addEventListener('click', event => {
     const option = event.target.closest('.palette-option');
-    if (option) matches[Number(option.dataset.index)].run();
+    if (!option) return;
+    const item = matches[Number(option.dataset.index)];
+    const chevron = event.target.closest('[data-step]');
+    if (chevron && item.cycle) step(item, Number(chevron.dataset.step));
+    else item.run();
   });
 
   let pressedOutside = false;
