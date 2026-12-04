@@ -71,6 +71,7 @@ export function mountMonitor(container, status) {
   let cls = 0, shiftTotal = 0, shiftStart = -Infinity, lastShift = -Infinity;
   let hidden = document.hidden, paused = false, previous = 0, frame = 0, tick = 0;
   let report, detailsAt = -Infinity;
+  let lastPlantSample;
 
   function track(type, accept) {
     if (!supported.has(type)) return;
@@ -167,6 +168,7 @@ export function mountMonitor(container, status) {
       cls: supported.has('layout-shift') ? cls : undefined,
     };
     const resources = performance.getEntriesByType('resource');
+    const plantRequests = resources.filter(entry => entry.name.startsWith(location.origin + '/assets/plants/'));
     const timedSizes = resources.filter(entry => entry.transferSize > 0 || entry.encodedBodySize > 0);
     const network = {
       entries: resources.length,
@@ -174,6 +176,8 @@ export function mountMonitor(container, status) {
       transferredBytes: timedSizes.length ? timedSizes.reduce((sum, entry) => sum + entry.transferSize, 0) : undefined,
       encodedBytes: timedSizes.length ? timedSizes.reduce((sum, entry) => sum + entry.encodedBodySize, 0) : undefined,
       cacheHits: timedSizes.filter(entry => entry.transferSize === 0 && entry.encodedBodySize > 0).length,
+      plantRequests: plantRequests.length,
+      plantTransferBytes: plantRequests.reduce((sum, entry) => sum + entry.transferSize, 0),
       protocol: nav?.nextHopProtocol || undefined,
       connection: navigator.connection?.effectiveType,
       rttMs: navigator.connection?.rtt,
@@ -194,6 +198,16 @@ export function mountMonitor(container, status) {
         width: canvas.width, height: canvas.height,
       })),
     };
+    const plantTime = performance.now();
+    const plantLayers = window.plantRenderStats?.() || [];
+    graphics.plantLayers = plantLayers.map(layer => {
+      const previous = lastPlantSample?.layers.find(item => item.layer === layer.layer);
+      const fps = previous && layer.frames >= previous.frames
+        ? (layer.frames - previous.frames) * 1000 / (plantTime - lastPlantSample.time)
+        : undefined;
+      return { ...layer, fps };
+    });
+    lastPlantSample = { time: plantTime, layers: plantLayers };
     try { graphics.plantQuality = (v => v === 'optimized' || !v ? 'low' : v === 'gpu' ? 'I paid for the GPU' : v)(localStorage.getItem('jamie-plant-quality')); } catch {}
     const memory = performance.memory;
     const system = {
@@ -214,6 +228,7 @@ export function mountMonitor(container, status) {
     show('network', [
       ['Requests in browser buffer', network.entries], ['Requests with size data', network.exposedSizes],
       ['Known wire transfer', bytes(network.transferredBytes)], ['Known encoded payload', bytes(network.encodedBytes)],
+      ['Plant asset requests', network.plantRequests], ['Plant wire transfer', bytes(network.plantTransferBytes)],
       ['Observed cache hits', network.exposedSizes ? network.cacheHits : undefined], ['Document protocol', network.protocol],
       ['Connection estimate', network.connection], ['Estimated round trip', ms(network.rttMs)],
       ['Estimated downlink', network.downlink === undefined ? UNKNOWN : `${network.downlink} Mbps`],
@@ -223,6 +238,7 @@ export function mountMonitor(container, status) {
     show('graphics', [
       ['Viewport CSS px', graphics.viewport], ['Screen CSS px', graphics.resolution], ['Device pixel ratio', graphics.pixelRatio],
       ['Plant quality', graphics.plantQuality], ['Weather', graphics.weather], ['Motion', graphics.motion],
+      ...graphics.plantLayers.map(layer => [`Plant FPS · ${layer.layer}`, layer.fps === undefined ? UNKNOWN : layer.fps.toFixed(1)]),
     ]);
     show('canvases', graphics.canvases.map(canvas => [canvas.name, `${canvas.width} × ${canvas.height} px`]));
     show('system', [

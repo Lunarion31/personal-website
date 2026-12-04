@@ -5,7 +5,7 @@
 // Same flap mechanism as the name board (flap3d.js): the falling flap carries the old top half on
 // its front and the new bottom half on its back.
 import * as THREE from 'three/webgpu';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { loadPlantSky } from './plant-sky.js';
 
 const root = document.documentElement;
 const reduced = (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm-motion'));
@@ -28,7 +28,7 @@ async function start() {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x080807);
-  const sky = await new HDRLoader().loadAsync('/assets/plants/sky_1k.hdr');
+  const sky = await loadPlantSky();
   sky.mapping = THREE.EquirectangularReflectionMapping;
   scene.environment = sky;
   scene.environmentIntensity = .22;

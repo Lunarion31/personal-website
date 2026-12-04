@@ -14,7 +14,9 @@
   const canvas = document.createElement('canvas');
   canvas.className = 'gridcanvas';
   canvas.setAttribute('aria-hidden', 'true');
-  document.body.prepend(canvas);
+  const paperLight = document.querySelector('.paper-light');
+  if (paperLight) paperLight.after(canvas);
+  else document.body.prepend(canvas);
   const x = canvas.getContext('2d');
 
   const CELL = 24, MAJOR = 96, R = 170, BULGE = 16;

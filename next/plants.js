@@ -25,13 +25,13 @@
 import * as THREE from 'three/webgpu';
 import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, normalWorld, smoothstep, mrt, output, diffuseColor, normalView } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { loadPlantSky } from './plant-sky.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
+import { plantDepthOfField } from './plant-dof.js?v=2';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { film } from 'three/addons/tsl/display/FilmNode.js';
 
 const BASE = '/assets/plants/';
-const SKY = BASE + 'sky_1k.hdr';
 const MODELS = [                       // weight = how often it's picked; hang = the same, for beds that hang
   { id: 'fern_02', weight: 14, hang: 8 },
   { id: 'calathea_orbifolia_01', weight: 9, hang: 4 },
@@ -88,9 +88,10 @@ addEventListener('plants-night', e => { plantNight = !!e.detail; });
 // Turning them off takes effect at once, whether or not the plants have appeared yet.
 let optedOut = false;
 const live = [];   // each layer's renderer and element, so opting out can tear them down
+window.plantRenderStats = () => live.map(({ stats }) => ({ ...stats }));
 addEventListener('plants-off', () => {
   optedOut = true;
-  for (const { renderer, layer } of live.splice(0)) { renderer.setAnimationLoop(null); layer.remove(); renderer.dispose(); }
+  for (const { dispose } of live.splice(0)) dispose();
   root.classList.remove('plants-loading');
   document.getElementById('plants-quality')?.setAttribute('hidden', '');
 });
@@ -122,6 +123,12 @@ if (!skip && all.length) askAboutPlants();
 
 const modelPath = id => BASE + id + '/' + id;
 const siteTexture = url => fullQuality ? url : url.replace(/_1k\.(jpg|png)$/, '_web.webp');
+const warmedModels = new Map();
+const modelLoads = new Map();
+const plantIdle = () => new Promise(resolve => {
+  if (window.requestIdleCallback) requestIdleCallback(resolve, { timeout: 250 });
+  else setTimeout(resolve, 0);
+});
 
 if (!skip && all.length) {
   const toggle = document.getElementById('plants-quality');
@@ -143,76 +150,100 @@ if (!skip && all.length) {
     });
   }
   root.classList.add('plants-loading');
-  if (root.classList.contains('pre')) {
-    if (window.requestIdleCallback) requestIdleCallback(preloadAssets, { timeout: 500 });
-    else setTimeout(preloadAssets, 0);
-  }
-  const ready = () => !root.matches('.pre, .forming, .vt-morph');
-  const observer = new MutationObserver(startWhenReady);
-
-  function startWhenReady() {
-    if (!ready()) return;
-    observer.disconnect();
-    const start = async () => {
-      if (!ready()) return observer.observe(root, { attributes: true, attributeFilter: ['class'] });
-      const assets = loadAssets();
-      try {
-        for (const [front, beds] of layers.entries()) {
-          if (!beds.length || optedOut) continue;
-          await grow(beds, Boolean(front), assets);
-          // Give the browser a paint between the first frame of each layer.
-          await new Promise(requestAnimationFrame);
-        }
-      } catch (e) {
-        console.warn('plants:', e);
-      } finally {
-        root.classList.remove('plants-loading');
-      }
-    };
-    if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 250 });
-    else setTimeout(start, 0);
-  }
-
-  observer.observe(root, { attributes: true, attributeFilter: ['class'] });
-  startWhenReady();
+  startPlants();
 }
 
-function preloadAssets() {
-  if (!root.classList.contains('pre')) return;
-  const urls = [SKY];
-  for (const { id } of MODELS) {
-    const model = modelPath(id);
-    urls.push(model + '.gltf', model + '.bin');
+function waitForReveal() {
+  return new Promise(resolve => {
+    const observer = new MutationObserver(check);
+    function check() {
+      if (!optedOut && root.matches('.pre, .forming, .vt-morph')) return;
+      observer.disconnect();
+      removeEventListener('plants-off', check);
+      resolve();
+    }
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    addEventListener('plants-off', check);
+    check();
+  });
+}
+
+async function startPlants() {
+  let mounted = waitForReveal();
+  try {
+    await plantIdle();
+    if (optedOut) return;
+    const plans = layers.map(planBeds);
+    if (root.classList.contains('pre')) preloadAssets(plans);
+    const assets = Promise.all([loadPlantSky(), loadModels(plans)]);
+    for (const [front, beds] of layers.entries()) {
+      if (!beds.length || optedOut) continue;
+      if (front && layers[0].length) await plantIdle();
+      if (optedOut) break;
+      const mount = await grow(beds, Boolean(front), assets);
+      if (mount) mounted = mounted.then(mount).catch(error => console.warn('plants:', error));
+    }
+  } catch (error) {
+    console.warn('plants:', error);
+  } finally {
+    warmedModels.clear();
+    if (!optedOut) await mounted;
+    root.classList.remove('plants-loading');
+  }
+}
+
+function preloadAssets(plans) {
+  loadPlantSky().catch(() => {});
+  for (const index of usedModels(plans)) {
+    const { id } = MODELS[index];
+    const path = modelPath(id);
+    const urls = [path + '.gltf', path + '.bin'];
     for (const map of ['diff', 'nor_gl', 'arm']) {
       urls.push(siteTexture(`${BASE}${id}/textures/${id}_${map}_1k.${map === 'diff' && CUTOUT.has(id) ? 'png' : 'jpg'}`));
     }
+    // Keep the response bodies for the loader itself. The HTTP cache and a preload hint
+    // cannot guarantee reuse across Three's file and image requests.
+    warmedModels.set(index, Promise.all(urls.map(async url => {
+      try {
+        const response = await fetch(url, { priority: 'low' });
+        if (response.ok) return [new URL(url, location.href).href, await response.blob()];
+      } catch {} // Let the loader make its normal request if warming failed.
+      return null;
+    })));
   }
-  // Warm the browser's fetch cache without parsing models or decoding textures during the intro.
-  const links = document.createDocumentFragment();
-  for (const url of urls) {
-    const link = document.createElement('link');
-    link.rel = 'preload';
-    link.as = 'fetch';
-    link.crossOrigin = 'anonymous';
-    link.setAttribute('fetchpriority', 'low');
-    link.href = url;
-    links.append(link);
-  }
-  document.head.append(links);
 }
 
-async function loadAssets() {
-  const manager = new THREE.LoadingManager();
-  // The full-size source files are still used by the button and favicon renderers.
-  manager.setURLModifier(siteTexture);
-  const loader = new GLTFLoader(manager);
-  const [sky, ...gltfs] = await Promise.all([
-    new HDRLoader().loadAsync(SKY),
-    ...MODELS.map(({ id }) => loader.loadAsync(modelPath(id) + '.gltf')),
-  ]);
-  sky.mapping = THREE.EquirectangularReflectionMapping;
+function usedModels(plans) {
+  return new Set(plans.flatMap(plan => plan.picks.map(pick => pick.model)));
+}
 
-  const models = gltfs.map(gltf => {
+async function loadModels(plans) {
+  const models = new Map();
+  await Promise.all([...usedModels(plans)].map(async index => {
+    if (!modelLoads.has(index)) modelLoads.set(index, loadModel(index).catch(error => {
+      modelLoads.delete(index);
+      throw error;
+    }));
+    models.set(index, await modelLoads.get(index));
+  }));
+  return models;
+}
+
+async function loadModel(index) {
+  const warmed = await warmedModels.get(index);
+  warmedModels.delete(index);
+  const bodies = new Map((warmed || []).filter(Boolean));
+  const objectURLs = new Map();
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier(url => {
+    const filename = siteTexture(url);
+    const key = new URL(filename, location.href).href;
+    if (!bodies.has(key)) return filename;
+    if (!objectURLs.has(key)) objectURLs.set(key, URL.createObjectURL(bodies.get(key)));
+    return objectURLs.get(key);
+  });
+  try {
+    const gltf = await new GLTFLoader(manager).loadAsync(modelPath(MODELS[index].id) + '.gltf');
     const variants = [];
     gltf.scene.traverse(src => {
       if (!src.isMesh) return;
@@ -223,11 +254,56 @@ async function loadAssets() {
       variants.push({ geo, height, material: src.material });
     });
     return variants;
+  } finally {
+    for (const url of objectURLs.values()) URL.revokeObjectURL(url);
+  }
+}
+
+function planBeds(beds) {
+  const picks = [];
+  const weightOf = (m, hang) => hang ? m.hang : m.weight;
+
+  let seed = 7;
+  const rand = (a = 0, b = 1) => a + (((seed = (seed * 16807) % 2147483647) - 1) / 2147483646) * (b - a);
+  const pick = (hang = false) => {
+    let w = rand(0, MODELS.reduce((a, m) => a + weightOf(m, hang), 0)), mi = 0;
+    while (w > weightOf(MODELS[mi], hang)) w -= weightOf(MODELS[mi++], hang);
+    const variant = rand();
+    return plant => picks.push({ model: mi, variant, plant });
+  };
+
+  // Plants per bed. u is 0..1 across the element; bands favour the ends.
+  beds.forEach((el, bi) => {
+    const kind = el.dataset.plants, box = el.getBoundingClientRect(), w = box.width;
+    const fill = Number(el.dataset.plantsFill) || 0;   // data-plants-fill: how full a band's middle is, 0..1
+    const count = Math.round((gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 26 : kind === 'creep' ? 22 : kind === 'ceiling' ? 16 : 20));
+    for (let k = 0; k < count; k++) {
+      let u = rand();
+      if ((kind === 'corners' || kind === 'ceiling') && fill) u = rand() < fill ? -.03 + u * 1.06 : u < .5 ? Math.pow(u * 2, 1.4) * .3 : 1 - Math.pow((1 - u) * 2, 1.4) * .3;
+      else if (kind === 'corners') u = u < .5 ? Math.pow(u * 2, 1.7) * .2 : 1 - Math.pow((1 - u) * 2, 1.7) * .2;
+      else if (kind === 'floor') u = .03 + u * .94;
+      else if (kind === 'cover') u = -.06 + u * 1.12;
+      else if (kind === 'creep') u = -.03 + u * 1.06;
+      else if (kind === 'ceiling') u = u < .5 ? u * .56 : 1 - (1 - u) * .56;   // the outer 28% each side
+      else {
+        const edge = 1 - Math.min(u, 1 - u) * 2;
+        if (rand() > Math.max(fill, .3 + .7 * Math.pow(edge, 1.5))) continue;
+      }
+      const edge = 1 - Math.min(u, 1 - u) * 2;
+      if (kind === 'ceiling') { pick(true)({ bed: bi, u, z: rand(-.4, .2), k: rand(.55, 1) * (.45 + Math.max(edge, fill * .8) * .55), ry: rand(0, 6.283) }); continue; }
+      if (kind === 'creep') { pick()({ bed: bi, u, z: rand(-.3, .2), k: rand(.4, .95), ry: rand(0, 6.283), wait: rand(0, 1), g: 0 }); continue; }
+      if (kind === 'cover') { const word = u < .66;
+        if (u < .16) continue;   // nothing in front of the first tile, so the j stays clear   // keep it low under the letters of 'jamie'
+        pick()({ bed: bi, u, z: rand(-.3, .2), k: word ? rand(.32, .55) : rand(.55, 1), ry: rand(0, 6.283) }); continue; }
+      pick()({ bed: bi, u, z: rand(-.4, .25), k: rand(.55, 1) * (kind === 'corners' ? 1 : .55 + edge * .45), ry: rand(0, 6.283) });
+    }
   });
-  return { sky, models };
+  return { picks, rand };
 }
 
 async function grow(beds, front, assets) {
+  const listeners = new AbortController();
+  const { signal } = listeners;
   const layer = document.createElement('div');
   layer.className = 'plants-layer' + (front ? ' front' : '');
   const canvas = document.createElement('canvas');
@@ -235,7 +311,11 @@ async function grow(beds, front, assets) {
   layer.setAttribute('aria-hidden', 'true');
   layer.append(canvas);
 
-  const renderer = new THREE.WebGPURenderer({ canvas, alpha: true, antialias: fullQuality });
+  // GPU mode already supersamples the scene. Its final fullscreen triangle
+  // needs neither an MSAA resolve nor a depth attachment on the canvas.
+  const renderer = new THREE.WebGPURenderer({
+    canvas, alpha: true, antialias: fullQuality && !gpuQuality, depth: !gpuQuality,
+  });
   // A pixel budget per layer. Low: ~2.4 MP at up to 1.25× (soft foliage and its blur don't need
   // every pixel, and both layers render the whole viewport). Full: the screen's own density.
   // GPU: rendered half again past the screen's density and scaled down, for the cleanest edges.
@@ -247,7 +327,7 @@ async function grow(beds, front, assets) {
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const [{ sky, models }] = await Promise.all([assets, renderer.init()]);
+  const [[sky, models]] = await Promise.all([assets, renderer.init()]);
   // r181 removed the renderer wrapper. Keep the same fence for each backend.
   const backend = renderer.backend;
   const waitForGPU = () => backend.isWebGPUBackend
@@ -261,6 +341,7 @@ async function grow(beds, front, assets) {
   // Three caches the lighting node by texture identity. Give each renderer its own
   // texture wrapper so it builds its own lighting map from the same decoded sky.
   scene.environment = sky.clone();
+  scene.environment.mapping = THREE.EquirectangularReflectionMapping;
 
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
   sun.position.set(-1.2, 1.6, 1.4);
@@ -273,7 +354,8 @@ async function grow(beds, front, assets) {
   scene.add(sun);
 
   // Every variant of every model, stood on the origin, with a cut-out leaf material and wind.
-  const byModel = models.map(list => list.map(({ geo, height, material: s }) => {
+  const byModel = [];
+  const makeVariants = list => list.map(({ geo, height, material: s }) => {
     const mat = new THREE.MeshStandardNodeMaterial({
       map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap,
       aoMap: s.aoMap, side: THREE.DoubleSide, alphaTest: .5, transparent: false,
@@ -284,49 +366,28 @@ async function grow(beds, front, assets) {
     mat.colorNode = vec4(mix(materialColor.rgb.mul(float(1).sub(wetU.mul(.32))), vec3(.5, .53, .57), settled), materialColor.a);
     mat.roughnessNode = mix(mix(materialRoughness, float(.14), wetU), float(.85), settled);
     return { geo, height, mat, mesh: null, wind: null, plants: [] };
-  }));
-  byModel.forEach((list, mi) => list.forEach(v => { v.size = MODELS[mi].size || 1; v.front = !!MODELS[mi].front; }));
-  const variants = byModel.flat();
-  const weightOf = (m, hang) => hang ? m.hang : m.weight;
-
-  let seed = 7;
-  const rand = (a = 0, b = 1) => a + (((seed = (seed * 16807) % 2147483647) - 1) / 2147483646) * (b - a);
-  const pick = (hang = false) => {
-    let w = rand(0, MODELS.reduce((a, m) => a + weightOf(m, hang), 0)), mi = 0;
-    while (w > weightOf(MODELS[mi], hang)) w -= weightOf(MODELS[mi++], hang);
-    const list = byModel[mi];
-    return list[Math.floor(rand(0, list.length))];
-  };
-
-  // Plants per bed. u is 0..1 across the element; bands favour the ends but keep a thin middle.
-  function plant() {
-    seed = 7;
-    for (const v of variants) { v.plants = []; if (v.mesh) { scene.remove(v.mesh); v.mesh.dispose(); v.mesh = null; } }
-    beds.forEach((el, bi) => {
-      const kind = el.dataset.plants, box = el.getBoundingClientRect(), w = box.width;
-      const fill = Number(el.dataset.plantsFill) || 0;   // data-plants-fill: how full a band's middle is, 0..1
-      const count = Math.round((gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 26 : kind === 'creep' ? 22 : kind === 'ceiling' ? 16 : 20));
-      for (let k = 0; k < count; k++) {
-        let u = rand();
-        if ((kind === 'corners' || kind === 'ceiling') && fill) u = rand() < fill ? -.03 + u * 1.06 : u < .5 ? Math.pow(u * 2, 1.4) * .3 : 1 - Math.pow((1 - u) * 2, 1.4) * .3;
-        else if (kind === 'corners') u = u < .5 ? Math.pow(u * 2, 1.7) * .2 : 1 - Math.pow((1 - u) * 2, 1.7) * .2;
-        else if (kind === 'floor') u = .03 + u * .94;
-        else if (kind === 'cover') u = -.06 + u * 1.12;
-        else if (kind === 'creep') u = -.03 + u * 1.06;
-        else if (kind === 'ceiling') u = u < .5 ? u * .56 : 1 - (1 - u) * .56;   // the outer 28% each side
-        else {
-          const edge = 1 - Math.min(u, 1 - u) * 2;
-          if (rand() > Math.max(fill, .3 + .7 * Math.pow(edge, 1.5))) continue;
-        }
-        const edge = 1 - Math.min(u, 1 - u) * 2;
-        if (kind === 'ceiling') { pick(true).plants.push({ bed: bi, u, z: rand(-.4, .2), k: rand(.55, 1) * (.45 + Math.max(edge, fill * .8) * .55), ry: rand(0, 6.283) }); continue; }
-        if (kind === 'creep') { pick().plants.push({ bed: bi, u, z: rand(-.3, .2), k: rand(.4, .95), ry: rand(0, 6.283), wait: rand(0, 1), g: 0 }); continue; }
-        if (kind === 'cover') { const word = u < .66;
-          if (u < .16) continue;   // nothing in front of the first tile, so the j stays clear   // keep it low under the letters of 'jamie'
-          pick().plants.push({ bed: bi, u, z: rand(-.3, .2), k: word ? rand(.32, .55) : rand(.55, 1), ry: rand(0, 6.283) }); continue; }
-        pick().plants.push({ bed: bi, u, z: rand(-.4, .25), k: rand(.55, 1) * (kind === 'corners' ? 1 : .55 + edge * .45), ry: rand(0, 6.283) });
+  });
+  let rand, variants = [];
+  function plant(plan, loaded) {
+    rand = plan.rand;
+    for (const [index, list] of loaded) {
+      if (byModel[index]) continue;
+      byModel[index] = makeVariants(list);
+      for (const v of byModel[index]) {
+        v.size = MODELS[index].size || 1;
+        v.front = !!MODELS[index].front;
       }
-    });
+    }
+    // Keep the original variant order, since the front offsets and light placement use it.
+    variants = byModel.flat();
+    for (const v of variants) {
+      v.plants = [];
+      if (v.mesh) { scene.remove(v.mesh); v.mesh.dispose(); v.mesh = null; }
+    }
+    for (const { model, variant, plant } of plan.picks) {
+      const list = byModel[model];
+      list[Math.floor(variant * list.length)].plants.push(plant);
+    }
     for (const v of variants) for (const p of v.plants) {
       p.k *= v.size;
       if (v.front) p.z = .2 + rand(0, .15);
@@ -397,8 +458,12 @@ async function grow(beds, front, assets) {
     return hour >= 2 && hour < 4;
   };
   let blooming = nightGarden(), blooms = null, hearts = null, flowers = [];
-  setInterval(() => { blooming = nightGarden(); if (blooming) window.foundEgg?.('garden'); }, 60000);
-  if (blooming) setTimeout(() => window.foundEgg?.('garden'), 6000);   // once the flowers have opened
+  const bloomTimer = setInterval(() => {
+    const next = nightGarden();
+    if (next !== blooming) { blooming = next; wake(); }
+    if (blooming) window.foundEgg?.('garden');
+  }, 60000);
+  const bloomHint = blooming ? setTimeout(() => window.foundEgg?.('garden'), 6000) : 0;
   const petalGeo = (() => {
     const shape = new THREE.Shape();
     for (let i = 0; i <= 120; i++) {               // five rounded petals: a rose curve, r = |cos(2.5θ)|
@@ -455,9 +520,10 @@ async function grow(beds, front, assets) {
   scene.add(cordLight);
   let cordOn = 0;
   function lightCord() {
+    if (!bead) return;
     const dark = root.dataset.theme === 'dark';
     cordOn += ((dark ? 1 : 0) - cordOn) * .08;
-    if (!bead || cordOn < .01) { cordLight.intensity = 0; return cordOn > .01; }
+    if (cordOn < .01) { cordLight.intensity = 0; return; }
     const b = bead.getBoundingClientRect();
     const sx = b.left + b.width / 2, sy = b.top + b.height * .6;
     const z = .02, halfH = (camera.position.z - z) * tan, px = 2 / H * halfH;
@@ -467,7 +533,6 @@ async function grow(beds, front, assets) {
     const flicker = reduced ? 1 : 1 + Math.sin(t * 13.1) * .025 + Math.sin(t * 29.7) * .015;
     // Linear falloff (decay 1) so it doesn't blow out up close: about 1.1 at 160px, gone by 380px.
     cordLight.intensity = 1.1 * 160 * px * cordOn * flicker;
-    return true;
   }
 
   function hangLights(rects, dark) {
@@ -504,8 +569,8 @@ async function grow(beds, front, assets) {
   const shy = reduced ? null : document.querySelector('.hero-hint');
   let pointer = null, shyNear = false, shyBox = null;
   if (shy) {
-    addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pointer = [e.clientX, e.clientY]; }, { passive: true });
-    document.addEventListener('pointerleave', () => { pointer = null; });
+    addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pointer = [e.clientX, e.clientY]; }, { passive: true, signal });
+    document.addEventListener('pointerleave', () => { pointer = null; }, { signal });
   }
   function shyState() {
     if (!shy) return;
@@ -520,12 +585,10 @@ async function grow(beds, front, assets) {
     const top = hang ? base : base - tall, bottom = hang ? base + tall : base, half = tall * .45;
     return sx + half > shyBox.left - 10 && sx - half < shyBox.right + 10 && bottom > shyBox.top - 10 && top < shyBox.bottom + 10;
   };
-  let flinching = false;
+  let flinching = false, growing = false, lastLayout = null;
 
-  function place() {
-    shyState();
-    flinching = false;
-    const rects = beds.map(el => {
+  function bedRects() {
+    return beds.map(el => {
       const r = el.getBoundingClientRect(), kind = el.dataset.plants;
       const h = Number(el.dataset.plantsH) || (kind === 'corners' ? 280 : kind === 'floor' ? r.height * .36 : kind === 'cover' ? r.height * 1.25 : kind === 'creep' ? r.height * .7 : 170);
       const sink = Number(el.dataset.plantsSink) || 0;
@@ -536,6 +599,20 @@ async function grow(beds, front, assets) {
       const hang = kind === 'ceiling';
       return { r, h, base, hang, on: hang ? base + h * 1.4 > 0 && base - 40 < H : base + 40 > 0 && base - h * 1.4 < H };
     });
+  }
+
+  function place(rects) {
+    // Wind runs on the GPU. Static beds can keep their instance buffers until
+    // the layout changes or an interaction needs a fresh pose.
+    const changed = !lastLayout || rects.some((bed, i) => {
+      const prev = lastLayout[i];
+      return bed.on !== prev.on || bed.base !== prev.base || bed.h !== prev.h || bed.grow !== prev.grow
+        || bed.r.left !== prev.r.left || bed.r.top !== prev.r.top
+        || bed.r.width !== prev.r.width || bed.r.height !== prev.r.height;
+    });
+    if (!changed && !flinching && !shyNear && !growing) return;
+    lastLayout = rects;
+    flinching = growing = false;
     if (front) {
       // Clip to the boxes (1 px in from the border), so roots and stray leaves stay inside.
       const d = rects.map(({ r, cover, base, h }) => cover
@@ -543,10 +620,9 @@ async function grow(beds, front, assets) {
         : `M${r.left + 1} ${r.top + 1}H${r.right - 1}V${r.bottom - 1}H${r.left + 1}Z`).join('');
       if (d !== clip) canvas.style.clipPath = `path('${clip = d}')`;
     }
-    let any = false;
     for (const v of variants) {
       if (!v.mesh) continue;
-      let count = 0;
+      let count = 0, windChanged = false, flinchChanged = false;
       v.plants.forEach((p, i) => {
         const b = rects[p.bed];
         if (!b.on) return;
@@ -558,81 +634,130 @@ async function grow(beds, front, assets) {
         let k = p.k;
         if (p.wait !== undefined) {
           // Grows in as the bed comes into view, each plant a little after the last; stays grown.
-          p.g = Math.max(p.g, Math.min(1, p.g + (reduced ? 1 : .02), Math.max(0, b.grow * 1.6 - p.wait * .6)));
+          const target = Math.min(1, Math.max(0, b.grow * 1.6 - p.wait * .6));
+          p.g = Math.max(p.g, Math.min(p.g + (reduced ? 1 : .02), target));
+          if (p.g < target) growing = true;
           if (p.g < .01) return;
           k *= 1 - (1 - p.g) ** 3;
         }
         dummy.scale.setScalar(b.h / H * 2 * halfH * k / REF);
         dummy.updateMatrix();
-        if (v.wind) v.wind.setX(count, i * 1.7);
+        if (v.wind) {
+          const phase = Math.fround(i * 1.7);
+          if (v.wind.getX(count) !== phase) {
+            v.wind.setX(count, phase);
+            windChanged = true;
+          }
+        }
         if (v.flinch) {
           const want = shyNear && behindShy(sx, b.base, b.h * k * v.height / REF, b.hang) ? 1 : 0;
           p.f = (p.f || 0) + (want - (p.f || 0)) * (want > (p.f || 0) ? .22 : .014);   // ~0.3 s to close, ~4 s to open
           if (p.f < .002) p.f = 0;
           if (p.f) flinching = true;
-          v.flinch.setX(count, p.f);
+          const offset = Math.fround(p.f);
+          if (v.flinch.getX(count) !== offset) {
+            v.flinch.setX(count, offset);
+            flinchChanged = true;
+          }
         }
         v.mesh.setMatrixAt(count++, dummy.matrix);
       });
       v.mesh.count = count;
       v.mesh.visible = count > 0;
       if (!count) continue;
-      any = true;
       v.mesh.instanceMatrix.clearUpdateRanges();
       v.mesh.instanceMatrix.addUpdateRange(0, count * 16);
       v.mesh.instanceMatrix.needsUpdate = true;
-      for (const attr of [v.wind, v.flinch]) {
+      for (const attr of [windChanged && v.wind, flinchChanged && v.flinch]) {
         if (!attr) continue;
         attr.clearUpdateRanges();
         attr.addUpdateRange(0, count);
         attr.needsUpdate = true;
       }
     }
-    hangLights(rects, root.dataset.theme === 'dark' || wx.night || plantNight);
-    openBlooms(rects);
-    return any;
   }
 
   function size() {
+    lastLayout = null;
     W = innerWidth; H = innerHeight;
+    maskSvg?.setAttribute('width', W);
+    maskSvg?.setAttribute('height', H);
     renderer.setPixelRatio(ratio());
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
   }
-  // Soft holes in the canvas around fixed text named by data-plants-avoid, so leaves fade out
-  // around the header instead of covering it.
+  // Fade leaves around the header and caption. Keep the mask in the DOM so moving text
+  // only changes its rectangle, without encoding and decoding a PNG on every scroll frame.
   const avoidSel = [...new Set(beds.map(el => el.dataset.plantsAvoid).filter(Boolean))].join(',');
-  // Text that scrolls (the media footer) gets holes too, so the mask is redrawn as the page moves,
-  // on a quarter-size canvas to keep that cheap.
-  let lastMask = '';
-  function holes() {
-    if (!avoidSel) return;
-    const q = 4, m = document.createElement('canvas'); m.width = Math.ceil(W / q); m.height = Math.ceil(H / q);
-    const g = m.getContext('2d');
-    g.scale(1 / q, 1 / q);
-    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    g.globalCompositeOperation = 'destination-out';
-    g.filter = `blur(${14 / q}px)`;
-    let any = false;
-    for (const a of document.querySelectorAll(avoidSel)) {
-      const b = a.getBoundingClientRect();
-      if (!b.width || b.bottom < -40 || b.top > H + 40) continue;
-      any = true;
-      g.beginPath(); g.roundRect(b.left - 22, b.top - 18, b.width + 44, b.height + 36, 18); g.fill();
-    }
-    const url = any ? `url(${m.toDataURL()})` : '';
-    if (url === lastMask) return;
-    lastMask = url;
-    layer.style.maskImage = layer.style.webkitMaskImage = url || 'none';
-    layer.style.maskSize = layer.style.webkitMaskSize = '100% 100%';
+  const avoid = avoidSel ? [...document.querySelectorAll(avoidSel)] : [];
+  const movingHoles = avoid.some(el => !el.closest('.chrome'));
+  const svgNS = 'http://www.w3.org/2000/svg';
+  function maskElement(name, attrs, parent) {
+    const el = document.createElementNS(svgNS, name);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+    parent?.append(el);
+    return el;
   }
-  const movingHoles = avoidSel && [...document.querySelectorAll(avoidSel)].some(a => !a.closest('.chrome'));
-  if (movingHoles) { let hq = 0; addEventListener('scroll', () => { if (!hq) hq = requestAnimationFrame(() => { hq = 0; holes(); }); }, { passive: true }); }
-  size(); plant(); holes();
-  if (document.fonts?.status === 'loading') document.fonts.ready.then(holes);
-  let resizeT = 0;
-  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { size(); plant(); holes(); }, 200); });
+  const maskName = front ? 'plants-front-text-mask' : 'plants-back-text-mask';
+  const maskRects = [];
+  let maskSvg = null;
+  if (avoid.length) {
+    maskSvg = maskElement('svg', { style: 'position:absolute;pointer-events:none' }, layer);
+    const defs = maskElement('defs', {}, maskSvg);
+    const filter = maskElement('filter', {
+      id: maskName + '-blur', x: '-100%', y: '-100%', width: '300%', height: '300%',
+    }, defs);
+    maskElement('feGaussianBlur', { stdDeviation: 14 }, filter);
+    const mask = maskElement('mask', {
+      id: maskName, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: '100%', height: '100%',
+    }, defs);
+    maskElement('rect', { width: '100%', height: '100%', fill: 'white' }, mask);
+    for (const target of avoid) {
+      const rect = maskElement('rect', {
+        rx: 18, fill: 'black', filter: `url(#${maskName}-blur)`,
+      }, mask);
+      maskRects.push({ target, rect, bounds: null });
+    }
+  }
+  let maskOn = false;
+  function holes() {
+    let visible = false;
+    for (const hole of maskRects) {
+      const b = hole.target.getBoundingClientRect();
+      if (!b.width || b.bottom < -40 || b.top > H + 40) {
+        if (hole.bounds) hole.rect.setAttribute('width', 0);
+        hole.bounds = null;
+        continue;
+      }
+      visible = true;
+      const bounds = [b.left - 22, b.top - 18, b.width + 44, b.height + 36];
+      ['x', 'y', 'width', 'height'].forEach((key, index) => {
+        if (bounds[index] !== hole.bounds?.[index]) hole.rect.setAttribute(key, bounds[index]);
+      });
+      hole.bounds = bounds;
+    }
+    if (visible === maskOn) return;
+    maskOn = visible;
+    layer.style.maskImage = visible ? `url(#${maskName})` : '';
+  }
+  size();
+  const plan = planBeds(beds);
+  const missing = [...usedModels([plan])].some(index => !models.has(index));
+  plant(plan, missing ? await loadModels([plan]) : models);
+  let resizeT = 0, resizeVersion = 0;
+  function resize() {
+    const version = ++resizeVersion;
+    clearTimeout(resizeT);
+    resizeT = setTimeout(async () => {
+      const plan = planBeds(beds);
+      try {
+        const loaded = await loadModels([plan]);
+        if (optedOut || version !== resizeVersion) return;
+        size(); plant(plan, loaded); holes(); wake(true);
+      } catch (error) { console.warn('plants:', error); }
+    }, 200);
+  }
 
   // Finishing pass. The effects write an opaque background, so alpha is rebuilt from the
   // plants' coverage plus the brightness of the blur and glow around them.
@@ -666,7 +791,7 @@ async function grow(beds, front, assets) {
       } catch (e2) { console.warn('plants: no AO', e2); }
     }
   }
-  const soft = dof(color, scenePass.getViewZNode(), uniform(1.5), uniform(.55), uniform(front ? .8 : 1.3));
+  const soft = (gpuQuality ? plantDepthOfField : dof)(color, scenePass.getViewZNode(), uniform(1.5), uniform(.55), uniform(front ? .8 : 1.3));
   const glow = bloom(soft, .22, .4, .72);
   let rgb = soft.rgb.add(glow.rgb);
   rgb = mix(vec3(luminance(rgb)), rgb, 1.15).mul(vec3(1.05, 1.0, .92));
@@ -676,71 +801,261 @@ async function grow(beds, front, assets) {
 
   // Full rate while the page moves (the beds follow their elements); otherwise half rate, which
   // is plenty for the slow wind and halves the GPU work.
-  let wasEmpty = false, moved = 0, lastFrame = 0;
-  let frameY = scrollY, offset = 0;
-  const stir = () => { moved = performance.now(); };
+  let moved = 0, lastFrame = 0, frameY = scrollY, offset = 0;
+  let pending = false, running = false, dirty = true, disposed = false;
   let nightEase = plantNight ? 1 : 0;
+  let flashActive = false;
+  const stats = { layer: front ? 'front' : 'back', frames: 0, visible: false, running: false };
+
   function alignFrame(y) {
     const next = frameY - y;
     if (next === offset) return;
     offset = next;
     canvas.style.transform = next ? `translate3d(0, ${next}px, 0)` : '';
   }
-  function draw(y) {
-    const any = place();
-    if (!any && wasEmpty) {
-      frameY = y;                         // an empty frame already fits the new position
-      alignFrame(y);
-      return;
-    }
-    wasEmpty = !any;
+
+  function stop() {
+    if (!running) return;
+    running = stats.running = false;
+    renderer.setAnimationLoop(null);
+    // In r181 a null callback alone leaves Three's internal rAF running.
+    renderer._animation.stop();
+  }
+
+  function wake(moving = false) {
+    dirty = true;
+    if (moving) moved = performance.now();
+    if (running || disposed || document.hidden || !layer.isConnected) return;
+    running = stats.running = true;
+    renderer.setAnimationLoop(tick);
+    renderer._animation.start();
+  }
+
+  const unsettled = (value, target) => Math.abs(value - target) > .0001;
+  function needsAnotherFrame(rects) {
+    if (!reduced) return true;
+    // Reduced motion freezes the positions, but the existing light and bloom shaders
+    // still vary with time. Only keep those running where they are actually visible.
+    const lit = motes.some(m => rects[m.bed].on && (rects[m.bed].grow ?? 1) >= .6);
+    const flowerLight = bloomU.value > .02 && flowers.some(f => {
+      const bed = rects[f.bed];
+      return bed.on && !bed.hang && (bed.grow ?? 1) >= .8;
+    });
+    return lit || flowerLight
+      || unsettled(wetU.value, wx.wet) || unsettled(snowU.value, wx.snow) || unsettled(windU.value, wx.wind)
+      || unsettled(nightEase, plantNight ? 1 : 0)
+      || (bead && unsettled(cordOn, root.dataset.theme === 'dark' ? 1 : 0))
+      || (blooms && unsettled(bloomU.value, blooming ? 1.7 : 0))
+      || flashActive;
+  }
+
+  function draw(y, rects) {
+    shyState();
+    place(rects);
     const dark = root.dataset.theme === 'dark';
+    hangLights(rects, dark || wx.night || plantNight);
+    openBlooms(rects);
     const ease = wx.first ? 1 : .03;
     wx.first = false;
     wetU.value += (wx.wet - wetU.value) * ease;
     snowU.value += (wx.snow - snowU.value) * ease;
     windU.value += (wx.wind - windU.value) * ease;
-    const flash = window.siteWeather?.flash && performance.now() - window.siteWeather.flash < 500 ? 2.2 : 1;
-    nightEase += ((plantNight ? 1 : 0) - nightEase) * (wx.first ? 1 : .05);
+    const flashAt = window.siteWeather?.flash;
+    flashActive = Boolean(flashAt && performance.now() - flashAt < 500);
+    const flash = flashActive ? 2.2 : 1;
+    nightEase += ((plantNight ? 1 : 0) - nightEase) * .05;
     sun.intensity = (dark ? 1.4 : 2.4) * wx.sun * (wx.night ? .5 : 1) * flash * (1 - .88 * nightEase);
     scene.environmentIntensity = 1 - .8 * nightEase;
     if (gi) gi.giIntensity.value = 1.2 + 2 * nightEase;
     renderer.toneMappingExposure = dark ? .75 : 1;
     post.render();
+    stats.frames++;
     frameY = y;
     alignFrame(y);
-    return true;
+    layer.style.visibility = '';
   }
 
-  // Paint the page before the first render builds the lighting and effects shaders.
-  await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-  draw(scrollY);
-  await waitForGPU();
-  if (optedOut) { renderer.dispose(); return; }
-  alignFrame(scrollY);
-  document.body.append(layer);
-  live.push({ renderer, layer });
-  // Render the first visible frame on the next paint so the opacity transition can run.
-  requestAnimationFrame(() => canvas.classList.add('on'));
-  addEventListener('scroll', stir, { passive: true }); addEventListener('resize', stir);
-  let pending = false;
-  renderer.setAnimationLoop(now => {
-    if (document.hidden) return;
-    const y = scrollY;
-    // GPU backpressure may skip a draw. Move the last frame with its beds in the meantime.
-    // 60 fps at most (high-refresh screens would otherwise double it); 30 when nothing moves.
+  function visibleRects() {
+    const rects = bedRects();
+    stats.visible = rects.some(bed => bed.on);
+    if (stats.visible) return rects;
+    layer.style.visibility = 'hidden'; // hide the old frame without drawing a blank one
+    return null;
+  }
+
+  function tick(time) {
+    if (document.hidden || disposed) { stop(); return; }
+    const now = time ?? performance.now(), y = scrollY;
     if (pending || now - lastFrame < 15 || (y === frameY && now - moved > 400 && now - lastFrame < 30)) {
       alignFrame(y);
       return;
     }
+    const rects = visibleRects();
+    if (!rects) { stop(); return; }
     lastFrame = now;
     if (flinching || shyNear) moved = now;
-    if (draw(y)) {
-      pending = true;
-      waitForGPU().then(() => { pending = false; }, error => {
-        renderer.setAnimationLoop(null);
-        console.warn('plants:', error);
-      });
+    dirty = false;
+    draw(y, rects);
+    pending = true;
+    const animate = needsAnotherFrame(rects);
+    if (!animate) stop();
+    waitForGPU().then(() => {
+      pending = false;
+      if (dirty && !running) wake();
+    }, error => {
+      stop();
+      console.warn('plants:', error);
+    });
+  }
+
+  function disposeLayer() {
+    disposed = true;
+    stop();
+    listeners.abort();
+    clearInterval(bloomTimer);
+    clearTimeout(bloomHint);
+    clearTimeout(resizeT);
+    layer.remove();
+    post.dispose();
+    soft.dispose();
+    renderer.dispose();
+  }
+
+  function cancelWarmup() {
+    if (!optedOut) return false;
+    disposeLayer();
+    return true;
+  }
+
+  // Upload before compiling, once per distinct texture on this renderer.
+  const textures = new Set([scene.environment]);
+  for (const { mesh, mat } of variants) {
+    if (!mesh) continue;
+    for (const map of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.aoMap]) {
+      if (map) textures.add(map);
     }
-  });
+  }
+  let uploads = 0;
+  for (const texture of textures) {
+    if (uploads++ % 4 === 0) await plantIdle();
+    if (cancelWarmup()) return;
+    renderer.initTexture(texture);
+  }
+
+  // Include offscreen beds and unlit blooms in the compile. Draw the complete post chain once
+  // on the detached canvas, since r181's PostProcessing has no public precompile method.
+  const meshes = [...variants.map(v => v.mesh), bulbs, blooms, hearts].filter(Boolean);
+  const initial = meshes.map(({ count, visible }) => ({ count, visible }));
+  for (const mesh of meshes) {
+    mesh.count = 1;
+    mesh.visible = false;
+  }
+  try {
+    // Prepare the post passes before the lighting pass so their setup work is separate.
+    await plantIdle();
+    if (!optedOut) {
+      post.render();
+      await waitForGPU();
+    }
+    // The first lit draw generates the sky's filtered lighting map. Compiling a mesh
+    // first can cache that map without rendering into it, leaving the foliage unlit.
+    if (meshes.length) {
+      await plantIdle();
+      if (!optedOut) {
+        meshes[0].visible = true;
+        post.render();
+        await waitForGPU();
+        meshes[0].visible = false;
+      }
+    }
+    // Three awaits GPU pipelines but still builds the TSL shaders on the main thread.
+    // Give the browser time to paint between mesh compiles, even when the intro was skipped.
+    for (const mesh of meshes.slice(1)) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (optedOut) break;
+      mesh.visible = true;
+      // r181's compileAsync reads the default depth flag even for a render
+      // target. Match the scene pass depth during its pipeline warmup.
+      const canvasDepth = renderer.depth;
+      renderer.depth = scenePass.renderTarget.depthBuffer;
+      try {
+        await scenePass.compileAsync(renderer);
+      } finally {
+        renderer.depth = canvasDepth;
+      }
+      mesh.visible = false;
+    }
+    for (const mesh of meshes) mesh.visible = true;
+    await plantIdle();
+    if (!optedOut) {
+      post.render();
+      await waitForGPU();
+    }
+  } catch (error) {
+    disposeLayer();
+    throw error;
+  } finally {
+    meshes.forEach((mesh, index) => {
+      mesh.count = initial[index].count;
+      mesh.visible = initial[index].visible;
+    });
+    if (!disposed) renderer._animation.stop();
+  }
+  if (cancelWarmup()) return;
+
+  return mount;
+  async function mount() {
+    await waitForReveal();
+    if (cancelWarmup()) return;
+    if (W !== innerWidth || H !== innerHeight) size();
+    nightEase = plantNight ? 1 : 0;
+    holes();
+    const first = visibleRects();
+    if (first) {
+      try {
+        draw(scrollY, first);
+        await waitForGPU();
+      } catch (error) {
+        disposeLayer();
+        throw error;
+      }
+    }
+    if (cancelWarmup()) return;
+    alignFrame(scrollY);
+    document.body.append(layer);
+    requestAnimationFrame(() => canvas.classList.add('on'));
+
+    const invalidate = () => wake();
+    const scroll = () => wake(true);
+    if (movingHoles) {
+      let frame = 0;
+      addEventListener('scroll', () => {
+        if (!frame) frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (!disposed) holes();
+        });
+      }, { passive: true, signal });
+    }
+    if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { if (!disposed) holes(); });
+    addEventListener('scroll', scroll, { passive: true, signal });
+    addEventListener('resize', resize, { signal });
+    addEventListener('plants-night', invalidate, { signal });
+    document.addEventListener('siteweather', invalidate, { signal });
+    document.addEventListener('siteweatherflash', invalidate, { signal });
+    document.addEventListener('visibilitychange', () => document.hidden ? stop() : invalidate(), { signal });
+    const lighting = new MutationObserver(invalidate);
+    lighting.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    if (bead) lighting.observe(bead.parentElement, { attributes: true, attributeFilter: ['style'] });
+    const layout = new ResizeObserver(invalidate);
+    layout.observe(document.body);
+    for (const bed of beds) layout.observe(bed);
+    live.push({ stats, dispose() {
+      lighting.disconnect();
+      layout.disconnect();
+      disposeLayer();
+    } });
+    // A transition already in progress continues, but a quiet reduced-motion layer
+    // needs only its first frame. An empty layer wakes on scroll or layout changes.
+    if (first && needsAnotherFrame(first)) wake();
+  }
 }

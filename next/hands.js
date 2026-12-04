@@ -37,7 +37,8 @@ precision mediump float;
 in float v_alpha; uniform vec3 u_color; out vec4 o;
 void main() {
   float d = length(gl_PointCoord - .5);
-  o = vec4(u_color, smoothstep(.5, .15, d) * v_alpha);
+  float opacity = 1.0 - smoothstep(0.15, 0.5, d);
+  o = vec4(u_color, opacity * v_alpha);
 }`;
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
   const prog = gl.createProgram();
@@ -51,8 +52,9 @@ void main() {
 
   // Per grain: home (0–1 inside the engraving), offset from home (px), velocity, brightness,
   // size, lifetime and age. state: 0 = part of the hand, 1 = crumbling away, 2 = re-forming.
-  // state 3 = obliterated by the blast, waiting for its turn (ret = time it returns) to rebuild slowly.
-  let N = 0, home, pos, vel, bright, size, life, age, state, attr, buf, ret, slow;
+  // state 3 = obliterated by the blast, waiting until its scheduled return time (ret).
+  const CURSOR_GRAIN = 4;
+  let N = 0, home, pos, vel, bright, size, life, age, state, attr, buf, ret, slow, phases;
 
   function sample() {
     const w = img.naturalWidth, h = img.naturalHeight;
@@ -79,8 +81,18 @@ void main() {
     life = new Float32Array(N); age = new Float32Array(N); state = new Uint8Array(N);
     ret = new Float32Array(N); slow = new Uint8Array(N);
     attr = new Float32Array(N * 4);
+    // Unchanging phases of the fan's traveling patches and the two shimmer axes.
+    phases = new Float32Array(N * 6);
     // Start scattered, so the hand gathers itself on load.
     for (let i = 0; i < N; i++) {
+      const patch = home[i * 2] * 16 + home[i * 2 + 1] * 9;
+      const phase = i * 6;
+      phases[phase] = Math.sin(patch);
+      phases[phase + 1] = Math.cos(patch);
+      phases[phase + 2] = Math.sin(i);
+      phases[phase + 3] = Math.cos(i);
+      phases[phase + 4] = Math.sin(i * 1.7);
+      phases[phase + 5] = Math.cos(i * 1.7);
       state[i] = reduced ? 0 : 2; age[i] = 0; life[i] = .6 + Math.random() * 1.4;
       if (!reduced) { pos[i * 2] = (Math.random() - .3) * 260; pos[i * 2 + 1] = (Math.random() - .5) * 160; }
     }
@@ -97,10 +109,11 @@ void main() {
   }
 
   /* ---------- Pointer: reach when near the gap; blow grains away as it passes ---------- */
-  let mx = -1e4, my = -1e4, pvx = 0, pvy = 0, lastMove = 0, reachTarget = 0, reach = 0, touched = false, holdReach = false;
+  let pointerX = -1e4, pointerY = -1e4, pvx = 0, pvy = 0, lastMove = 0;
+  let reachTarget = 0, reach = 0, touched = false, holdReach = false;
   const gapPx = () => {
-    const s = stage.getBoundingClientRect(), h = hero.getBoundingClientRect();
-    return [s.left - h.left + GAP.x * s.width, s.top - h.top + GAP.y * s.height, s.width];
+    const s = stage.getBoundingClientRect();
+    return [s.left + GAP.x * s.width, s.top + GAP.y * s.height, s.width];
   };
   // On the landing nothing responds until the star is lit. Then an invisible zone around it marks
   // the visitor as hooked: the hand leans in, and a click triggers the touch sequence.
@@ -108,17 +121,23 @@ void main() {
   const lit = () => root.classList.contains('spark-on');
   const hooked = () => root.classList.contains('hooked');
   hero.addEventListener('pointermove', e => {
-    if (landing() && !lit()) { mx = my = -1e4; pvx = pvy = 0; return; }
-    const h = hero.getBoundingClientRect();
-    const nx = e.clientX - h.left, ny = e.clientY - h.top, now = performance.now();
-    if (mx > -1e3 && now - lastMove < 80) {
-      const k = 1000 / Math.max(8, now - lastMove);
-      pvx = pvx * .5 + (nx - mx) * k * .5; pvy = pvy * .5 + (ny - my) * k * .5;   // pointer speed, px/s
+    if (landing() && !lit()) { pointerX = pointerY = -1e4; pvx = pvy = 0; return; }
+    const now = performance.now();
+    // Measure pointer speed in viewport coordinates, where scrolling can't
+    // masquerade as motion. Project into the hero only when drawing the dust.
+    if (pointerX > -1e3 && now - lastMove < 80) {
+      const dx = e.clientX - pointerX, dy = e.clientY - pointerY;
+      const k = 500 / Math.max(8, now - lastMove);
+      const carry = dx * pvx + dy * pvy > 0 ? .5 : 0;
+      pvx = pvx * carry + dx * k;
+      pvy = pvy * carry + dy * k;
+    } else {
+      pvx = pvy = 0;
     }
-    mx = nx; my = ny; lastMove = now;
-    const [gx, gy, sw] = gapPx();
-    const d = Math.hypot(mx - gx, my - gy);
+    pointerX = e.clientX; pointerY = e.clientY; lastMove = now;
     if (landing()) {
+      const [gx, gy, sw] = gapPx();
+      const d = Math.hypot(pointerX - gx, pointerY - gy);
       const inZone = d < Math.max(100, sw * .07);   // the hook radius
       if (inZone && !hooked()) { root.classList.add('hooked'); dispatchEvent(new CustomEvent('hooked')); }
       if (!holdReach) reachTarget = inZone ? .55 : 0;  // gather the dust without triggering the touch
@@ -126,12 +145,19 @@ void main() {
       reachTarget = 0;
     }
   }, { passive: true });
-  hero.addEventListener('pointerleave', () => { mx = my = -1e4; pvx = pvy = 0; if (!holdReach) reachTarget = 0; });
+  hero.addEventListener('pointerleave', () => {
+    pointerX = pointerY = -1e4;
+    pvx = pvy = 0;
+    if (!holdReach) reachTarget = 0;
+  });
   // The creation sequence can ask for the reach (keyboard), and for the blast.
   addEventListener('hands-reach', () => { holdReach = true; reachTarget = 1; });
   addEventListener('hands-release', () => { holdReach = false; reachTarget = 0; });
-  let blast = false;
-  addEventListener('creation-boom', () => { blast = true; });
+  let blast = false, blastAt = 0, lastBlastFrame = 0;
+  addEventListener('creation-boom', () => {
+    blastAt = lastBlastFrame = performance.now() / 1000;
+    blast = true;
+  });
 
 
   /* ---------- Simulation ---------- */
@@ -152,6 +178,7 @@ void main() {
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
 
     const s = stage.getBoundingClientRect(), hr = hero.getBoundingClientRect();
+    const mx = pointerX - hr.left, my = pointerY - hr.top;
     reach += (reachTarget - reach) * (reachTarget ? .05 : .03);
     const entering = landing() || root.classList.contains('forming') || root.classList.contains('boom');
     const shift = entering ? -reach * INTRO_REACH * s.width : 0;
@@ -165,8 +192,13 @@ void main() {
     const aimLength=Math.hypot(aimX,aimY);
     const windX=aimX/aimLength, windY=aimY/aimLength;
     const fanPulse=.85+.22*Math.sin(t*1.3)+.14*Math.sin(t*2.7);
-    const airflow=1-Math.exp(-2.4*dt);
-    const blastDrag = Math.exp(-.9 * dt);
+    const airDrag = Math.exp(-2.4 * dt);
+    const airflow = 1 - airDrag;
+    const blastStep = Math.max(0, t - lastBlastFrame);
+    const blastAge = Math.max(0, t - blastAt);
+    const blastDrag = Math.exp(-.9 * blastStep);
+    const blastTravel = (1 - blastDrag) / .9;
+    const rebuildStep = .972 ** (60 * blastStep);
     const airSpeed = (80 + 45 * fanPulse) * unit;
 
 
@@ -195,27 +227,37 @@ void main() {
         const hx = home[i * 2];
         const gx = bx + hx * bw - ox, gy = by + home[i * 2 + 1] * bh - oy;
         const d = Math.hypot(gx, gy) || 1, sp = (900 + Math.random() * 1800) * unit;
-        state[i] = 1; age[i] = 0; life[i] = .45 + Math.random() * .8;
+        state[i] = 1; slow[i] = 0; age[i] = 0; life[i] = .45 + Math.random() * .8;
         vel[i * 2] = gx / d * sp + (Math.random() - .5) * 300 * unit; vel[i * 2 + 1] = gy / d * sp + (Math.random() - .5) * 300 * unit;
-        ret[i] = t + 2.8 + hx * 6 + Math.random() * 2.4;
+        ret[i] = blastAt + 2.8 + hx * 6 + Math.random() * 2.4;
       }
     }
     // Is the pointer moving fast enough to blow grains loose?
     pvx *= .9; pvy *= .9;
     const gust = Math.hypot(pvx, pvy), blowing = !reduced && gust > 120 && reach < .8 && (!landing() || hooked());
+    const patchSin = Math.sin(t * 2.2), patchCos = Math.cos(t * 2.2);
+    const shimmerXSin = Math.sin(t * 1.7), shimmerXCos = Math.cos(t * 1.7);
+    const shimmerYSin = Math.sin(t * 1.3), shimmerYCos = Math.cos(t * 1.3);
 
     let drawn = 0;
     for (let i = 0; i < N; i++) {
+      if (state[i] === 1 && ret[i] && blastAge >= life[i]) state[i] = 3;
       if (state[i] === 3 && t < ret[i]) continue;
       const hx = home[i * 2], hy = home[i * 2 + 1];
       const ix = i * 2, iy = ix + 1;
+      if (state[i] === 3) {
+        state[i] = 2; slow[i] = 1; age[i] = 0; life[i] = 2.2 + Math.random() * 1.6;
+        const a = Math.random() * Math.PI * 2, r = (60 + Math.random() * 220) * unit * 3;
+        pos[ix] = Math.cos(a) * r + 60 * unit; pos[iy] = Math.sin(a) * r * .6;
+      }
       if (state[i] === 0) {
         // Lower-facing grains peel into a broad cone of air, in traveling patches.
         const rx=bx+hx*bw-fanX, ry=by+hy*bh-fanY;
         const along=rx*windX+ry*windY;
         const across=Math.abs(rx*windY-ry*windX);
         const exposure=Math.max(0,1-across/Math.max(1,along*.48));
-        const patch=.7+.3*Math.sin(hx*16+hy*9-t*2.2);
+        const phase = i * 6;
+        const patch=.7+.3*(phases[phase]*patchCos-phases[phase+1]*patchSin);
         const rate=decay*exposure*fanPulse*patch*(.12+.45*hy*hy+.12*hx);
         if (Math.random() < rate * dt) {
           state[i] = 1; age[i] = 0; life[i] = 1.6 + Math.random() * 2.6;
@@ -224,34 +266,50 @@ void main() {
           vel[iy]=windY*lift+(Math.random()-.5)*14*unit;
         } else if (!reduced) {
           // A slight shimmer, and a spring back home.
-          pos[ix] += (Math.sin(t * 1.7 + i) * .12 - pos[ix]) * .12;
-          pos[iy] += (Math.cos(t * 1.3 + i * 1.7) * .12 - pos[iy]) * .12;
+          const sx = shimmerXSin * phases[phase + 3] + shimmerXCos * phases[phase + 2];
+          const sy = shimmerYCos * phases[phase + 5] - shimmerYSin * phases[phase + 4];
+          pos[ix] += (sx * .12 - pos[ix]) * .12;
+          pos[iy] += (sy * .12 - pos[iy]) * .12;
         }
-      } else if (state[i] === 1) {
-        age[i] += dt;
-        const x = pos[ix], y = pos[iy];
-        // Air carries detached flakes diagonally upward, with a little crosswind.
-        if(ret[i]===0){
-          const curl=18*Math.sin(x*.012+y*.018+t*2+hx*8);
-          vel[ix]+=(windX*airSpeed-windY*curl*unit-vel[ix])*airflow;
-          vel[iy]+=(windY*airSpeed+windX*curl*unit-vel[iy])*airflow;
-        }else{
-          vel[ix]*=blastDrag;vel[iy]*=blastDrag;
+      } else if (state[i] === 1 || state[i] === CURSOR_GRAIN) {
+        if (ret[i] === 0) {
+          age[i] += dt;
+          if (state[i] === CURSOR_GRAIN) {
+            // Keep the swipe's direction as the gust loses momentum.
+            vel[ix] *= airDrag;
+            vel[iy] *= airDrag;
+          } else {
+            const curl = 18 * Math.sin(pos[ix] * .012 + pos[iy] * .018 + t * 2 + hx * 8);
+            vel[ix] += (windX * airSpeed - windY * curl * unit - vel[ix]) * airflow;
+            vel[iy] += (windY * airSpeed + windX * curl * unit - vel[iy]) * airflow;
+          }
+          pos[ix] += vel[ix] * dt; pos[iy] += vel[iy] * dt;
+          const gathering = reach > .3;
+          if (age[i] >= life[i] || gathering) {
+            state[i] = 2; age[i] = 0;
+            life[i] = gathering ? .35 + Math.random() * .4 : .9 + Math.random() * 1.2;
+            // A spent flake fades in at home after it has disappeared downwind.
+            if (!gathering) {
+              pos[ix] = pos[iy] = 0;
+              continue;
+            }
+          }
+        } else {
+          age[i] = blastAge;
+          pos[ix] += vel[ix] * blastTravel; pos[iy] += vel[iy] * blastTravel;
+          vel[ix] *= blastDrag; vel[iy] *= blastDrag;
         }
-        pos[ix] += vel[ix] * dt; pos[iy] += vel[iy] * dt;
-        if (ret[i] > 0) { if (age[i] > life[i]) state[i] = 3; }   // obliterated: gone until its turn
-        else if (age[i] > life[i] || reach > .3) { state[i] = 2; age[i] = 0; life[i] = reach > .3 ? .35 + Math.random() * .4 : .9 + Math.random() * 1.2; }
-      } else if (state[i] === 3) {
-        if (t >= ret[i]) {
-          // Its turn: drift in from the dust and settle, slowly.
-          state[i] = 2; slow[i] = 1; ret[i] = 0; age[i] = 0; life[i] = 2.2 + Math.random() * 1.6;
-          const a = Math.random() * Math.PI * 2, r = (60 + Math.random() * 220) * unit * 3;
-          pos[ix] = Math.cos(a) * r + 60 * unit; pos[iy] = Math.sin(a) * r * .6;
-        }
+      } else if (slow[i]) {
+        // The rebuild keeps its place in the intro timeline even offscreen.
+        const elapsed = t - ret[i];
+        const remaining = ret[i] > lastBlastFrame ? .972 ** (60 * elapsed) : rebuildStep;
+        pos[ix] *= remaining; pos[iy] *= remaining;
+        age[i] = elapsed;
+        if (elapsed >= life[i]) { state[i] = 0; slow[i] = 0; ret[i] = 0; }
       } else {
         // Re-forming: ease back home.
         age[i] += dt;
-        const k = slow[i] ? .028 : reach > .3 ? .16 : .06;
+        const k = reach > .3 ? .16 : .06;
         pos[ix] -= pos[ix] * k; pos[iy] -= pos[iy] * k;
         if (age[i] > life[i]) { state[i] = 0; slow[i] = 0; }
       }
@@ -261,9 +319,11 @@ void main() {
       if (blowing && (state[i] === 0 || (state[i] === 2 && !slow[i]))) {
         const dx = px - mx, dy = py - my, d2 = dx * dx + dy * dy, R = 64;
         if (d2 < R * R && Math.random() < (1 - Math.sqrt(d2) / R) * Math.min(1, gust / 900) * .5) {
-          state[i] = 1; age[i] = 0; life[i] = 1.2 + Math.random() * 2;
+          state[i] = CURSOR_GRAIN; age[i] = 0; life[i] = 1.2 + Math.random() * 2;
           const sp = .35 + Math.random() * .5;
-          vel[ix] = pvx * sp + (Math.random() - .5) * 60 * unit; vel[iy] = pvy * sp + (Math.random() - .5) * 60 * unit;
+          const spread = (Math.random() - .5) * 60 * unit / gust;
+          vel[ix] = pvx * sp - pvy * spread;
+          vel[iy] = pvy * sp + pvx * spread;
         }
       }
 
@@ -271,11 +331,12 @@ void main() {
       if (state[i] === 3 || px < -2 || py < -2 || px > W + 2 || py > H + 2) continue;
       // Brightness: crumbling grains fade out, re-forming ones fade in; the cut end of the arm stays soft.
       let al = bright[i] * Math.min(1, (1 - hx) * 6);
-      if (state[i] === 1) al *= Math.max(0, 1 - age[i] / life[i]) * .9;
+      if (state[i] === 1 || state[i] === CURSOR_GRAIN) al *= Math.max(0, 1 - age[i] / life[i]) * .9;
       else if (state[i] === 2) al *= slow[i] ? Math.min(1, age[i] / life[i]) ** 1.5 : Math.min(1, .25 + age[i] / Math.max(.2, life[i]));
       const o = drawn++ * 4;
       attr[o] = px; attr[o + 1] = py; attr[o + 2] = al; attr[o + 3] = size[i];
     }
+    lastBlastFrame = Math.max(lastBlastFrame, t);
 
     if (drawn || hadGrains) gl.clear(gl.COLOR_BUFFER_BIT);
     if (drawn) {

@@ -97,7 +97,7 @@
     monitorHead.focus({ preventScroll: true });
     animateView(before, monitorHead, 1);
     try {
-      const { mountMonitor } = await import('/next/performance-monitor.js?v=2');
+      const { mountMonitor } = await import('/next/performance-monitor.js?v=3');
       if (monitorOpen && dialog.open && !stopMonitor) stopMonitor = mountMonitor(results, status);
     } catch {
       if (monitorOpen && dialog.open) results.textContent = 'Performance metrics could not load.';

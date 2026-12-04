@@ -300,7 +300,10 @@
     pen.globalAlpha = 1;
     // Storms: a soft flash every so often (never a strobe).
     if (storm && now > nextFlash) {
-      if (nextFlash) { flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on'); state.flash = now; }
+      if (nextFlash) {
+        flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on'); state.flash = now;
+        document.dispatchEvent(new Event('siteweatherflash'));
+      }
       nextFlash = now + 9000 + Math.random() * 14000;
     }
   }

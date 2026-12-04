@@ -43,30 +43,44 @@ body { transition: background-color .6s ease, color .6s ease; }
 /* Colour drift under the grid: three very soft pools of colour from the plants (moss, sage,
    a warm amber) that wander slowly, blurred, with a fine grain over the top so the paper
    isn't one flat colour. Fixed to the window; hidden on the black landing. */
-body::before, body::after { content: ''; position: fixed; z-index: 0; pointer-events: none; }
-body::before {
-  inset: -20vmax;
-  background:
-    radial-gradient(closest-side, var(--drift-a), transparent) 0 0 / 70vmax 70vmax no-repeat,
-    radial-gradient(closest-side, var(--drift-b), transparent) 0 0 / 60vmax 60vmax no-repeat,
-    radial-gradient(closest-side, var(--drift-c), transparent) 0 0 / 55vmax 55vmax no-repeat;
-  animation: drift 90s ease-in-out infinite alternate;
-  transition: opacity .6s ease;
+body::after { content: ''; position: fixed; z-index: 0; pointer-events: none; }
+.paper-light { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; transition: opacity .6s ease; }
+/* Move the painted gradients with transforms so scrolling doesn't repaint the paper. */
+.paper-light i {
+  position: absolute; top: -20vmax; left: -20vmax;
+  width: var(--size); height: var(--size);
+  background: radial-gradient(closest-side, var(--pool), transparent);
+  animation: var(--drift-path) 90s ease-in-out infinite alternate;
 }
+.paper-light i:nth-child(1) { --size: 55vmax; --pool: var(--drift-c); --drift-path: drift-c; --still: translate(35vmax, 75vmax); }
+.paper-light i:nth-child(2) { --size: 60vmax; --pool: var(--drift-b); --drift-path: drift-b; --still: translate(70vmax, 50vmax); }
+.paper-light i:nth-child(3) { --size: 70vmax; --pool: var(--drift-a); --drift-path: drift-a; --still: translate(20vmax, 15vmax); }
 body::after {
   inset: 0; opacity: var(--grain, .05); mix-blend-mode: overlay;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 :root { --drift-a: rgba(126, 160, 96, .16); --drift-b: rgba(214, 170, 96, .12); --drift-c: rgba(96, 140, 128, .12); }
 :root[data-theme="dark"] { --drift-a: rgba(126, 160, 96, .10); --drift-b: rgba(214, 160, 80, .07); --drift-c: rgba(80, 130, 120, .08); --grain: .07; }
-@keyframes drift {
-  0%   { background-position: 8vmax 6vmax, 70vmax 40vmax, 30vmax 75vmax; }
-  33%  { background-position: 40vmax 20vmax, 50vmax 70vmax, 75vmax 30vmax; }
-  66%  { background-position: 60vmax 55vmax, 15vmax 30vmax, 45vmax 10vmax; }
-  100% { background-position: 20vmax 70vmax, 80vmax 10vmax, 10vmax 40vmax; }
+@keyframes drift-a {
+  0% { transform: translate(8vmax, 6vmax); }
+  33% { transform: translate(40vmax, 20vmax); }
+  66% { transform: translate(60vmax, 55vmax); }
+  100% { transform: translate(20vmax, 70vmax); }
 }
-html.pre body::before, html.pre body::after { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { body::before { animation: none; background-position: 20vmax 15vmax, 70vmax 50vmax, 35vmax 75vmax; } }
+@keyframes drift-b {
+  0% { transform: translate(70vmax, 40vmax); }
+  33% { transform: translate(50vmax, 70vmax); }
+  66% { transform: translate(15vmax, 30vmax); }
+  100% { transform: translate(80vmax, 10vmax); }
+}
+@keyframes drift-c {
+  0% { transform: translate(30vmax, 75vmax); }
+  33% { transform: translate(75vmax, 30vmax); }
+  66% { transform: translate(45vmax, 10vmax); }
+  100% { transform: translate(10vmax, 40vmax); }
+}
+html.pre .paper-light, html.pre body::after { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .paper-light i { animation: none; transform: var(--still); } }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
