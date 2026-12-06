@@ -24,15 +24,56 @@
 
   let playback = null;    // { position, duration, updatedAt, playing } when the source reports them
   // The tonearm: parked off to the side unless a song is playing, then on the record and moving
-  // from the outer groove (3.5deg) to the label (27deg) with the song.
-  const arm = np.querySelector('.np-arm');
+  // from the outer groove to the label with the song. The pivot never moves; the angle is worked
+  // out from where the record sits, so when the record slides further out on hover, the arm
+  // swings with it and the stylus stays in its groove. All lengths are in % of the sleeve (--s),
+  // matching media.css: pivot at (136, 4); with the arm straight down, the stylus (under the
+  // angled headshell) sits at (-2.87, 67.7) from the pivot. Record centre is 50% down, slid out
+  // by 44% of its 94% width (50% on hover); grooves run from radius 44 in to the label at 17.
+  const arm = np.querySelector('.np-arm'), visual = np.querySelector('.np-visual');
+  let armHover = false, armFollow = 0;
+  function armAngle(radius) {
+    const cx = 3 + 47 + (armHover ? .5 : .44) * 94, cy = 50;
+    let lo = -20, hi = 60;                       // the stylus moves inward as the angle grows
+    const tx = -2.87, ty = 67.7;
+    for (let k = 0; k < 28; k++) {
+      const mid = (lo + hi) / 2, t = mid * Math.PI / 180, c = Math.cos(t), sn = Math.sin(t);
+      const d = Math.hypot(136 + tx * c - ty * sn - cx, 4 + tx * sn + ty * c - cy);
+      if (d > radius) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  // On a song change the arm holds still while the record shuffles, then swings slowly to the new
+  // song's spot (or back to rest if nothing's playing) before it starts tracking again.
+  let armHeld = false, armSettle = 0;
   function paintArm(at) {
     if (!arm) return;
-    const on = !!playback?.playing && at !== null && !np.classList.contains('is-swapping') && np.classList.contains('is-loaded');
-    if (on && !np.classList.contains('arm-tracking')) setTimeout(() => np.classList.add('arm-tracking'), 1400);   // drop on first, then track
+    if (np.classList.contains('is-swapping')) { armHeld = true; clearTimeout(armSettle); np.classList.remove('arm-tracking', 'arm-settle'); return; }
+    let lead = 0;
+    if (armHeld) {
+      // Aim the swing at where the song will be when it lands (2.4s on), then leave that target
+      // alone; retargeting every tick would restart the slow swing and make it stutter.
+      armHeld = false;
+      np.classList.add('arm-settle');
+      lead = 2.4;
+      armSettle = setTimeout(() => { np.classList.remove('arm-settle'); paintArm(songAt()); }, 2600);
+    } else if (np.classList.contains('arm-settle')) return;
+    if (at !== null && playback) at = Math.min(playback.duration, at + (playback.playing ? lead : 0));
+    const on = !!playback?.playing && at !== null && np.classList.contains('is-loaded');
+    if (on && !np.classList.contains('arm-tracking') && !np.classList.contains('arm-settle')) setTimeout(() => { if (!np.classList.contains('arm-settle')) np.classList.add('arm-tracking'); }, 1400);   // drop on first, then track
     if (!on) np.classList.remove('arm-tracking');
-    arm.style.setProperty('--arm', on ? (3.5 + 23.5 * at / playback.duration).toFixed(2) + 'deg' : '-14deg');
+    arm.style.setProperty('--arm', on ? armAngle(44 - 27 * at / playback.duration).toFixed(2) + 'deg' : '-14deg');
   }
+  // Hovering slides the record out (media.css, 1.1s). Swing the arm with the same timing.
+  const armSync = over => {
+    armHover = over;
+    np.classList.add('arm-follow');
+    clearTimeout(armFollow);
+    armFollow = setTimeout(() => np.classList.remove('arm-follow'), 1150);
+    paintArm(songAt());
+  };
+  visual?.addEventListener('pointerenter', () => armSync(true));
+  visual?.addEventListener('pointerleave', () => armSync(false));
   function paintTime() {
     if (!playback) { time.hidden = true; paintArm(null); return; }
     time.hidden = false;
