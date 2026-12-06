@@ -112,7 +112,7 @@
     const info = fig.querySelector('.term-info');
     if (info.innerHTML !== html) info.innerHTML = html;
     const status = fig.querySelector('.term-status span');
-    if (!s.lines) { fig.dataset.state = 'snapshot'; status.textContent = 'Saved snapshot. Live readout not reporting yet'; return; }
+    if (!s.lines) { fig.dataset.state = 'snapshot'; status.textContent = 'Offline'; return; }
     const age = Date.now() / 1000 + s.skew - s.at;
     const live = age < LIVE_FOR;
     fig.dataset.state = live ? 'live' : 'offline';
