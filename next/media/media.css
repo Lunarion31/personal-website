@@ -1,8 +1,7 @@
 /* Media page: Sheet 04. Uses home.css for the chrome, tokens, pills and sections. */
 .subpage main { position: relative; z-index: 2; }
 .media-head { padding-top: clamp(120px, 16vw, 220px); }
-.sheet-mark { display: flex; align-items: center; gap: 10px; margin: 0 0 28px; }
-.sheet-mark b { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--ink); border-radius: 50%; font-weight: 400; color: var(--ink); }
+.sheet-mark { margin: 0 0 28px; color: var(--ink); }
 .media-head .section-head { margin-bottom: 0; }
 .media-label { margin: 0 0 22px; padding-bottom: 10px; border-bottom: 1px solid var(--ink); color: var(--ink); }
 

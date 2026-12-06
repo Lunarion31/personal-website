@@ -7,7 +7,7 @@
 //    card, so they ride along with its scroll parallax.
 //  - About: baselines under each line of the statement, line numbers in the margin, a dimension
 //    line measuring its width, a note on its type, and a title block like an engineering drawing's.
-//  - Sheet markers: a circled sheet number by each section heading, as in a drawing set.
+//  - Sheet markers: "02/04, Work" by each section heading, as in a drawing set.
 // Lines over the black cards are drawn light; everything on the paper is drawn in ink.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -73,7 +73,7 @@
       for (let x = x0, i = Math.round((x0 - g) / 24); x <= k.W; x += 24, i++) k.line(x, y - (i % 4 === 0 ? 7 : 3), x, y);
       const cs = getComputedStyle(title);
       k.text(r.x + r.w + 14, y - 12, `Geist ${cs.fontWeight} / ${Math.round(parseFloat(cs.fontSize))}px`);
-      sheet(k, r.x + 11, r.y - 30, '02', 'Sheet 02 of 04, selected work');
+      sheet(k, r.x, r.y - 30, '02', 'Work');
     }
     // Golden-section construction over the Spark card.
     const media = section.querySelector('.tile .tile-media');
@@ -132,14 +132,7 @@
       if (at) k.text(at.right + 52, at.bottom - at.h * .2 - 6, note, 'start', 'strong');
       else k.text(s.x, s.y - 12, note, 'start', 'strong');
     }
-    // Sheet marker beside the section label.
-    const lab = section.querySelector('.about-label');
-    if (lab) {
-      // Measure the word itself; the label element spans the whole row.
-      const range = document.createRange(); range.selectNodeContents(lab);
-      const rr = range.getBoundingClientRect(), sr = section.getBoundingClientRect();
-      sheet(k, rr.right - sr.left + 24, rr.top - sr.top + rr.height / 2, '03', 'Sheet 03 of 04, about');
-    }
+    // (The about heading itself carries its sheet number: "03/04, About".)
     // Title block, bottom right, like the box on an engineering drawing.
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     // It sits in the bottom padding, below everything in the section (on a phone the side column
@@ -148,7 +141,7 @@
     const bh = 6 * 19, contentBottom = Math.max(...[...section.children].filter(el => !el.matches('svg.construct')).map(el => k.rel(el)).map(r => r.y + r.h));
     const by = Math.max(k.H - 40 - bh, contentBottom + 32);
     if (by + bh <= k.H - 8) titleBlock(k, Math.max(pad, k.W - pad - 300), by, [
-      ['Drawing', 'jamie, portfolio'], ['Sheet', '03 of 04'], ['Scale', '1 : 1'],
+      ['Drawing', 'jamie, portfolio'], ['Sheet', '03/04'], ['Scale', '1 : 1'],
       ['Units', 'px'], ['Drawn', 'J.'], ['Date', today],
     ]);
     // Dimension line above the statement.
@@ -157,11 +150,9 @@
     k.text(s.x + s.w / 2, y - 8, `${Math.round(s.w)} px`, 'middle');
   }
 
-  // A circled sheet number with a note beside it.
-  function sheet(k, x, y, num, note) {
-    k.circle(x, y, 11);
-    k.text(x, y + 3.5, num, 'middle', 'strong');
-    k.text(x + 18, y + 3.5, note);
+  // The sheet number out of the set, then the section it belongs to: "03/04, About".
+  function sheet(k, x, y, num, category) {
+    k.text(x, y + 3.5, `${num}/04, ${category}`, 'start', 'strong');
   }
 
   // Lettered callouts on the card drawings, describing each one.
