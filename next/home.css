@@ -1201,3 +1201,7 @@ html.calm-motion .tls-note.on .tls-note-mark span { transition: none; animation:
 .dims .dim.hover { transition-duration: .25s; }
 .dims.hovering .dim.hover { opacity: .5; }
 html.pre .dims, html.measuring .dims .dim.hover { visibility: hidden; }
+
+/* "Viewed N times" (views.js). The home footer spaces its own spans; elsewhere it follows the credit. */
+footer .mono .views { color: var(--muted); }
+footer .mono:not(.foot-line) .views::before { content: '·'; margin: 0 .7em; }

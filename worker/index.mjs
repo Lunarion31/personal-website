@@ -71,6 +71,22 @@ async function visitor({request, env}) {
   }
 }
 
+// How many times the site has been viewed. The page posts once per browser session (so moving
+// between pages doesn't count again) and only reads the total otherwise.
+async function views({request, env}) {
+  const headers = {'Cache-Control': 'no-store'};
+  if (!env.VISITORS) return Response.json({error: 'not_configured'}, {status: 503, headers});
+  try {
+    const row = request.method === 'POST'
+      ? await env.VISITORS.prepare("UPDATE counters SET n = n + 1 WHERE name = 'views' RETURNING n").first()
+      : await env.VISITORS.prepare("SELECT n FROM counters WHERE name = 'views'").first();
+    if (!Number.isSafeInteger(row?.n)) throw new Error('Invalid counter');
+    return Response.json({views: row.n}, {headers});
+  } catch {
+    return Response.json({error: 'unavailable'}, {status: 503, headers});
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
@@ -108,6 +124,7 @@ export default {
     else if (path === '/api/steam-recent' && request.method === 'GET') response = await steamRecent({request, env, ctx});
     else if (path === '/api/machines' && request.method === 'GET') response = await readMachines({env});
     else if (path === '/api/visitor' && request.method === 'POST') response = await visitor({request, env});
+    else if (path === '/api/views' && (request.method === 'GET' || request.method === 'POST')) response = await views({request, env});
     else if (path === '/api/guestbook' && request.method === 'GET') response = await readGuestbook({env});
     else if (path === '/api/guestbook' && request.method === 'POST') response = await signGuestbook({request, env});
     else response = new Response('Not found', {status: 404});
