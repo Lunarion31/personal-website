@@ -1089,6 +1089,30 @@ html.measuring { user-select: none; }
 html.pre .plants-note { --ink: #f3f1ec; --paper: #111; }
 .eggs-note .eggs-tally { display: block; margin-top: 2px; color: color-mix(in srgb, var(--ink) 60%, transparent); }
 
+.tls-note {
+  --tls-note-offset: -6px;
+  left: var(--gutter); right: auto;
+  max-width: min(340px, calc(100vw - var(--gutter) - 36px));
+  pointer-events: none; visibility: hidden; translate: 0 var(--tls-note-offset);
+  transition: opacity .4s ease, translate .5s var(--ease), visibility 0s .5s;
+}
+.tls-note.on { pointer-events: auto; visibility: visible; transition-delay: 0s; }
+.tls-note button { width: 32px; height: 32px; }
+.tls-note-mark {
+  flex: none; display: grid; place-content: center; width: 30px; height: 32px;
+  color: var(--stamp); background: color-mix(in srgb, var(--stamp) 10%, transparent);
+  border-radius: 3px; font-size: 17px; line-height: 9px;
+}
+.tls-note-mark span { --from: -5px; }
+.tls-note-mark span + span { --from: 5px; }
+.tls-note.on .tls-note-mark span { animation: tls-exchange .65s .15s var(--ease) backwards; }
+@keyframes tls-exchange { from { opacity: 0; translate: var(--from) 0; } }
+@media (max-width: 820px) {
+  .tls-note { --tls-note-offset: 6px; top: auto; bottom: max(var(--gutter), env(safe-area-inset-bottom)); }
+}
+html.calm-motion .tls-note,
+html.calm-motion .tls-note.on .tls-note-mark span { transition: none; animation: none; }
+
 /* The turbo switch (turbo.js): a small rocker bolted to the right side of the flap board.
    Only where the plants run (wide screens with a mouse). */
 .turbo { display: none; }

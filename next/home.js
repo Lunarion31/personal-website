@@ -7,6 +7,36 @@
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
+  const tlsNote = document.getElementById('tls-note');
+  if (tlsNote) {
+    const key = 'jamie-tls-note-dismissed';
+    let dismissed = false;
+    try { dismissed = localStorage.getItem(key) === '1'; } catch {}
+    if (!dismissed) {
+      const intro = new MutationObserver(showAfterIntro);
+      intro.observe(root, { attributes: true, attributeFilter: ['class'] });
+      showAfterIntro();
+
+      function showAfterIntro() {
+        if (root.matches('.pre, .forming')) return;
+        intro.disconnect();
+        setTimeout(() => {
+          tlsNote.inert = false;
+          tlsNote.classList.add('on');
+        }, 650);
+      }
+
+      function dismiss() {
+        tlsNote.inert = true;
+        tlsNote.classList.remove('on');
+        try { localStorage.setItem(key, '1'); } catch {}
+      }
+
+      tlsNote.querySelector('button').addEventListener('click', dismiss);
+      tlsNote.addEventListener('keydown', event => { if (event.key === 'Escape') dismiss(); });
+    }
+  }
+
   // Rolling text: double each label so hover can slide the copy into place.
   for (const el of document.querySelectorAll('[data-roll]')) {
     const text = el.dataset.roll;
