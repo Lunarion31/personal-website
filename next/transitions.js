@@ -43,10 +43,10 @@
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const line = document.createElement('i');
       line.className = 'vt-line'; line.style.viewTransitionName = 'vt-line';
-      const to = page(e.activation?.entry?.url || '');
+      let to = ''; try { to = new URL(e.activation?.entry?.url || '', location.href).pathname; } catch {}
       const read = document.createElement('b');
       read.className = 'vt-read';
-      read.textContent = to === '/' ? '→ 01/04, Home' : to === '/next/media/' ? '→ 04/04, Media' : '→ next sheet';
+      read.textContent = '→ ' + ({ '/': '01/05, Home', '/next/media/': '04/05, Media', '/next/hardware/': '05/05, Hardware' }[to] || 'next sheet');
       line.append(read);
       document.body.append(line);
       e.viewTransition.finished.finally(() => line.remove());

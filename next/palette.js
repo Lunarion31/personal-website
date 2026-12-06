@@ -177,7 +177,7 @@
   }
 
   const page = (label, href, keywords = '') => ({ label, keywords, run: () => navigate(href) });
-  const homeSection = (label, id, keywords) => page(label, `${onMedia ? '/' : ''}#${id}`, keywords);
+  const homeSection = (label, id, keywords) => page(label, `${location.pathname !== '/' ? '/' : ''}#${id}`, keywords);
 
   function toggle(selector, labels, details, keywords, closes = false) {
     const control = document.querySelector(selector);
@@ -196,13 +196,14 @@
   function commands() {
     return [
       ['go', [
-        ...(onMedia ? [page('Home', '/', 'index jamie lunarion')] : []),
+        ...(location.pathname !== '/' ? [page('Home', '/', 'index jamie lunarion')] : []),
         homeSection('Work', 'work', 'projects portfolio'),
         homeSection('About', 'about', 'bio me'),
         ...(onMedia ? [
           page('Playlist', '#playlist', 'music songs apple music'),
           page('Games', '#games', 'video games'),
         ] : [page('Media', '/next/media/', 'music listening playlist games')]),
+        ...(location.pathname !== '/next/hardware/' ? [page('Hardware', '/next/hardware/', 'computers specs fastfetch neofetch pc mac')] : []),
         homeSection('Guestbook', 'guestbook', 'notes hello'),
         homeSection('Contact', 'contact', 'email socials'),
       ]],

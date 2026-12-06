@@ -1,6 +1,7 @@
 import {publishCider,ciderListening,ciderStats} from './cider.mjs';
 import {readGuestbook,signGuestbook,moderateGuestbook} from './guestbook.mjs';
 import {steamHours, steamRecent} from './steam.mjs';
+import {publishMachine, readMachines} from './machines.mjs';
 
 async function listening({env}) {
   const headers = {'Cache-Control': 'public, max-age=60'};
@@ -83,6 +84,11 @@ export default {
       const response=await publishCider({request,env});
       const result=new Response(response.body,response);for(const [key,value] of Object.entries(headers))result.headers.set(key,value);return result;
     }
+    // The computers' reporters post from a terminal too: token only, no browser origin.
+    if(path==='/api/machines/publish'){
+      if(request.method!=='POST')return new Response('Method not allowed',{status:405});
+      return publishMachine({request,env});
+    }
     // Moderation comes from a terminal with the guestbook key, so it has no browser origin.
     if(path==='/api/guestbook/moderate')return moderateGuestbook({request,env});
     const origin = request.headers.get('Origin');
@@ -100,6 +106,7 @@ export default {
     else if (path === '/api/music-stats' && request.method === 'GET') response = env.MUSIC_SOURCE==='cider'?await ciderStats({env}):await musicStats({request, env, ctx});
     else if (path === '/api/steam-hours' && request.method === 'GET') response = await steamHours({request, env, ctx});
     else if (path === '/api/steam-recent' && request.method === 'GET') response = await steamRecent({request, env, ctx});
+    else if (path === '/api/machines' && request.method === 'GET') response = await readMachines({env});
     else if (path === '/api/visitor' && request.method === 'POST') response = await visitor({request, env});
     else if (path === '/api/guestbook' && request.method === 'GET') response = await readGuestbook({env});
     else if (path === '/api/guestbook' && request.method === 'POST') response = await signGuestbook({request, env});

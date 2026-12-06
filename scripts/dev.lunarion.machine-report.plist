@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Runs scripts/machine-report.sh every minute. Install: copy to ~/Library/LaunchAgents/, fix the
+     path below if the repo moves, then: launchctl load ~/Library/LaunchAgents/dev.lunarion.machine-report.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>dev.lunarion.machine-report</string>
+  <key>ProgramArguments</key>
+  <array><string>/Users/toaster/personal portfolio/scripts/machine-report.sh</string></array>
+  <key>StartInterval</key><integer>60</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardErrorPath</key><string>/tmp/lunarion-machine-report.log</string>
+</dict>
+</plist>

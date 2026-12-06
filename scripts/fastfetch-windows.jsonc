@@ -1,0 +1,57 @@
+// Jamie's fastfetch config, adapted for the Windows PC (scripts/machine-report.ps1).
+{
+  "logo": { "type": "builtin", "source": "windows", "padding": { "top": 0, "left": 1, "right": 4 } },
+  "display": {
+    "separator": " → ",
+    "color": {
+      "title": "#f3b5ad",
+      "output": "#e9dfcf",
+      "separator": "#a99d9a"
+    },
+    "bar": {
+      "width": 7,
+      "char": { "elapsed": "━", "total": "─" }
+    },
+    "percent": {
+      "type": 9,
+      "color": { "green": "#b6cf93", "yellow": "#e8c17d", "red": "#e8919e" }
+    }
+  },
+  "modules": [
+    "title",
+    { "type": "separator", "string": "─" },
+    "break",
+
+    { "type": "os",       "key": "⌘ SYSTEM      ", "keyColor": "#f3b5ad", "format": "{name} {version} · {arch}" },
+    { "type": "kernel",   "key": "├─ ⚙ Kernel   ", "keyColor": "#f3b5ad" },
+    { "type": "packages", "key": "├─ ▤ Packages ", "keyColor": "#f3b5ad" },
+    { "type": "shell",    "key": "├─ › Shell    ", "keyColor": "#f3b5ad" },
+    { "type": "processes", "key": "├─ ≡ Processes", "keyColor": "#f3b5ad", "format": "{result} processes · {threads} threads" },
+    { "type": "uptime",   "key": "└─ ◷ Uptime   ", "keyColor": "#f3b5ad" },
+    "break",
+
+    { "type": "wm",       "key": "▦ DESKTOP     ", "keyColor": "#97c9c3", "format": "{pretty-name}{?plugin-name} + {plugin-name}{?}" },
+    { "type": "terminal", "key": "├─ ⌨ Terminal ", "keyColor": "#97c9c3" },
+    { "type": "display",  "key": "├─ ▭ Display  ", "keyColor": "#97c9c3", "format": "{width}×{height}{?refresh-rate} · {refresh-rate} Hz{?}" },
+    { "type": "theme",    "key": "└─ ◐ Theme    ", "keyColor": "#97c9c3" },
+    "break",
+
+    { "type": "host",     "key": "◈ HARDWARE    ", "keyColor": "#e8c17d" },
+    { "type": "cpu",      "key": "├─ ▣ Chip     ", "keyColor": "#e8c17d", "format": "{name} · {cores-logical} cores @ {freq-max}" },
+    { "type": "cpuusage", "key": "├─ ⌁ CPU Load ", "keyColor": "#e8c17d", "percent": {"type": 11}, "format": "{avg-bar} {avg}" },
+    { "type": "gpu",      "key": "├─ ▧ Graphics ", "keyColor": "#e8c17d", "format": "{name}{?core-count} · {core-count} cores{?}" },
+    { "type": "memory",   "key": "├─ ▥ Memory   ", "keyColor": "#e8c17d", "percent": { "type": 11 }, "format": "{percentage-bar} {used} / {total} ({percentage})" },
+    { "type": "physicalmemory", "key": "├─ ▥ RAM Type ", "keyColor": "#e8c17d", "format": "{type}{?vendor} · {vendor}{?}" },
+    { "type": "swap",     "key": "├─ ↔ Swap     ", "keyColor": "#e8c17d" },
+    { "type": "disk",     "key": "├─ ▬ Storage  ", "keyColor": "#e8c17d", "folders": "/", "percent": { "type": 11 }, "format": "{size-percentage-bar} {size-used} / {size-total} ({size-percentage})" },
+    { "type": "board",    "key": "└─ ⌂ Board    ", "keyColor": "#e8c17d" },
+    "break",
+
+    { "type": "wifi", "key": "◉ WI-FI       ", "keyColor": "#c6b2e4", "format": "{?protocol}{protocol}{?}{?band} · {band} GHz{?}{?signal-quality} · {signal-quality} signal{?}{/protocol}{status}{/}" },
+    "break",
+
+    { "type": "sound",    "key": "♪ SOUND       ", "keyColor": "#b6cf93", "format": "{name}{?volume-percentage} ({volume-percentage}){?}" },
+    "break",
+    { "type": "colors", "symbol": "circle" }
+  ]
+}

@@ -7,7 +7,7 @@
 //    card, so they ride along with its scroll parallax.
 //  - About: baselines under each line of the statement, line numbers in the margin, a dimension
 //    line measuring its width, a note on its type, and a title block like an engineering drawing's.
-//  - Sheet markers: "02/04, Work" by each section heading, as in a drawing set.
+//  - Sheet markers: "02/05, Work" by each section heading, as in a drawing set.
 // Lines over the black cards are drawn light; everything on the paper is drawn in ink.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -132,7 +132,7 @@
       if (at) k.text(at.right + 52, at.bottom - at.h * .2 - 6, note, 'start', 'strong');
       else k.text(s.x, s.y - 12, note, 'start', 'strong');
     }
-    // (The about heading itself carries its sheet number: "03/04, About".)
+    // (The about heading itself carries its sheet number: "03/05, About".)
     // Title block, bottom right, like the box on an engineering drawing.
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     // It sits in the bottom padding, below everything in the section (on a phone the side column
@@ -141,7 +141,7 @@
     const bh = 6 * 19, contentBottom = Math.max(...[...section.children].filter(el => !el.matches('svg.construct')).map(el => k.rel(el)).map(r => r.y + r.h));
     const by = Math.max(k.H - 40 - bh, contentBottom + 32);
     if (by + bh <= k.H - 8) titleBlock(k, Math.max(pad, k.W - pad - 300), by, [
-      ['Drawing', 'jamie, portfolio'], ['Sheet', '03/04'], ['Scale', '1 : 1'],
+      ['Drawing', 'jamie, portfolio'], ['Sheet', '03/05'], ['Scale', '1 : 1'],
       ['Units', 'px'], ['Drawn', 'J.'], ['Date', today],
     ]);
     // Dimension line above the statement.
@@ -150,9 +150,9 @@
     k.text(s.x + s.w / 2, y - 8, `${Math.round(s.w)} px`, 'middle');
   }
 
-  // The sheet number out of the set, then the section it belongs to: "03/04, About".
+  // The sheet number out of the set, then the section it belongs to: "03/05, About".
   function sheet(k, x, y, num, category) {
-    k.text(x, y + 3.5, `${num}/04, ${category}`, 'start', 'strong');
+    k.text(x, y + 3.5, `${num}/05, ${category}`, 'start', 'strong');
   }
 
   // Lettered callouts on the card drawings, describing each one.

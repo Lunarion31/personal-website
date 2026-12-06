@@ -1,0 +1,29 @@
+/* Hardware page: each computer as a terminal window showing its fastfetch readout (hardware.js).
+   The terminal stays dark in both themes, the way it looks on the desk. */
+.hw-machine { padding-top: clamp(56px, 7vw, 96px); }
+.term {
+  --fs: clamp(7.5px, 1.02vw, 13px);
+  margin: 0; overflow: hidden; border-radius: 14px;
+  background: #141312; color: #e9dfcf;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 24px 60px -28px rgba(0, 0, 0, .55);
+  transition: opacity .6s ease, filter .6s ease;
+}
+.term-bar { display: flex; align-items: center; gap: 7px; padding: 11px 14px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.term-bar i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, .14); }
+.term-bar span { margin-left: 10px; font-size: 11px; color: #a99d9a; }
+.term-body { display: flex; align-items: flex-start; gap: calc(var(--fs) * 2.4); padding: calc(var(--fs) * 2) calc(var(--fs) * 2.2) calc(var(--fs) * 1.6); overflow-x: auto; }
+.term pre { margin: 0; font: 400 var(--fs) / 1.32 'Geist Mono', ui-monospace, Menlo, monospace; white-space: pre; tab-size: 4; }
+.term-logo { flex: none; line-height: 1.15; }
+.term-info { flex: 1 1 auto; min-width: 0; }
+.term-info .b { font-weight: 700; }
+.term-status { display: flex; align-items: center; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid rgba(255, 255, 255, .07); font-size: 11px; color: #a99d9a; }
+.term-status b { width: 7px; height: 7px; border-radius: 50%; background: #a99d9a; }
+.term[data-state="live"] .term-status b { background: #b6cf93; box-shadow: 0 0 0 0 rgba(182, 207, 147, .6); animation: hw-pulse 2.4s ease-out infinite; }
+.term[data-state="offline"] .term-body { opacity: .55; filter: saturate(.4); }
+@keyframes hw-pulse { 70% { box-shadow: 0 0 0 6px rgba(182, 207, 147, 0); } 100% { box-shadow: 0 0 0 0 rgba(182, 207, 147, 0); } }
+@media (max-width: 820px) {
+  .term { --fs: clamp(8px, 2.4vw, 11px); }
+  .term-body { flex-direction: column; align-items: stretch; }
+  .term-logo { align-self: center; font-size: calc(var(--fs) * .7); }
+}
+@media (prefers-reduced-motion: reduce) { .term[data-state="live"] .term-status b { animation: none; } }

@@ -22,7 +22,7 @@
       if (!t && matchMedia('(prefers-color-scheme: dark)').matches) t = 'dark';
       if (t === 'dark') document.documentElement.dataset.theme = 'dark'; })();
   </script>
-  <script src="/next/transitions.js?v=7"></script>
+  <script src="/next/transitions.js?v=8"></script>
   <script type="importmap">
     { "imports": {
       "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.webgpu.js",
@@ -42,6 +42,7 @@
       <a href="/#work"><span data-roll="work">work</span></a>
       <a href="/#about"><span data-roll="about">about</span></a>
       <a href="/next/media/" aria-current="page"><span data-roll="media">media</span></a>
+      <a href="/next/hardware/"><span data-roll="hardware">hardware</span></a>
       <a href="/#guestbook"><span data-roll="guestbook">guestbook</span></a>
       <a href="/#contact"><span data-roll="contact">contact</span></a>
       <button class="palette-trigger" type="button" aria-label="Open command palette" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /" hidden><kbd aria-hidden="true"></kbd></button>
@@ -52,7 +53,7 @@
 
   <main>
     <section class="section media-head" data-where="Media" aria-labelledby="media-title">
-      <p class="sheet-mark mono">04/04, Media</p>
+      <p class="sheet-mark mono">04/05, Media</p>
       <div class="section-head">
         <h1 class="section-title" id="media-title">Media</h1>
         <p class="section-note mono">What I’m listening to, my playlist, and some of the games I’ve played!</p>
@@ -162,7 +163,7 @@
   <script src="/next/dims.js?v=3" defer></script>
   <script src="/next/sign.js?v=2" defer></script>
   <script src="/next/eggs.js?v=4" defer></script>
-  <script src="/next/palette.js?v=21" defer></script>
+  <script src="/next/palette.js?v=22" defer></script>
   <script src="/next/weather.js?v=9" defer></script>
   <script type="module" src="/next/plants.js?v=100"></script>
   <script src="/next/media/media.js?v=21" defer></script>
