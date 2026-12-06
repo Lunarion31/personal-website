@@ -94,7 +94,13 @@ void main() {
       phases[phase + 4] = Math.sin(i * 1.7);
       phases[phase + 5] = Math.cos(i * 1.7);
       state[i] = reduced ? 0 : 2; age[i] = 0; life[i] = .6 + Math.random() * 1.4;
-      if (!reduced) { pos[i * 2] = (Math.random() - .3) * 260; pos[i * 2 + 1] = (Math.random() - .5) * 160; }
+      if (!reduced) {
+        // The opening shot: the hand assembles out of loose dust, the arm first and the fingertip last.
+        const a = Math.random() * Math.PI * 2, r = 260 + Math.random() * 700;
+        pos[i * 2] = Math.cos(a) * r + 240; pos[i * 2 + 1] = Math.sin(a) * r * .7;
+        age[i] = -(.25 + (1 - home[i * 2]) * 1.1 + Math.random() * .5);
+        life[i] = 1 + Math.random() * .6;
+      }
     }
     buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -153,6 +159,12 @@ void main() {
   // The creation sequence can ask for the reach (keyboard), and for the blast.
   addEventListener('hands-reach', () => { holdReach = true; reachTarget = 1; });
   addEventListener('hands-release', () => { holdReach = false; reachTarget = 0; });
+  // The charge: the dust hand strains toward the star and starts to tremble.
+  let chargeAt = -1;
+  addEventListener('creation-charge', () => { chargeAt = performance.now() / 1000; });
+  // Where each visible grain is right now (viewport px), so the blast can carry it into the site.
+  let drawnLast = 0, heroX = 0, heroY = 0;
+  window.handDust = () => ({ pts: attr ? attr.slice(0, drawnLast * 4) : new Float32Array(0), dx: heroX, dy: heroY });
   let blast = false, blastAt = 0, lastBlastFrame = 0;
   addEventListener('creation-boom', () => {
     blastAt = lastBlastFrame = performance.now() / 1000;
@@ -201,6 +213,10 @@ void main() {
     const blastTravel = (1 - blastDrag) / .9;
     const rebuildStep = .972 ** (60 * blastStep);
     const airSpeed = (80 + 45 * fanPulse) * unit;
+    const gatherIn = landing() && !lit();
+    const pullIn = 1 - Math.exp(-2.8 * dt), swirl = 1.1 * dt;
+    const charge = chargeAt >= 0 && landing() ? Math.min(1, (t - chargeAt) / 1.15) : 0;
+    const gpx = s.left - hr.left + GAP.x * s.width, gpy = s.top - hr.top + GAP.y * s.height;
 
 
     // The touch: a few sparks fly from the fingertip.
@@ -269,8 +285,15 @@ void main() {
           // A slight shimmer, and a spring back home.
           const sx = shimmerXSin * phases[phase + 3] + shimmerXCos * phases[phase + 2];
           const sy = shimmerYCos * phases[phase + 5] - shimmerYSin * phases[phase + 4];
-          pos[ix] += (sx * .12 - pos[ix]) * .12;
-          pos[iy] += (sy * .12 - pos[iy]) * .12;
+          let gx = sx * .12, gy = sy * .12;
+          if (charge) {
+            // Strain toward the touch, strongest at the fingertip, and tremble harder as it builds.
+            const pull = charge * charge * .12 * (1 - hx) ** 2, shake = charge * charge * 2.6;
+            gx += (gpx - bx - hx * bw) * pull + (Math.random() - .5) * shake;
+            gy += (gpy - by - hy * bh) * pull + (Math.random() - .5) * shake;
+          }
+          pos[ix] += (gx - pos[ix]) * .12;
+          pos[iy] += (gy - pos[iy]) * .12;
         }
       } else if (state[i] === 1 || state[i] === CURSOR_GRAIN) {
         if (ret[i] === 0) {
@@ -310,7 +333,12 @@ void main() {
       } else {
         // Re-forming: ease back home.
         age[i] += dt;
-        const k = reach > .3 ? .16 : .06;
+        if (age[i] < 0) continue;   // still waiting to drift in (the opening shot)
+        const k = reach > .3 ? .16 : gatherIn ? pullIn : .06;
+        if (gatherIn) {   // spiral in rather than slide
+          const ox = pos[ix], c = Math.cos(swirl), sn = Math.sin(swirl);
+          pos[ix] = ox * c - pos[iy] * sn; pos[iy] = ox * sn + pos[iy] * c;
+        }
         pos[ix] -= pos[ix] * k; pos[iy] -= pos[iy] * k;
         if (age[i] > life[i]) { state[i] = 0; slow[i] = 0; }
       }
@@ -353,6 +381,7 @@ void main() {
       gl.drawArrays(gl.POINTS, 0, drawn);
     }
     hadGrains = drawn > 0;
+    drawnLast = drawn; heroX = hr.left; heroY = hr.top;
     raf = requestAnimationFrame(tick);
   }
 

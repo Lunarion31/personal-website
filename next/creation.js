@@ -18,7 +18,7 @@
   scrollTo(0, 0);
 
   // Let the hand gather itself first, then light the spark.
-  setTimeout(() => root.classList.add('spark-on'), reduced ? 300 : 2300);
+  setTimeout(() => root.classList.add('spark-on'), reduced ? 300 : 2700);
 
   // Measure the dust targets ahead of time, while the landing sits idle, so the blast itself
   // never stalls on it. Re-measured if the window changes size.
@@ -53,20 +53,26 @@
     const calm = reduced || quiet;
 
     if (!calm) {
-      // Charge: the star swells and collapses.
+      // Charge: the fingers close the gap, the dust hand strains and trembles toward the star,
+      // the dark closes in around the touch, and the star swells and collapses.
       root.classList.add('charging');
+      const hush = el('hush');
+      dispatchEvent(new CustomEvent('creation-charge'));
+      dispatchEvent(new CustomEvent('hands-reach'));
       targetsCache ||= measureTargets();
-      await wait(420);
+      await wait(1150);
       // A held breath: everything stops for a beat.
       root.classList.add('held');
-      await wait(80);
+      await wait(140);
       root.classList.remove('charging', 'held');
+      hush.remove();
     }
     detonate(ox, oy, calm);
   }
 
   function detonate(ox, oy, calm) {
     const voidEl = el('void');
+    let grains = null;
     const hole = { r: 0 };   // how far the light has opened; the embers read this
 
     if (!calm) {
@@ -76,6 +82,7 @@
       setTimeout(() => { flash.remove(); rays.remove(); shocks.forEach(s => s.remove()); }, 2000);
       setTimeout(() => glow.remove(), 3400);
       burst(ox, oy, hole);
+      grains = window.handDust?.() || null;   // the dust hand's grains, caught as it scatters
       dispatchEvent(new CustomEvent('creation-boom'));
     }
 
@@ -85,7 +92,7 @@
       root.classList.remove('pre', 'spark-on');
       root.classList.add('forming');
       if (calm) root.classList.add('calm');
-      else setTimeout(() => assemble(ox, oy), 180);
+      else setTimeout(() => assemble(ox, oy, grains, hole), 180);
     });
 
     // The blast plays out on black for a moment, then light opens from the touch.
@@ -187,7 +194,7 @@
 
   // Assembly: fly the dust out of the blast along curved paths, nearer pieces first. When most of
   // a piece's dust has landed the real element fades in underneath and its dust dissolves.
-  function assemble(ox, oy) {
+  function assemble(ox, oy, grains, hole) {
     const W = innerWidth, H = innerHeight;
     const m = targetsCache && targetsCache.W === W && targetsCache.H === H ? targetsCache : measureTargets();
     targetsCache = null;
@@ -199,14 +206,26 @@
     const owner = new Uint16Array(n);
     const groups = new Map();
     const arrive = nodes.map(() => []);
+    // The dust hand's grains (x, y, alpha, size per grain): each piece of the site is built from them.
+    const G = grains?.pts, gn = G ? G.length / 4 : 0;
     for (let i = 0; i < n; i++) {
       const [x, y, r, g, b, ni] = T[i];
       tx[i] = x; ty[i] = y; owner[i] = ni;
-      sx0[i] = ox + (Math.random() - .5) * 24; sy0[i] = oy + (Math.random() - .5) * 24;
+      if (gn) {
+        // Start where a grain of the hand was, get thrown outward by the blast, then curve home.
+        const j = (Math.random() * gn | 0) * 4;
+        sx0[i] = G[j] + grains.dx; sy0[i] = G[j + 1] + grains.dy;
+        const ux = sx0[i] - ox, uy = sy0[i] - oy, ud = Math.hypot(ux, uy) || 1, kick = 160 + Math.random() * 420;
+        cx[i] = (sx0[i] + x) / 2 + ux / ud * kick; cy[i] = (sy0[i] + y) / 2 + uy / ud * kick;
+      } else {
+        sx0[i] = ox + (Math.random() - .5) * 24; sy0[i] = oy + (Math.random() - .5) * 24;
+      }
       const dx = x - ox, dy = y - oy, d = Math.hypot(dx, dy) || 1;
-      const bend = (Math.random() - .5) * d * .7;           // swirl off the straight line
-      cx[i] = ox + dx * .5 - dy / d * bend; cy[i] = oy + dy * .5 + dx / d * bend;
-      dl[i] = .04 + d / far * .6 + Math.random() * .2;
+      if (!gn) {
+        const bend = (Math.random() - .5) * d * .7;           // swirl off the straight line
+        cx[i] = ox + dx * .5 - dy / d * bend; cy[i] = oy + dy * .5 + dx / d * bend;
+      }
+      dl[i] = gn ? Math.random() * .1 + d / far * .3 : .04 + d / far * .6 + Math.random() * .2;
       du[i] = .7 + Math.random() * .5;
       sz[i] = 1.2 + Math.random() * 1.1;
       arrive[ni].push(dl[i] + du[i]);
@@ -228,11 +247,14 @@
     const end = Math.max(...reveal) + FADE + .1;
     const ease = u => 1 - Math.pow(1 - u, 3);
     const buckets = Array.from({ length: STEPS }, () => []);
+    const hot = Array.from({ length: STEPS }, () => []);   // grains still over the dark: drawn as the hand's white
     const frameReady = window.makeFrameGate();
     const step = now => {
       if (!frameReady(now)) { requestAnimationFrame(step); return; }
       const t = (now - t0) / 1000;
       x.clearRect(0, 0, W, H);
+      for (const h of hot) h.length = 0;
+      const lit2 = hole && hole.r > 60 ? (hole.r - 60) ** 2 : -1;
       for (const { colour, list } of groups.values()) {
         for (const bk of buckets) bk.length = 0;
         for (const i of list) {
@@ -254,10 +276,20 @@
             const px = v * v * sx0[i] + 2 * v * u * cx[i] + u * u * tx[i];
             const py = v * v * sy0[i] + 2 * v * u * cy[i] + u * u * ty[i];
             const s = sz[i] * (1 + v * .8);
+            if (hole && (px - ox) ** 2 + (py - oy) ** 2 > lit2) { hot[b].push(px, py, s); continue; }
             x.rect(px - s / 2, py - s / 2, s, s);
           }
           x.fill();
         }
+      }
+      x.fillStyle = '#f3f1ec';
+      for (let b = 0; b < STEPS; b++) {
+        const h = hot[b];
+        if (!h.length) continue;
+        x.globalAlpha = (b + .5) / STEPS;
+        x.beginPath();
+        for (let k = 0; k < h.length; k += 3) x.rect(h[k] - h[k + 2] / 2, h[k + 1] - h[k + 2] / 2, h[k + 2], h[k + 2]);
+        x.fill();
       }
       x.globalAlpha = 1;
       if (t < end) requestAnimationFrame(step); else c.remove();

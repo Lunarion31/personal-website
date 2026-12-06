@@ -560,7 +560,9 @@ a:hover .roll > span + span, a:focus-visible .roll > span + span { transform: no
 html.pre, html.pre body { background: #000; overflow: hidden; height: 100%; }
 html.pre body { color: #f3f1ec; }
 html.pre [data-form], html.pre main, html.pre footer, html.pre .chrome-where { opacity: 0; visibility: hidden; }
-html.pre .hand-adam { filter: none; opacity: .95; }
+html.pre .hand-adam { filter: none; opacity: .95; animation: adam-rise 2.4s cubic-bezier(.3, 0, .2, 1) .1s backwards; }
+@keyframes adam-rise { from { opacity: 0; filter: blur(10px) brightness(.25); } }
+html.calm-motion.pre .hand-adam { animation: none; }
 html.pre .skip { background: #f3f1ec; color: #000; }
 .hero { z-index: 2; }
 .hero-ceiling { position: absolute; left: 0; right: 0; top: 0; height: 1px; pointer-events: none; }   /* plants.js hangs leaves from here */
@@ -612,9 +614,14 @@ html.pre.spark-on.hooked .spark .glint { animation-duration: 1.7s; }
 .flash { position: fixed; inset: 0; z-index: 60; pointer-events: none; background: radial-gradient(circle at var(--ox) var(--oy), #fff 0, #ffffff 30%, rgba(255, 255, 255, .85) 70%);
   animation: flash .9s cubic-bezier(.2, .7, .2, 1) forwards; }
 @keyframes flash { 0% { opacity: 0; } 4% { opacity: 1; } 18% { opacity: .9; } 100% { opacity: 0; } }
-/* Charge: the star swells then collapses to a point. Then a held beat. The arms never move. */
-html.charging .spark .boost { animation: implode .42s cubic-bezier(.5, 0, .9, .3) forwards; }
-@keyframes implode { 0% { transform: scale(1.5); } 55% { transform: scale(2.6) rotate(20deg); filter: brightness(1.6); } 100% { transform: scale(0) rotate(45deg); filter: brightness(3); } }
+/* Charge: Adam's finger closes the gap, the dark closes in, the star swells then collapses to a point. Then a held beat. */
+html.charging .hand-adam { transform: translateX(1.6%); transition: transform 1.15s cubic-bezier(.5, 0, .2, 1); }
+html.charging .spark .boost { animation: implode 1.15s cubic-bezier(.6, 0, .9, .4) forwards; }
+@keyframes implode { 0% { transform: scale(1.5); } 30% { transform: scale(1.9) rotate(6deg); } 78% { transform: scale(3.2) rotate(28deg); filter: brightness(2); } 100% { transform: scale(0) rotate(45deg); filter: brightness(3); } }
+.hush { position: fixed; inset: 0; z-index: 3; pointer-events: none;
+  background: radial-gradient(circle at var(--ox) var(--oy), transparent 3vmin, rgba(0, 0, 0, .35) 12vmin, rgba(0, 0, 0, .85) 45vmin);
+  animation: hush 1.15s ease-in forwards; }
+@keyframes hush { from { opacity: 0; } }
 html.held .spark { opacity: 0 !important; transition: none; }
 
 /* Shockwaves: a bright thin ring, a wide soft wave, and a faint late one. */
@@ -650,7 +657,7 @@ html.forming.calm [data-form] { opacity: 1; animation: fade .6s backwards; }
 html.forming .hand-adam { transition: filter 1.2s ease .3s, opacity 1.2s ease .3s; }
 
 @media (prefers-reduced-motion: reduce) {
-  html.pre.spark-on .spark .glint, html.pre.spark-on .spark .core { animation: none; }
+  html.pre.spark-on .spark .glint, html.pre.spark-on .spark .core, html.pre .hand-adam { animation: none; }
 }
 
 .hero-controls {
@@ -1170,3 +1177,15 @@ html.calm-motion .tls-note.on .tls-note-mark span { transition: none; animation:
 @keyframes mb-rise { from { opacity: 0; transform: translateY(.6em); } }
 @keyframes mb-swap { from { transform: rotate(-540deg) scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .media-band.is-new .mb-title, .media-band.is-new .mb-disc { animation: none; } }
+
+/* Drafting dimensions on page elements (dims.js): faint, never in the way. */
+.dims { position: fixed; inset: 0; z-index: 45; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.dims .dim { opacity: 0; transition: opacity .6s ease; }
+.dims .dim.on { opacity: .55; }
+.dims .dim.on.settled { opacity: .28; transition-duration: 1.6s; }
+.dims line { stroke: var(--iris); stroke-width: 1; }
+.dims .d-ext { stroke-dasharray: 2 2; opacity: .7; }
+.dims .d-read { fill: var(--iris); font: 400 10px/1 'Geist Mono', ui-monospace, monospace; text-anchor: middle; letter-spacing: .02em; }
+.dims .dim.hover { transition-duration: .25s; }
+.dims.hovering .dim.hover { opacity: .5; }
+html.pre .dims, html.measuring .dims .dim.hover { visibility: hidden; }
