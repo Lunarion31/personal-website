@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f1ec">
+  <title>About · Jamie</title>
+  <meta name="description" content="About Jamie, a software engineering student.">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=1">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=1">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=1">
+  <link rel="preload" href="/assets/fonts/geist-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/next/home.css?v=156">
+  <link rel="stylesheet" href="/next/media/media.css?v=27">
+  <link rel="stylesheet" href="/next/about/about.css?v=1">
+  <link rel="stylesheet" href="/next/palette.css?v=13">
+  <script>
+    document.documentElement.classList.add('js');
+    // Saved settings from the command palette (palette.js).
+    try { if (localStorage.getItem('jamie-calm') === '1') document.documentElement.classList.add('calm-motion');
+      if (localStorage.getItem('jamie-scrollbar') === 'native') document.documentElement.classList.add('native-scroll'); } catch {}
+    (() => { let t = null; try { t = localStorage.getItem('jamie-theme'); } catch {}
+      if (!t && matchMedia('(prefers-color-scheme: dark)').matches) t = 'dark';
+      if (t === 'dark') document.documentElement.dataset.theme = 'dark'; })();
+  </script>
+  <script src="/next/transitions.js?v=9"></script>
+  <script type="importmap">
+    { "imports": {
+      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.webgpu.js",
+      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.tsl.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.181.0/examples/jsm/",
+      "three": "https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.webgpu.js"
+    } }
+  </script>
+</head>
+<body class="subpage">
+  <div class="paper-light" aria-hidden="true"><i></i><i></i><i></i></div>
+  <a class="skip" href="#story">Skip to the page</a>
+
+  <header class="chrome">
+    <a class="chrome-home" href="/">jamie</a>
+    <nav class="chrome-nav" aria-label="Main">
+      <a href="/#work"><span data-roll="work">work</span></a>
+      <a href="/next/about/" aria-current="page"><span data-roll="about">about</span></a>
+      <a href="/next/media/"><span data-roll="media">media</span></a>
+      <a href="/next/hardware/"><span data-roll="hardware">hardware</span></a>
+      <a href="/#guestbook"><span data-roll="guestbook">guestbook</span></a>
+      <a href="/#contact"><span data-roll="contact">contact</span></a>
+      <button class="palette-trigger" type="button" aria-label="Open command palette" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /" hidden><kbd aria-hidden="true"></kbd></button>
+    </nav>
+    <button class="cord" id="cord" type="button" aria-label="Switch to dark mode" aria-pressed="false"><i class="cord-line"></i><b class="cord-bead"></b></button>
+    <p class="chrome-where mono" aria-hidden="true"><span id="where">About</span><i class="chrome-bar"><b id="progress"></b></i></p>
+  </header>
+
+  <main>
+    <section class="section media-head" data-where="About" aria-labelledby="about-page-title">
+      <p class="sheet-mark mono">03/05, About</p>
+      <div class="section-head">
+        <h1 class="section-title" id="about-page-title">About</h1>
+        <p class="section-note mono">I’m a software engineering major with a crippling addiction to computers.</p>
+      </div>
+    </section>
+
+    <section class="section ab-block" id="story" data-where="Story" aria-labelledby="story-title">
+      <h2 class="mono media-label" id="story-title" data-plants="band">Story</h2>
+      <div class="ab-prose">
+        <p>I got into computers during COVID and never really got out. What pulled me in was how systems fit together, and why they work the way they do.</p>
+        <p>That curiosity eventually turned into a major. I’m studying software engineering, focusing on cybersecurity, full-stack development, and AI/ML.</p>
+        <p>I like building things that make the internet and tech easier and safer to use. The internet is the best place to learn something new, and tech is where you get to push boundaries. It’s also full of people looking to take advantage of you, and it isn’t always easy to find your way around. So I build things that help with that.</p>
+      </div>
+    </section>
+
+    <section class="section ab-block" id="now" data-where="Now" aria-labelledby="now-title">
+      <h2 class="mono media-label" id="now-title" data-plants="band">Now</h2>
+      <dl class="ab-facts">
+        <div><dt class="mono">Studying</dt><dd>Software engineering, cybersecurity, full-stack development, AI/ML</dd></div>
+        <div><dt class="mono">Building</dt><dd>This site, again</dd></div>
+        <div><dt class="mono">Based in</dt><dd>Rochester, NY and Fairfax, VA</dd></div>
+        <div><dt class="mono">Learning</dt><dd>Software engineering</dd></div>
+      </dl>
+    </section>
+    <section class="section ab-block" id="tools" data-where="Tools" aria-labelledby="tools-title">
+      <h2 class="mono media-label" id="tools-title" data-plants="band">Tools</h2>
+      <ul class="ab-tags mono">
+        <li>Swift</li><li>TypeScript</li><li>React</li><li>VSCodium</li><li>macOS</li><li>Docker</li>
+      </ul>
+    </section>
+
+    <section class="section ab-block" id="off" data-where="Off the clock" aria-labelledby="off-title">
+      <h2 class="mono media-label" id="off-title" data-plants="band">Off the clock</h2>
+      <div class="ab-prose">
+        <p>Playing games, listening to music, and talking with my friends.</p>
+      </div>
+      <div class="ab-links">
+        <a class="pill ghost" href="/next/media/"><span data-roll="Music and games">Music and games</span></a>
+        <a class="pill ghost" href="/next/hardware/"><span data-roll="My devices">My devices</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="media-foot section" data-plants="corners" data-plants-fill="1" data-plants-lights data-plants-avoid=".media-foot .pill, .media-foot p">
+    <a class="pill ghost" href="/"><span data-roll="Back">Back</span></a>
+    <p class="mono">Made with ♥️ © 2026 Jamie</p>
+    <div class="media-foot-bed" data-plants="band" data-plants-h="170" data-plants-fill="1" data-plants-sink="20" aria-hidden="true"></div>
+  </footer>
+
+  <div class="cursor" id="cursor" aria-hidden="true"><span id="cursor-label"></span></div>
+
+  <script src="/widget-config.js"></script>
+  <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" defer></script>
+  <script src="/next/home.js?v=21" defer></script>
+  <script src="/next/ruler.js?v=4" defer></script>
+  <script src="/next/frame-gate.js?v=1" defer></script>
+  <script src="/next/grid.js?v=7" defer></script>
+  <script src="/next/ambient.js?v=5" defer></script>
+  <script src="/next/toys.js?v=10" defer></script>
+  <script src="/next/measure.js?v=2" defer></script>
+  <script src="/next/dims.js?v=3" defer></script>
+  <script src="/next/sign.js?v=2" defer></script>
+  <script src="/next/eggs.js?v=4" defer></script>
+  <script src="/next/palette.js?v=23" defer></script>
+  <script src="/next/weather.js?v=9" defer></script>
+  <script type="module" src="/next/plants.js?v=100"></script>
+</body>
+</html>

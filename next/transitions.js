@@ -46,7 +46,7 @@
       let to = ''; try { to = new URL(e.activation?.entry?.url || '', location.href).pathname; } catch {}
       const read = document.createElement('b');
       read.className = 'vt-read';
-      read.textContent = '→ ' + ({ '/': '01/05, Home', '/next/media/': '04/05, Media', '/next/hardware/': '05/05, Hardware' }[to] || 'next sheet');
+      read.textContent = '→ ' + ({ '/': '01/05, Home', '/next/media/': '04/05, Media', '/next/hardware/': '05/05, Hardware', '/next/about/': '03/05, About' }[to] || 'next sheet');
       line.append(read);
       document.body.append(line);
       e.viewTransition.finished.finally(() => line.remove());

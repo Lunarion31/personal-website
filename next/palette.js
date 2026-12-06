@@ -198,7 +198,7 @@
       ['go', [
         ...(location.pathname !== '/' ? [page('Home', '/', 'index jamie lunarion')] : []),
         homeSection('Work', 'work', 'projects portfolio'),
-        homeSection('About', 'about', 'bio me'),
+        ...(location.pathname !== '/next/about/' ? [page('About', '/next/about/', 'bio me story timeline tools')] : []),
         ...(onMedia ? [
           page('Playlist', '#playlist', 'music songs apple music'),
           page('Games', '#games', 'video games'),
