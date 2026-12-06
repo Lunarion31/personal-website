@@ -40,6 +40,7 @@ const MODELS = [                       // weight = how often it's picked; hang =
   { id: 'weed_plant_02', weight: 3, hang: 1 },
   { id: 'periwinkle_plant', weight: 2, hang: 0 },
   { id: 'flower_gazania', weight: 0, hang: 12, size: .3 },   // orange daisies hanging from the ceilings (its models are ~1.5 m tall)
+  { id: 'flower_hydrangea', weight: 0, hang: 7, size: 1.8, maps: [] },   // blue and purple lacecap hydrangea sprigs among them (ffish.asia CC0 scans; colour baked into the vertices)
   { id: 'celandine_01', weight: 3, hang: 0, size: 1.5, front: true },        // small yellow star flowers (trial)
   { id: 'moss_01', weight: 4, hang: 0, size: 2.4, front: true },             // low moss cushions at the roots (trial; scripts/build-moss.py)
   { id: 'flower_ursinia', weight: 6, hang: 0 },
@@ -204,7 +205,7 @@ function preloadAssets(plans) {
     const { id } = MODELS[index];
     const path = modelPath(id);
     const urls = [path + '.gltf', path + '.bin'];
-    for (const map of ['diff', 'nor_gl', 'arm']) {
+    for (const map of MODELS[index].maps || ['diff', 'nor_gl', 'arm']) {
       urls.push(siteTexture(`${BASE}${id}/textures/${id}_${map}_1k.${map === 'diff' && CUTOUT.has(id) ? 'png' : 'jpg'}`));
     }
     // Keep the response bodies for the loader itself. The HTTP cache and a preload hint
@@ -366,7 +367,7 @@ async function grow(beds, front, assets) {
   const makeVariants = list => list.map(({ geo, height, material: s }) => {
     const mat = new THREE.MeshStandardNodeMaterial({
       map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap,
-      aoMap: s.aoMap, side: THREE.DoubleSide, alphaTest: .5, transparent: false,
+      aoMap: s.aoMap, vertexColors: !s.map && s.vertexColors, side: THREE.DoubleSide, alphaTest: .5, transparent: false,
     });
     mat.envMapIntensity = .9;
     // Wet leaves darken and turn glossy; snow settles on the faces that look up.
@@ -445,7 +446,7 @@ async function grow(beds, front, assets) {
       const kind = el.dataset.plants;
       if (!(kind === 'creep' || ((kind === 'ceiling' || kind === 'corners') && el.closest('.hero, [data-plants-lights]')))) return;   // the hero and the footer name
       const creep = kind === 'creep', lit = 'plantsLights' in el.dataset;   // a footer asking for lights gets a fuller string, out in front
-      for (let k = 0, n = creep ? 26 : lit ? 30 : 18; k < n; k++) {
+      for (let k = 0, n = creep ? 26 : lit ? 30 : 10; k < n; k++) {
         const side = k & 1, a = creep ? rand(0, .5) : rand(.01, lit ? .3 : .26);
         motes.push({ bed: bi, hang: kind === 'ceiling', u: side ? 1 - a : a, v: rand(.1, .6), z: lit ? rand(.08, .22) : rand(-.15, .15), s: lit ? rand(3.2, 4.6) : 3,
           ax: rand(8, 22), ay: rand(6, 16), fx: rand(.05, .14), fy: rand(.06, .17), p: rand(0, 6.283), q: rand(0, 6.283) });
@@ -456,7 +457,7 @@ async function grow(beds, front, assets) {
     bulbs.frustumCulled = false;
     bulbs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(bulbs);
-    for (let i = 0; i < motes.length; i += 6) { const l = new THREE.PointLight(0xffa04a, 0, .22, 2); l.mote = i; lamps.push(l); scene.add(l); }
+    for (let i = 0; i < motes.length; i += 10) { const l = new THREE.PointLight(0xffa04a, 0, .22, 2); l.mote = i; lamps.push(l); scene.add(l); }
   }
   // A secret with no hint: between 2 and 4 am in Rochester, pale flowers open in the beds that
   // grow up from the ground, glowing faintly among the leaves. Gone by morning.
@@ -737,11 +738,12 @@ async function grow(beds, front, assets) {
   // r181 GTAO needs single-sample depth. GPU mode still supersamples the canvas.
   const scenePass = pass(scene, camera, fullQuality && !gpuQuality ? {} : { samples: 0 });
   let color = scenePass.getTextureNode('output');
-  // GPU mode: screen-space global illumination (SSGI). Leaves shade each other where they crowd
-  // (its alpha is ambient occlusion) and light bounces between them, so the inner foliage picks up
-  // green from the leaves around it. Falls back to plain ambient occlusion (GTAO) if SSGI fails.
+  // Full and GPU modes: screen-space global illumination (SSGI). Leaves shade each other where they
+  // crowd (its alpha is ambient occlusion) and light bounces between them, so the inner foliage picks
+  // up green from the leaves around it. Full runs it at half width and height (a quarter of the
+  // pixels; the bounce light is soft anyway). Falls back to plain ambient occlusion (GTAO) if SSGI fails.
   let gi = null;
-  if (gpuQuality) {
+  if (fullQuality) {
     const lit = scenePass.getTextureNode('output');
     try {
       const { ssgi } = await import('three/addons/tsl/display/SSGINode.js');
@@ -751,6 +753,7 @@ async function grow(beds, front, assets) {
       gi.sliceCount.value = 2; gi.stepCount.value = 8; gi.radius.value = 4;
       gi.giIntensity.value = 1.2; gi.aoIntensity.value = .6;
       gi.useTemporalFiltering = false;   // no TAA here, and the wind would smear it anyway
+      if (!gpuQuality) { const full = gi.setSize.bind(gi); gi.setSize = (w, h) => full(Math.ceil(w / 2), Math.ceil(h / 2)); }   // r181's SSGI has no resolution scale of its own
       color = vec4(lit.rgb.mul(gi.a.mul(.4).add(.6)).add(albedo.rgb.mul(gi.rgb)), lit.a);
     } catch (e) {
       console.warn('plants: no SSGI, using AO', e);
@@ -763,7 +766,7 @@ async function grow(beds, front, assets) {
       } catch (e2) { console.warn('plants: no AO', e2); }
     }
   }
-  const soft = (gpuQuality ? plantDepthOfField : dof)(color, scenePass.getViewZNode(), uniform(1.5), uniform(.55), uniform(front ? .8 : 1.3));
+  const soft = (fullQuality ? plantDepthOfField : dof)(color, scenePass.getViewZNode(), uniform(1.5), uniform(.55), uniform(front ? .8 : 1.3));
   const glow = bloom(soft, .22, .4, .72);
   let rgb = soft.rgb.add(glow.rgb);
   rgb = mix(vec3(luminance(rgb)), rgb, 1.15).mul(vec3(1.05, 1.0, .92));

@@ -1,5 +1,5 @@
 // The split-flap board, drawn for real: every tile is a pair of thin plastic flaps on a hinge
-// in a dark housing, lit by the same sky and sun as the plants, with shadows. flap.js still
+// in a dark housing, lit by the same sky and sun as the plants. flap.js still
 // runs the board (hover, keys, sound); it announces each flip with a 'flapflip' event and this
 // plays it in 3D. The falling flap carries the old letter's top half on its front and the new
 // letter's bottom half on its back, like the real mechanism. If WebGPU/WebGL can't start, the
@@ -31,8 +31,6 @@ async function start() {
   renderer.setPixelRatio(Math.min(devicePixelRatio * 1.5, 3));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   await renderer.init();
 
   const scene = new THREE.Scene();
@@ -41,9 +39,6 @@ async function start() {
   scene.environment = sky;
   scene.environmentIntensity = .22;
   const sun = new THREE.DirectionalLight(0xfff1dc, 1.5);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 1024);
-  sun.shadow.radius = 3;
   scene.add(sun, sun.target);
   const camera = new THREE.PerspectiveCamera(18, 1, 1, 10000);
 
@@ -106,20 +101,16 @@ async function start() {
     camera.aspect = CW / CH; camera.position.set(0, 0, (CH / 2) / Math.tan(THREE.MathUtils.degToRad(9)));
     camera.near = camera.position.z * .5; camera.far = camera.position.z * 2; camera.updateProjectionMatrix();
     camera.lookAt(0, 0, 0);
-    // Light from the top left, as on the rest of the page; the shadow box covers the board.
+    // Light from the top left, as on the rest of the page. (No shadow pass: it cost a render
+    // of the board from the sun every frame a flap moved.)
     sun.position.set(-bw * .35, bh * 1.6, bw * .9); sun.target.position.set(0, 0, 0);
-    Object.assign(sun.shadow.camera, { left: -bw * .7, right: bw * .7, top: bh * 1.2, bottom: -bh * 1.2, near: 1, far: bw * 4 });
-    sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -.0005;
 
-    // Mounted on the wall: a shallow housing screwed to the page, with the page catching its shadow.
+    // Mounted on the wall: a shallow housing screwed to the page.
     const depth = tw * .16;
     const housing = new THREE.Mesh(new RoundedBoxGeometry(bw, bh, depth, 4, tw * .14),
       new THREE.MeshPhysicalNodeMaterial({ color: 0x0b0a09, roughness: .62, clearcoat: .15, clearcoatRoughness: .6 }));
-    housing.position.z = -depth / 2; housing.receiveShadow = housing.castShadow = true;
+    housing.position.z = -depth / 2;
     group.add(housing);
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(CW * 2, CH * 2), new THREE.ShadowNodeMaterial({ opacity: .45 }));
-    wall.position.z = -depth; wall.receiveShadow = true;
-    group.add(wall);
     const screw = new THREE.CylinderGeometry(tw * .035, tw * .035, tw * .02, 16).rotateX(Math.PI / 2);
     const nick = new THREE.BoxGeometry(tw * .058, tw * .009, tw * .012);
     const steel = new THREE.MeshStandardNodeMaterial({ color: 0x9a958a, roughness: .35, metalness: 1 });
@@ -129,7 +120,7 @@ async function start() {
       cut.position.z = tw * .006; m.add(head, cut);
       m.position.set(sx * (bw / 2 - tw * .06), sy * (bh / 2 - tw * .055), tw * .01);
       m.rotation.z = (sx * 3 + sy) * .4;
-      head.castShadow = true; group.add(m);
+      group.add(m);
       // The bottom-left one is loose: it sits a little proud and crooked. Turn it out (loose()).
       if (sx < 0 && sy < 0) {
         head.material = looseMat; m.scale.setScalar(1.15);
@@ -151,14 +142,12 @@ async function start() {
       const ch = prev[i]?.ch ?? (el.dataset.char || ' ');
       const cell = new THREE.Group(); cell.position.set(x, y, 1); group.add(cell);
       const sTop = new THREE.Mesh(top, mat(ch)), sBot = new THREE.Mesh(bot, mat(ch));
-      sTop.receiveShadow = sBot.receiveShadow = true; sTop.castShadow = true;
       const ax = new THREE.Mesh(axle, axleMat); ax.position.z = d * .5;
       // The falling flap: front shows the old top half; its back (the bottom-half card turned
       // over onto the top) shows the new bottom half.
       const flap = new THREE.Group(); flap.position.z = d + .4; flap.visible = false;
       const fFront = new THREE.Mesh(top, mat(ch)), fBack = new THREE.Mesh(bot, mat(ch));
       fBack.rotation.x = Math.PI;
-      fFront.castShadow = fBack.castShadow = true;
       flap.add(fFront, fBack);
       cell.add(sTop, sBot, ax, flap);
       return { ch, sTop, sBot, flap, fFront, fBack, anim: null };
