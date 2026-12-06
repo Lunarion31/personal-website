@@ -529,9 +529,17 @@
     }
   });
 
+  // Hover selects only when the mouse really moves. A resting cursor that the list scrolls under
+  // (or that Chrome re-reports after a keypress) mustn't steal the row picked with the arrow keys,
+  // or Enter runs the wrong command.
+  let lastPointer = '';
   results.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse') return;
+    const at = event.screenX + ',' + event.screenY;
+    if (at === lastPointer) return;
+    lastPointer = at;
     const option = event.target.closest('.palette-option');
-    if (option && event.pointerType === 'mouse') select(Number(option.dataset.index));
+    if (option) select(Number(option.dataset.index));
   });
   results.addEventListener('mousedown', event => {
     if (event.target.closest('.palette-option')) event.preventDefault();
