@@ -44,6 +44,11 @@ const MODELS = [                       // weight = how often it's picked; hang =
   { id: 'flower_ursinia', weight: 6, hang: 0 },
   { id: 'flower_empodium', weight: 6, hang: 0 },
 ];
+// The bed under the split-flap board is packed dense, so it only draws from the cheapest models
+// (each 3k-6k triangles; periwinkle is 34k and anthurium 67k), with its own weights. Under the
+// letters it skips the fern, which grows tall enough to cover them.
+const LIGHT = { fern_02: 5, shrub_sorrel_01: 2, flower_empodium: 10 };
+const LOW = { shrub_sorrel_01: 2, flower_empodium: 10 };   // sorrel is ~5 cm: ground cover only
 const CUTOUT = new Set(['moss_01', 'celandine_01']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
 const REF = .4;                        // a 0.4 m plant fills the bed's full height
 
@@ -261,22 +266,24 @@ async function loadModel(index) {
 
 function planBeds(beds) {
   const picks = [];
-  const weightOf = (m, hang) => hang ? m.hang : m.weight;
+  const weightOf = (m, hang, light) => light ? light[m.id] || 0 : hang ? m.hang : m.weight;
 
   let seed = 7;
   const rand = (a = 0, b = 1) => a + (((seed = (seed * 16807) % 2147483647) - 1) / 2147483646) * (b - a);
-  const pick = (hang = false) => {
-    let w = rand(0, MODELS.reduce((a, m) => a + weightOf(m, hang), 0)), mi = 0;
-    while (w > weightOf(MODELS[mi], hang)) w -= weightOf(MODELS[mi++], hang);
+  const pick = (hang = false, light = null) => {
+    let w = rand(0, MODELS.reduce((a, m) => a + weightOf(m, hang, light), 0)), mi = 0;
+    while (w > weightOf(MODELS[mi], hang, light)) w -= weightOf(MODELS[mi++], hang, light);
     const variant = rand();
-    return plant => picks.push({ model: mi, variant, plant });
+    // In the board's bed, the flowers stand half again as tall, up where the periwinkles were.
+    const grow = light && MODELS[mi].id === 'flower_empodium' ? 1.5 : 1;
+    return plant => picks.push({ model: mi, variant, plant: grow === 1 ? plant : { ...plant, k: plant.k * grow } });
   };
 
   // Plants per bed. u is 0..1 across the element; bands favour the ends.
   beds.forEach((el, bi) => {
     const kind = el.dataset.plants, box = el.getBoundingClientRect(), w = box.width;
     const fill = Number(el.dataset.plantsFill) || 0;   // data-plants-fill: how full a band's middle is, 0..1
-    const count = Math.round((gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 26 : kind === 'creep' ? 22 : kind === 'ceiling' ? 16 : 20));
+    const count = Math.round((gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 15 : kind === 'creep' ? 22 : kind === 'ceiling' ? 16 : 20));
     for (let k = 0; k < count; k++) {
       let u = rand();
       if ((kind === 'corners' || kind === 'ceiling') && fill) u = rand() < fill ? -.03 + u * 1.06 : u < .5 ? Math.pow(u * 2, 1.4) * .3 : 1 - Math.pow((1 - u) * 2, 1.4) * .3;
@@ -294,7 +301,7 @@ function planBeds(beds) {
       if (kind === 'creep') { pick()({ bed: bi, u, z: rand(-.3, .2), k: rand(.4, .95), ry: rand(0, 6.283), wait: rand(0, 1), g: 0 }); continue; }
       if (kind === 'cover') { const word = u < .66;
         if (u < .16) continue;   // nothing in front of the first tile, so the j stays clear   // keep it low under the letters of 'jamie'
-        pick()({ bed: bi, u, z: rand(-.3, .2), k: word ? rand(.32, .55) : rand(.55, 1), ry: rand(0, 6.283) }); continue; }
+        pick(false, word ? LOW : LIGHT)({ bed: bi, u, z: rand(-.3, .2), k: word ? rand(.32, .55) : rand(.55, 1), ry: rand(0, 6.283) }); continue; }
       pick()({ bed: bi, u, z: rand(-.4, .25), k: rand(.55, 1) * (kind === 'corners' ? 1 : .55 + edge * .45), ry: rand(0, 6.283) });
     }
   });
