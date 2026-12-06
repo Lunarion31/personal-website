@@ -40,7 +40,8 @@ const MODELS = [                       // weight = how often it's picked; hang =
   { id: 'weed_plant_02', weight: 3, hang: 1 },
   { id: 'periwinkle_plant', weight: 2, hang: 0 },
   { id: 'flower_gazania', weight: 0, hang: 12, size: .3 },   // orange daisies hanging from the ceilings (its models are ~1.5 m tall)
-  { id: 'flower_hydrangea', weight: 0, hang: 7, size: 1.8, maps: [] },   // blue and purple lacecap hydrangea sprigs among them (ffish.asia CC0 scans; colour baked into the vertices)
+  { id: 'flower_hydrangea', weight: 0, hang: 5, size: 1.8, maps: ['diff', 'diff2'] },   // blue and purple lacecap hydrangea sprigs among them (ffish.asia CC0 scan, textured)
+  { id: 'flower_hydrangea_big', weight: 0, hang: 4, size: 1.9, maps: ['diff'] },   // and mophead hydrangea, H. macrophylla (ffish.asia CC0 scan, textured)
   { id: 'celandine_01', weight: 3, hang: 0, size: 1.5, front: true },        // small yellow star flowers (trial)
   { id: 'flower_ursinia', weight: 6, hang: 0 },
   { id: 'flower_empodium', weight: 6, hang: 0 },
@@ -51,6 +52,7 @@ const MODELS = [                       // weight = how often it's picked; hang =
 const LIGHT = { fern_02: 5, shrub_sorrel_01: 2, flower_empodium: 10 };
 const LOW = { shrub_sorrel_01: 2, flower_empodium: 10 };   // sorrel is ~5 cm: ground cover only
 const CUTOUT = new Set(['celandine_01', 'flower_gazania']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
+const HYDRANGEAS = ['flower_hydrangea', 'flower_hydrangea_big'].map(id => MODELS.findIndex(m => m.id === id));
 const REF = .4;                        // a 0.4 m plant fills the bed's full height
 
 const root = document.documentElement;
@@ -305,6 +307,16 @@ function planBeds(beds) {
         pick(false, word ? LOW : LIGHT)({ bed: bi, u, z: rand(-.3, .2), k: word ? rand(.32, .55) : rand(.55, 1), ry: rand(0, 6.283) }); continue; }
       pick()({ bed: bi, u, z: rand(-.4, .25), k: rand(.55, 1) * (kind === 'corners' ? 1 : .55 + edge * .45), ry: rand(0, 6.283) });
     }
+    // Two or three blue hydrangea sprigs in every bed.
+    const blues = 2 + (rand() < .5 ? 1 : 0);
+    for (let j = 0; j < blues; j++) {
+      // Out at the bed's ends with the other plants, low and in the focal plane so they stay sharp.
+      let u = j === 2 ? (rand() < .5 ? rand(.12, .2) : rand(.8, .88)) : j ? rand(.9, 1.02) : rand(-.02, .1);
+      if (kind === 'cover') u = .9 + rand(0, .1);   // past the letters
+      const plant = { bed: bi, u, z: rand(-.05, .1), k: rand(.45, .6), ry: rand(0, 6.283) };
+      if (kind === 'creep') Object.assign(plant, { wait: rand(0, 1), g: 0 });
+      picks.push({ model: HYDRANGEAS[(j + bi) % 2], variant: rand(), plant });
+    }
   });
   return { picks, rand };
 }
@@ -372,7 +384,10 @@ async function grow(beds, front, assets) {
     mat.envMapIntensity = .9;
     // Wet leaves darken and turn glossy; snow settles on the faces that look up.
     const settled = snowU.mul(smoothstep(.6, .95, normalWorld.y)).mul(.55);
-    mat.colorNode = vec4(mix(materialColor.rgb.mul(float(1).sub(wetU.mul(.32))), vec3(.5, .53, .57), settled), materialColor.a);
+    // The hydrangea scans (ffish.asia, materials named QS1411-…) are pale enough to trip the glow
+    // pass. Three-quarters brightness leaves about half the glow.
+    const tone = /^QS1411/.test(s.name) ? .75 : 1;
+    mat.colorNode = vec4(mix(materialColor.rgb.mul(float(1).sub(wetU.mul(.32))).mul(tone), vec3(.5, .53, .57), settled), materialColor.a);
     mat.roughnessNode = mix(mix(materialRoughness, float(.14), wetU), float(.85), settled);
     return { geo, height, mat, mesh: null, wind: null, plants: [] };
   });
