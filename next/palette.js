@@ -100,7 +100,7 @@
     monitorHead.focus({ preventScroll: true });
     animateView(before, monitorHead, 1);
     try {
-      const { mountMonitor } = await import(log ? '/next/changelog.js?v=2' : '/next/performance-monitor.js?v=3');
+      const { mountMonitor } = await import(log ? '/next/changelog.js?v=3' : '/next/performance-monitor.js?v=3');
       if (monitorOpen && dialog.open && !stopMonitor) stopMonitor = mountMonitor(results, status);
     } catch {
       if (monitorOpen && dialog.open) results.textContent = log ? 'The changelog could not load.' : 'Performance metrics could not load.';
