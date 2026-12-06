@@ -19,9 +19,9 @@
 //   data-plants-h="180"    how tall the bed grows, in px (optional)
 //   data-plants-sink="30"  push the roots down past the edge, so an opaque element hides them
 // Fixed WebGPU layers follow their beds as you scroll.
-// It falls back to WebGL2 and stays off on touch, small screens and Save-Data, and it waits
-// for the landing to finish before it appears. Soft finish: depth of field, a gentle glow, a
-// warm grade and film grain.
+// Falls back to WebGL2, respects the Off setting and Save-Data, and waits for the landing
+// to finish before it appears. Soft finish: depth of field, a gentle glow, a warm grade
+// and film grain.
 import * as THREE from 'three/webgpu';
 import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, normalWorld, smoothstep, mrt, output, diffuseColor, normalView } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -57,7 +57,7 @@ try { quality = localStorage.getItem(qualityKey) ?? quality; } catch {}
 if (quality === 'optimized') quality = 'low';   // the old name
 if (!['off', 'low', 'full', 'gpu'].includes(quality)) quality = 'low';
 const fullQuality = quality === 'full' || quality === 'gpu', gpuQuality = quality === 'gpu';
-const skip = quality === 'off' || matchMedia('(pointer: coarse)').matches || innerWidth < 760 || navigator.connection?.saveData;
+const skip = quality === 'off' || navigator.connection?.saveData;
 const all = [...document.querySelectorAll('[data-plants]')];
 const layers = [all.filter(el => el.dataset.plantsLayer !== 'front'), all.filter(el => el.dataset.plantsLayer === 'front')];
 
@@ -799,9 +799,10 @@ async function grow(beds, front, assets) {
   const grained = film(vec4(rgb, 1), float(.14)).rgb;
   post.outputNode = vec4(grained.mul(alpha.greaterThan(.001).select(float(1), float(0))), alpha);
 
-  // Full rate while the page moves (the beds follow their elements); otherwise half rate, which
+  // 60 fps while the page moves (the beds follow their elements); otherwise half rate, which
   // is plenty for the slow wind and halves the GPU work.
-  let moved = 0, lastFrame = 0, frameY = scrollY, offset = 0;
+  const frameReady = window.makeFrameGate();
+  let moved = 0, frameY = scrollY, offset = 0;
   let pending = false, running = false, dirty = true, disposed = false;
   let nightEase = plantNight ? 1 : 0;
   let flashActive = false;
@@ -886,13 +887,13 @@ async function grow(beds, front, assets) {
   function tick(time) {
     if (document.hidden || disposed) { stop(); return; }
     const now = time ?? performance.now(), y = scrollY;
-    if (pending || now - lastFrame < 15 || (y === frameY && now - moved > 400 && now - lastFrame < 30)) {
+    const idle = y === frameY && now - moved > 400;
+    if (pending || !frameReady(now, idle ? 30 : 60)) {
       alignFrame(y);
       return;
     }
     const rects = visibleRects();
     if (!rects) { stop(); return; }
-    lastFrame = now;
     if (flinching || shyNear) moved = now;
     dirty = false;
     draw(y, rects);

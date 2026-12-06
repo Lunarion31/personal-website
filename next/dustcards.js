@@ -349,6 +349,7 @@ void main() {
 
     let visible = false, raf = 0, last = 0;
     const t0 = performance.now() - rnd(0, 20000);
+    const frameReady = window.makeFrameGate();
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; kick(); }, { rootMargin: '80px' }).observe(host);
     addEventListener('resize', kick, { passive: true });
     function kick() { if (visible && !raf) raf = requestAnimationFrame(tick); }
@@ -357,7 +358,8 @@ void main() {
       raf = 0;
       if (!visible) { last = 0; return; }
       // The forms move slowly, so without the lens they run at half rate.
-      if (last && now - last < (!over && lr < .01 && glow < .001 ? 30 : 15)) { raf = requestAnimationFrame(tick); return; }   // 60 fps at most; 30 idle
+      const idle = !over && lr < .01 && glow < .001;
+      if (!frameReady(now, idle ? 30 : 60)) { raf = requestAnimationFrame(tick); return; }
       const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
       const dpr = Math.min(2, devicePixelRatio || 1);
       const W = host.clientWidth, H = host.clientHeight;

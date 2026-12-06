@@ -228,7 +228,9 @@
     const end = Math.max(...reveal) + FADE + .1;
     const ease = u => 1 - Math.pow(1 - u, 3);
     const buckets = Array.from({ length: STEPS }, () => []);
+    const frameReady = window.makeFrameGate();
     const step = now => {
+      if (!frameReady(now)) { requestAnimationFrame(step); return; }
       const t = (now - t0) / 1000;
       x.clearRect(0, 0, W, H);
       for (const { colour, list } of groups.values()) {
@@ -298,8 +300,10 @@
     const gThin = Array.from({ length: NB }, () => []), gWide = Array.from({ length: NB }, () => []), gEmb = Array.from({ length: NB }, () => []);
     const aThin = [], aWide = [], aEmb = [];
     const start = performance.now();
+    const frameReady = window.makeFrameGate();
     let last = start;
     const step = now => {
+      if (!frameReady(now)) { requestAnimationFrame(step); return; }
       const age = Math.max(0, (now - start) / 1000);
       const dt = Math.min(.04, Math.max(0, (now - last) / 1000)); last = now;
       x.clearRect(0, 0, W, H);

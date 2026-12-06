@@ -176,10 +176,9 @@ async function start() {
   addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(build, 150); });
   root.classList.add('wall-on');
 
-  let lastDraw = 0;
+  const frameReady = window.makeFrameGate();
   renderer.setAnimationLoop(now => {
-    if (document.hidden || now - lastDraw < 15) return;   // 60 fps at most
-    lastDraw = now;
+    if (document.hidden || !frameReady(now)) return;
     for (const c of cells) {
       if (c.anim) {
         const t = (now - c.anim.t0) / c.anim.ms;

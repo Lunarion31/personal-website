@@ -236,10 +236,9 @@ async function start() {
   new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(build, 100); }).observe(board);
   new MutationObserver(() => { dirty = true; }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
-  let lastDraw = 0;
+  const frameReady = window.makeFrameGate();
   renderer.setAnimationLoop(now => {
-    if (document.hidden || now - lastDraw < 15) return;   // 60 fps at most
-    lastDraw = now;
+    if (document.hidden || !frameReady(now)) return;
     let busy = false;
     for (const c of cells) {
       if (!c.anim) continue;

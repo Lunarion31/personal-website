@@ -109,6 +109,7 @@
   flash.setAttribute('aria-hidden', 'true');
   let W = 0, H = 0, dpr = 1, drops = [], splashes = [], raf = 0, last = 0, nextFlash = 0;
   const beds = [...document.querySelectorAll('[data-plants]')];
+  const frameReady = window.makeFrameGate();
 
   function size() {
     dpr = Math.min(1.5, devicePixelRatio || 1);
@@ -224,7 +225,7 @@
 
   function tick(now) {
     raf = requestAnimationFrame(tick);
-    if (document.hidden || now - last < 30) return;
+    if (document.hidden || !frameReady(now, 30)) return;
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     const snow = state.kind === 'snow', storm = state.kind === 'storm';
     const slant = Math.min(.45, state.wind / 90) * (snow ? 1.6 : 1);   // wind leans the rain

@@ -77,11 +77,12 @@
   }
   const col = n => { let s = ''; n = Math.max(0, n); do { s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26) - 1; } while (n >= 0); return s; };
 
+  const frameReady = window.makeFrameGate();
   let raf = 0, last = 0, fade = 0;
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
   function tick(now) {
     raf = 0;
-    if (last && now - last < 15) { kick(); return; }   // 60 fps at most
+    if (!frameReady(now)) { kick(); return; }
     const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
     const hidden = root.classList.contains('pre');
     const fadeT = hidden ? 0 : 1;
