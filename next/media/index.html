@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=1">
   <link rel="preload" href="/assets/fonts/geist-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/next/home.css?v=149">
-  <link rel="stylesheet" href="/next/media/media.css?v=21">
+  <link rel="stylesheet" href="/next/media/media.css?v=26">
   <link rel="stylesheet" href="/next/palette.css?v=13">
   <script>
     document.documentElement.classList.add('js');
@@ -131,6 +131,13 @@
         <li data-app="1127500" data-hours=""><span class="mono">10</span><span class="game-name">Mini Motorways</span><span class="game-hrs mono"></span></li>
       </ol>
     </section>
+
+    <section class="section banana" id="banana" data-where="Do not press" hidden aria-labelledby="banana-title">
+      <h2 class="mono media-label" id="banana-title">Do not press</h2>
+      <div class="banana-mount">
+        <button type="button" class="banana-button" id="banana-button" aria-label="Do not press"><span class="banana-cap"></span></button>
+      </div>
+    </section>
   </main>
 
   <div class="game-peek" id="game-peek" aria-hidden="true"><img alt=""></div>
@@ -156,8 +163,9 @@
   <script src="/next/eggs.js?v=4" defer></script>
   <script src="/next/palette.js?v=21" defer></script>
   <script src="/next/weather.js?v=9" defer></script>
-  <script type="module" src="/next/plants.js?v=98"></script>
+  <script type="module" src="/next/plants.js?v=99"></script>
   <script src="/next/media/media.js?v=21" defer></script>
   <script src="/next/media/string.js?v=4" defer></script>
+  <script type="module" src="/next/media/banana.js?v=5"></script>
 </body>
 </html>
