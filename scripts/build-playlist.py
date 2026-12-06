@@ -2,8 +2,9 @@
 """Turn an Apple Music playlist export (File > Library > Export Playlist, plain text) into
 next/media/playlist.json for the media page's playlist card.
 
-Only public facts go out: song, artist, album, year and length, plus totals. Plays, skips and
-dates added or played stay on your machine.
+Only public facts go out: song, artist, album, year and length, plus totals. Play counts are
+published only as totals (per artist, per genre, and genre by release years) for the media page's
+"Most played" charts; per-song plays, skips and dates added or played stay on your machine.
 
     python3 scripts/build-playlist.py ~/Downloads/"i am music.txt" [--art]
 
@@ -26,6 +27,29 @@ seconds = sum(num(r.get('Time')) for r in rows)
 artists = collections.Counter(t[1] for t in tracks if t[1])
 genres = collections.Counter((r.get('Genre') or '').strip() for r in rows if (r.get('Genre') or '').strip())
 years = [t[3] for t in tracks if t[3]]
+
+# Play totals for the "Most played" charts. Never per song: by artist, by genre, and a heatmap of
+# genre (the top ten, the rest as Other) against release years (before 1990, then five-year bins).
+plays_of = lambda r: num(r.get('Plays'))
+by_artist, by_genre = collections.Counter(), collections.Counter()
+for r in rows:
+    if not (r.get('Name') or '').strip(): continue
+    by_artist[r['Artist'].strip()] += plays_of(r)
+    by_genre[(r.get('Genre') or '').strip() or 'Other'] += plays_of(r)
+top_genres = [g for g, _ in by_genre.most_common() if g != 'Other'][:10]
+bins = list(range(1990, max(years or [2025]) + 1, 5))
+col = lambda y: 0 if y < 1990 else 1 + min(len(bins) - 1, (y - 1990) // 5)
+grid = [[0] * (len(bins) + 1) for _ in range(len(top_genres) + 1)]
+for r in rows:
+    y, g = num(r.get('Year')), (r.get('Genre') or '').strip()
+    if not y or not plays_of(r): continue
+    grid[top_genres.index(g) if g in top_genres else len(top_genres)][col(y)] += plays_of(r)
+plays = {
+    'total': sum(by_artist.values()),
+    'artists': [[a, n] for a, n in by_artist.most_common(12) if n],
+    'genres': [[g, n] for g, n in by_genre.most_common(10) if n],
+    'heat': {'rows': top_genres + ['Other'], 'cols': ['<1990'] + [f'{b}–{str(b + 4)[2:]}' if b + 4 <= max(years) else f'{b}+' for b in bins], 'cells': grid},
+}
 
 # Cover art: one lookup per album. Stored as "host/path" so the page can ask for any size.
 CACHE = pathlib.Path(__file__).resolve().parent / 'playlist-art-cache.json'
@@ -76,6 +100,7 @@ out = {
     'years': [min(years), max(years)] if years else None,
     'topArtists': [[a, n] for a, n in artists.most_common(3)],
     'topGenres': [[g, n] for g, n in genres.most_common(3)],
+    'plays': plays,
     'art': art,
     'tracks': tracks,
 }

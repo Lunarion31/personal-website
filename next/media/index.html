@@ -12,6 +12,7 @@
   <link rel="preload" href="/assets/fonts/geist-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/next/home.css?v=156">
   <link rel="stylesheet" href="/next/media/media.css?v=27">
+  <link rel="stylesheet" href="/next/media/plays.css?v=7">
   <link rel="stylesheet" href="/next/palette.css?v=13">
   <script>
     document.documentElement.classList.add('js');
@@ -117,6 +118,22 @@
       </div>
     </section>
 
+    <section class="section most" id="most" data-where="Most played" aria-labelledby="most-title">
+      <h2 class="mono media-label" id="most-title" data-plants="band">Most played</h2>
+      <p class="most-total"><b id="most-total">—</b><small class="mono">plays across the playlist</small></p>
+      <div class="most-grid">
+        <figure class="most-bars">
+          <figcaption class="mono">Fig. C, Top artists by plays</figcaption>
+          <ol id="most-artists"></ol>
+        </figure>
+        <figure class="most-heat">
+          <figcaption class="mono">Fig. D, Plays by genre and release years</figcaption>
+          <div class="heat" id="most-heat" role="img" aria-label="Heatmap of plays by genre and release years"></div>
+          <p class="heat-read mono" id="heat-read" aria-hidden="true">&nbsp;</p>
+        </figure>
+      </div>
+    </section>
+
     <section class="section games" id="games" data-where="Games" aria-labelledby="games-title">
       <h2 class="mono media-label" id="games-title" data-plants="band">Games I’ve played</h2>
       <ol class="game-list" id="game-list">
@@ -167,6 +184,7 @@
   <script src="/next/weather.js?v=9" defer></script>
   <script type="module" src="/next/plants.js?v=100"></script>
   <script src="/next/media/media.js?v=21" defer></script>
+  <script src="/next/media/plays.js?v=2" defer></script>
   <script src="/next/media/string.js?v=4" defer></script>
   <script type="module" src="/next/media/banana.js?v=6"></script>
 </body>
