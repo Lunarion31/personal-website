@@ -38,7 +38,8 @@ const MODELS = [                       // weight = how often it's picked; hang =
   { id: 'anthurium_botany_01', weight: 5, hang: 2 },
   { id: 'shrub_sorrel_01', weight: 5, hang: 0 },
   { id: 'weed_plant_02', weight: 3, hang: 1 },
-  { id: 'periwinkle_plant', weight: 2, hang: 12 },   // the trailing vine: mostly hangs from ceilings
+  { id: 'periwinkle_plant', weight: 2, hang: 0 },
+  { id: 'flower_gazania', weight: 0, hang: 12, size: .3 },   // orange daisies hanging from the ceilings (its models are ~1.5 m tall)
   { id: 'celandine_01', weight: 3, hang: 0, size: 1.5, front: true },        // small yellow star flowers (trial)
   { id: 'moss_01', weight: 4, hang: 0, size: 2.4, front: true },             // low moss cushions at the roots (trial; scripts/build-moss.py)
   { id: 'flower_ursinia', weight: 6, hang: 0 },
@@ -49,7 +50,7 @@ const MODELS = [                       // weight = how often it's picked; hang =
 // letters it skips the fern, which grows tall enough to cover them.
 const LIGHT = { fern_02: 5, shrub_sorrel_01: 2, flower_empodium: 10 };
 const LOW = { shrub_sorrel_01: 2, flower_empodium: 10 };   // sorrel is ~5 cm: ground cover only
-const CUTOUT = new Set(['moss_01', 'celandine_01']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
+const CUTOUT = new Set(['moss_01', 'celandine_01', 'flower_gazania']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
 const REF = .4;                        // a 0.4 m plant fills the bed's full height
 
 const root = document.documentElement;

@@ -218,11 +218,19 @@
       if (u.protocol === 'https:' && (u.hostname.endsWith('.mzstatic.com') || u.hostname.endsWith('fastly.net'))) art.style.backgroundImage = `url("${u.href}")`;
     } catch {}
   }
-  fetch(api + '/api/listening', { signal: AbortSignal.timeout(8000) })
+  // Re-checked every 30 s (and when the tab returns) so a page left open follows the music.
+  let shown = null;
+  const check = () => fetch(api + '/api/listening', { cache: 'no-store', signal: AbortSignal.timeout(8000) })
     .then(r => r.ok ? r.json() : Promise.reject())
     .then(({ track }) => {
+      const key = track?.name ? `${track.name}\n${track.artist}` : '';
+      const changed = shown !== null && key !== shown;
+      if (shown !== null && !changed) { if (track) document.getElementById('media-band')?.classList.toggle('is-playing', !!track.nowPlaying); return; }
+      shown = key;
       dispatchEvent(new CustomEvent('listening', { detail: track || null }));
       if (!track?.name) return;
+      const el = document.getElementById('media-band');
+      if (changed && el) { el.classList.remove('is-new'); void el.offsetWidth; el.classList.add('is-new'); }
       band(track);
       const link = document.createElement('a');
       link.href = '/next/media/';
@@ -232,4 +240,15 @@
       slot.replaceChildren(link, by);
     })
     .catch(() => {});
+  check();
+  // Local testing only: replay the band's song-change animation (not on the media page, which has its own).
+  const band0 = document.getElementById('media-band');
+  if (band0 && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    const b = Object.assign(document.createElement('button'), { textContent: 'Replay song change', className: 'pill ghost mono' });
+    b.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:9999';
+    b.onclick = () => { band0.classList.remove('is-new'); void band0.offsetWidth; band0.classList.add('is-new'); band0.scrollIntoView({ block: 'center' }); };
+    document.body.append(b);
+  }
+  setInterval(() => { if (!document.hidden) check(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 })();

@@ -27,6 +27,14 @@
 }
 .np.is-loaded .np-disc { transform: translateX(44%); }
 .np-visual:hover .np-disc { transform: translateX(50%); }
+/* Song change: the record tucks into the sleeve, the sleeve flips over, the text slides up. */
+.np.is-swapping .np-disc { transform: translateX(0); transition-duration: .6s; transition-timing-function: cubic-bezier(.5, 0, .7, .4); }
+.np.is-swapping .np-text > :not(.np-link) { opacity: 0; transform: translateY(-8px); transition: opacity .4s, transform .4s; }
+.np.is-new .np-cover { animation: np-flip .7s cubic-bezier(.2, .8, .2, 1); }
+.np.is-new .np-text > :not(.np-link) { animation: np-rise .6s cubic-bezier(.2, .8, .2, 1) backwards; }
+.np.is-new .np-track { animation-delay: .05s; } .np.is-new .np-artist { animation-delay: .1s; } .np.is-new .np-album { animation-delay: .15s; }
+@keyframes np-flip { from { transform: perspective(900px) rotateY(-90deg); } }
+@keyframes np-rise { from { opacity: 0; transform: translateY(10px); } }
 .np-visual:hover .np-cover { transform: translateX(-2%) rotate(-1deg); }
 .np-grooves {
   position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center;

@@ -1145,3 +1145,9 @@ html.calm-motion .tls-note.on .tls-note-mark span { transition: none; animation:
   .turbo:focus-visible { outline: 1px solid color-mix(in srgb, var(--ink) 60%, transparent); outline-offset: 2px; }
   .turbo-note { top: auto; bottom: 18vh; left: var(--gutter); right: auto; }
 }
+/* Song change: the title slides up into place and the disc gives a quick spin. */
+.media-band.is-new .mb-title { animation: mb-rise .7s cubic-bezier(.2, .8, .2, 1); }
+.media-band.is-new .mb-disc { animation: mb-swap .9s cubic-bezier(.2, .8, .2, 1); }
+@keyframes mb-rise { from { opacity: 0; transform: translateY(.6em); } }
+@keyframes mb-swap { from { transform: rotate(-540deg) scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .media-band.is-new .mb-title, .media-band.is-new .mb-disc { animation: none; } }

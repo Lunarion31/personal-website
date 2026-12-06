@@ -94,7 +94,7 @@
   async function listening() {
     let track;
     try {
-      const response = await fetch(api + '/api/listening', { signal: AbortSignal.timeout(10000) });
+      const response = await fetch(api + '/api/listening', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
       if (!response.ok) throw Error();
       ({ track } = await response.json());
       if (track) remember(track);
@@ -103,7 +103,26 @@
       if (!track) { stateText.textContent = 'Can’t reach the music right now.'; return; }
       track = { ...track, nowPlaying: false, position: null };   // old news: don't spin or tick
     }
-    paint(track);
+    swap(track);
+  }
+
+  // A new song: the record slides back into its sleeve, the sleeve changes, and the new record
+  // slides out. The same song (or the first load) just repaints.
+  let shown = null;
+  let last = null;
+  function swap(track, force = false) {
+    last = track;
+    const key = track ? `${track.name}\n${track.artist}` : '';
+    const changed = force || (shown !== null && key !== shown);
+    shown = key;
+    if (!changed || matchMedia('(prefers-reduced-motion: reduce)').matches) return paint(track);
+    np.classList.add('is-swapping');
+    setTimeout(() => {
+      paint(track);
+      np.classList.remove('is-swapping');
+      np.classList.add('is-new');
+      setTimeout(() => np.classList.remove('is-new'), 1200);
+    }, 650);
   }
 
   function paint(track) {
@@ -319,7 +338,28 @@
     }
   }
 
-  window.lunarionListening = { reload: () => Promise.all([listening(), stats()]) };
+  // Local testing only: replay the song-change animation.
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    const b = Object.assign(document.createElement('button'), { textContent: 'Replay song change', className: 'pill ghost mono' });
+    b.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:9999';
+    b.onclick = () => { if (last) swap(last, true); };
+    document.body.append(b);
+  }
+
+  window.lunarionListening ={ reload: () => Promise.all([listening(), stats()]) };
   listening(); stats();
-  setInterval(() => { if (!document.hidden) listening(); }, 60000);
+  // Check again just after the song should end (or every 30 s when there's no clock), and as
+  // soon as the tab comes back, so a page left open follows along.
+  let poll = 0;
+  function next() {
+    clearTimeout(poll);
+    let wait = 30000;
+    if (playback?.playing) {
+      const left = playback.duration - (playback.position + Date.now() / 1000 - playback.updatedAt);
+      wait = Math.max(4000, Math.min(60000, left * 1000 + 3000));
+    }
+    poll = setTimeout(async () => { if (!document.hidden) await listening(); next(); }, wait);
+  }
+  next();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) listening().then(next); });
 })();
