@@ -23,14 +23,31 @@
   const setRoll = (el, text) => { const r = el.querySelector('.roll'); if (r) r.querySelectorAll('span').forEach(s => { s.textContent = text; }); else el.textContent = text; };
 
   let playback = null;    // { position, duration, updatedAt, playing } when the source reports them
+  // The tonearm: parked off to the side unless a song is playing, then on the record and moving
+  // from the outer groove (3.5deg) to the label (27deg) with the song.
+  const arm = np.querySelector('.np-arm');
+  function paintArm(at) {
+    if (!arm) return;
+    const on = !!playback?.playing && at !== null && !np.classList.contains('is-swapping') && np.classList.contains('is-loaded');
+    if (on && !np.classList.contains('arm-tracking')) setTimeout(() => np.classList.add('arm-tracking'), 1400);   // drop on first, then track
+    if (!on) np.classList.remove('arm-tracking');
+    arm.style.setProperty('--arm', on ? (3.5 + 23.5 * at / playback.duration).toFixed(2) + 'deg' : '-14deg');
+  }
   function paintTime() {
-    if (!playback) { time.hidden = true; return; }
+    if (!playback) { time.hidden = true; paintArm(null); return; }
     time.hidden = false;
     const extra = playback.playing ? Math.min(600, Math.max(0, Date.now() / 1000 - playback.updatedAt)) : 0;
     const at = Math.max(0, Math.min(playback.duration, playback.position + extra + scratch));
     pos.textContent = clock(at); dur.textContent = clock(playback.duration);
     fill.style.width = (at / playback.duration * 100).toFixed(2) + '%';
+    paintArm(at);
   }
+  // Where the song is right now, in seconds (null when the source doesn't report it).
+  const songAt = () => {
+    if (!playback) return null;
+    const extra = playback.playing ? Math.min(600, Math.max(0, Date.now() / 1000 - playback.updatedAt)) : 0;
+    return Math.max(0, Math.min(playback.duration, playback.position + extra + scratch));
+  };
   setInterval(() => { if (!document.hidden) paintTime(); }, 1000);
 
   // The record is a real one: grab the bare vinyl and turn it. It follows your hand, the time
@@ -146,10 +163,109 @@
         label.style.backgroundImage = `url("${track.image}")`;
         const top = $('pl-top'); if (top && !$('pl')?.classList.contains('has-pick')) { top.style.backgroundImage = `url("${track.image}")`; top.classList.add('has-art'); }
       } else { art.hidden = true; label.style.backgroundImage = ''; }
+      nowTrack = track; lyricLines = null; lyricFor = '';
+      if (np.classList.contains('show-lyrics')) showLyrics(false);
       playback = Number.isFinite(track.duration) && track.duration > 0 && Number.isFinite(track.position)
         ? { position: track.position, duration: track.duration, updatedAt: track.updatedAt || Date.now() / 1000, playing: !!track.nowPlaying } : null;
       paintTime();
   }
+
+  // Hover (or focus) the cover while a song is playing and the title turns into the line being
+  // sung right now, following the song. Synced lyrics come from LRCLIB through the Worker.
+  // One line at a time; songs without synced lyrics just keep their title.
+  let nowTrack = null, lyricLines = null, lyricFor = '', lyricTimer = 0;
+  const lyricEl = document.createElement('p');
+  lyricEl.className = 'np-lyric';
+  lyricEl.setAttribute('aria-hidden', 'true');
+  const stack = document.createElement('div');
+  stack.className = 'np-title-stack';
+  trackEl.replaceWith(stack);
+  stack.append(trackEl, lyricEl);
+  // The title slot's height changes with what's in it (a longer lyric wraps to more lines). The
+  // column is bottom-aligned, so animate that height and everything above it glides instead of jumping.
+  let glideEnd = 0;
+  // Call with the slot's height from before the content changed.
+  function glideStack(from) {
+    stack.style.height = '';
+    const to = stack.getBoundingClientRect().height;
+    if (Math.abs(to - from) < 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    stack.style.height = from + 'px';
+    void stack.offsetHeight;
+    stack.style.height = to + 'px';
+    clearTimeout(glideEnd);
+    glideEnd = setTimeout(() => { stack.style.height = ''; }, 520);
+  }
+  addEventListener('resize', () => { stack.style.height = ''; });
+  async function loadLyrics() {
+    const t = nowTrack, key = t ? `${t.artist}\u0000${t.name}` : '';
+    if (!t || !api || key === lyricFor) return lyricLines;
+    lyricFor = key; lyricLines = null;
+    try {
+      const q = new URLSearchParams({ artist: t.artist || '', track: t.name || '', album: t.album || '', duration: Math.round(t.duration || 0) });
+      const r = await fetch(api + '/api/lyrics?' + q, { signal: AbortSignal.timeout(10000) });
+      const { lines } = r.ok ? await r.json() : { lines: [] };
+      if (lyricFor === key) lyricLines = Array.isArray(lines) ? lines : [];
+    } catch { if (lyricFor === key) lyricLines = []; }
+    return lyricLines;
+  }
+  // Each word's start and end inside a line. Word-stamped lyrics give them exactly; otherwise the
+  // line's time (up to the next line, or roughly singing pace) is shared out by word length.
+  let lineAt = -2, words = [];
+  function wordTimes(i) {
+    const line = lyricLines[i], next = lyricLines[i + 1];
+    const parts = line.words?.length ? line.words.map(x => x.w) : (line.text || '').split(/\s+/).filter(Boolean);
+    if (!parts.length) return [];
+    const stop = next ? next.t : line.t + 6;
+    if (line.words?.length) {
+      return line.words.map((x, k) => {
+        const end = k + 1 < line.words.length ? line.words[k + 1].t : Math.min(stop, x.t + Math.max(.35, x.w.length * .09));
+        return { w: x.w, s: x.t, e: Math.max(x.t + .08, end) };
+      });
+    }
+    const chars = parts.reduce((n, w) => n + w.length + 1, 0);
+    const span = Math.max(.6, Math.min(stop - line.t - .1, chars * .075 + .3));
+    let s = line.t;
+    return parts.map(w => { const e = s + span * (w.length + 1) / chars; const out = { w, s, e }; s = e; return out; });
+  }
+  function lyricTick() {
+    const at = songAt();
+    if (at === null || !lyricLines?.length) return showLyrics(false);
+    let i = -1;
+    while (i + 1 < lyricLines.length && lyricLines[i + 1].t <= at + .15) i++;
+    if (i !== lineAt) {
+      const before = stack.getBoundingClientRect().height;
+      lineAt = i;
+      words = i < 0 ? [] : wordTimes(i);
+      lyricEl.replaceChildren(...(words.length ? words.flatMap((x, k) => {
+        const el = document.createElement('span');
+        el.className = 'w'; el.textContent = x.w; x.el = el;
+        return k ? [document.createTextNode(' '), el] : [el];
+      }) : [document.createTextNode('♪')]));
+      lyricEl.classList.toggle('rest', !words.length);
+      lyricEl.classList.remove('line-in'); void lyricEl.offsetWidth; lyricEl.classList.add('line-in');
+      glideStack(before);
+    }
+    for (const x of words) x.el.style.setProperty('--p', Math.max(0, Math.min(1, (at - x.s) / (x.e - x.s))).toFixed(3));
+  }
+  function showLyrics(on) {
+    cancelAnimationFrame(lyricTimer);
+    np.classList.toggle('show-lyrics', on);
+    if (!on) { const before = stack.getBoundingClientRect().height; lineAt = -2; lyricEl.textContent = ''; glideStack(before); return; }
+    const loop = () => { if (!np.classList.contains('show-lyrics')) return; lyricTick(); lyricTimer = requestAnimationFrame(loop); };
+    loop();
+  }
+  let wantLyrics = false;
+  async function lyricsOn() {
+    wantLyrics = true;
+    if (!nowTrack?.nowPlaying || !playback) return;
+    const lines = await loadLyrics();
+    if (wantLyrics && lines?.length && nowTrack?.nowPlaying) showLyrics(true);
+  }
+  function lyricsOff() { wantLyrics = false; showLyrics(false); }
+  cover.addEventListener('pointerenter', lyricsOn);
+  cover.addEventListener('pointerleave', lyricsOff);
+  cover.addEventListener('focus', lyricsOn);
+  cover.addEventListener('blur', lyricsOff);
 
   async function stats() {
     try {

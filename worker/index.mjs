@@ -3,6 +3,7 @@ import {readGuestbook,signGuestbook,moderateGuestbook} from './guestbook.mjs';
 import {steamHours, steamRecent} from './steam.mjs';
 import {publishMachine, readMachines} from './machines.mjs';
 import {changelogLines} from './changelog.mjs';
+import {lyrics} from './lyrics.mjs';
 
 async function listening({env}) {
   const headers = {'Cache-Control': 'public, max-age=60'};
@@ -125,6 +126,7 @@ export default {
     else if (path === '/api/steam-recent' && request.method === 'GET') response = await steamRecent({request, env, ctx});
     else if (path === '/api/machines' && request.method === 'GET') response = await readMachines({env});
     else if (path === '/api/visitor' && request.method === 'POST') response = await visitor({request, env});
+    else if (path === '/api/lyrics' && request.method === 'GET') response = await lyrics({request, ctx});
     else if (path === '/api/changelog' && request.method === 'POST') response = await changelogLines({request, env, ctx});
     else if (path === '/api/views' && (request.method === 'GET' || request.method === 'POST')) response = await views({request, env});
     else if (path === '/api/guestbook' && request.method === 'GET') response = await readGuestbook({env});

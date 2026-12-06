@@ -278,3 +278,48 @@ html.banana-open { overflow: hidden; }
 .banana.is-rising .banana-mount { animation: banana-rise 1s cubic-bezier(.2, .9, .3, 1.2) both; }
 @keyframes banana-rise { from { opacity: 0; transform: translateY(40px) scale(.8); } }
 @media (prefers-reduced-motion: reduce) { .banana.is-rising .banana-mount { animation: none; } }
+
+/* Live lyrics (media.js): hovering the cover swaps the title for the line being sung right now. */
+.np-title-stack { display: grid; }
+.np-title-stack > * { grid-area: 1 / 1; }
+.np-lyric { margin: 0; align-self: start; font: 700 clamp(28px, 4vw, 60px)/1.02 'Geist', sans-serif; letter-spacing: -.04em;
+  color: var(--ink); overflow-wrap: anywhere; opacity: 0; transform: translateY(8px); pointer-events: none;
+  transition: opacity .35s ease, transform .5s cubic-bezier(.2, .8, .2, 1); }
+.np-track { transition: opacity .35s ease, filter .35s ease; }
+.np.show-lyrics .np-track { opacity: 0; filter: blur(6px); }
+.np.show-lyrics .np-lyric { opacity: 1; transform: none; }
+.np.show-lyrics .np-lyric.line-in { animation: np-line .45s cubic-bezier(.2, .8, .2, 1); }
+@keyframes np-line { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } }
+@media (prefers-reduced-motion: reduce) { .np-lyric, .np-track { transition: opacity .2s linear; } .np.show-lyrics .np-lyric.line-in { animation: none; } }
+html.calm-motion .np.show-lyrics .np-lyric.line-in { animation: none; }
+/* Each word fills from dim to bright as it's sung, left to right, with a soft leading edge. */
+.np-lyric .w { --p: 0; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(90deg, var(--ink) calc(var(--p) * 120% - 20%), color-mix(in srgb, var(--ink) 28%, transparent) calc(var(--p) * 120%)); }
+.np-lyric.rest { color: color-mix(in srgb, var(--ink) 40%, transparent); }
+
+/* Tonearm (media.js sets --arm). It pivots just off the record's top-right. Parked off to the
+   side when nothing plays; while a song plays it rests on the record and tracks inward from the
+   outer groove to the label in time with the song. Angles come from the record's geometry:
+   about 3.5deg reaches the outer groove, 27deg the label's edge. */
+.np-arm { --arm: -14deg; --u: var(--s); position: absolute; z-index: 3; left: 136%; top: 4%; width: 0; height: 0;
+  transform: rotate(var(--arm)); transition: transform 1.4s cubic-bezier(.3, .7, .2, 1); pointer-events: none;
+  filter: drop-shadow(0 calc(var(--u) * .03) calc(var(--u) * .025) rgb(0 0 0 / 45%)); }
+.np.arm-tracking .np-arm { transition-duration: 1s; transition-timing-function: linear; }
+.np-arm > i { position: absolute; display: block; }
+.arm-base { left: calc(var(--u) * -.055); top: calc(var(--u) * -.055); width: calc(var(--u) * .11); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #6d6a64, #2a2826 55%, #141312 100%);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 25%), 0 0 0 calc(var(--u) * .008) #0c0b0a; }
+.arm-base::after { content: ''; position: absolute; inset: 32%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #c9c4ba, #6f6b64); }
+.arm-rod { left: calc(var(--u) * -.007); top: 0; width: calc(var(--u) * .014); height: calc(var(--u) * .62); border-radius: 999px;
+  background: linear-gradient(90deg, #5d5a55, #e4dfd5 40%, #9c978e 60%, #3c3a37); }
+/* The headshell sits at the end, turned in the way real ones are, with the stylus under its tip. */
+.arm-head { position: absolute; left: 50%; bottom: calc(var(--u) * -.055); width: calc(var(--u) * .045); height: calc(var(--u) * .085);
+  border-radius: calc(var(--u) * .008); transform: translateX(-50%) rotate(22deg); transform-origin: 50% 10%;
+  background: linear-gradient(90deg, #26241f, #4d4a44 45%, #1b1a17); box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%); }
+.arm-head::after { content: ''; position: absolute; left: 50%; bottom: calc(var(--u) * -.008); width: calc(var(--u) * .006); height: calc(var(--u) * .014);
+  transform: translateX(-50%); background: #d9d5cc; border-radius: 1px; }
+.arm-weight { left: calc(var(--u) * -.022); top: calc(var(--u) * -.13); width: calc(var(--u) * .044); height: calc(var(--u) * .075); border-radius: calc(var(--u) * .01);
+  background: linear-gradient(90deg, #2c2a27, #8d8880 45%, #3a3835); }
+@media (prefers-reduced-motion: reduce) { .np-arm { transition-duration: .01s; } }
+/* media.js animates this height when the lyric changes length, so the column above glides. */
+.np-title-stack { transition: height .5s cubic-bezier(.2, .8, .2, 1); overflow: visible; }
