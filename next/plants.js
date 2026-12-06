@@ -23,7 +23,7 @@
 // to finish before it appears. Soft finish: depth of field, a gentle glow, a warm grade
 // and film grain.
 import * as THREE from 'three/webgpu';
-import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, normalWorld, smoothstep, mrt, output, diffuseColor, normalView } from 'three/tsl';
+import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, normalWorld, smoothstep, mrt, output, diffuseColor, normalView, vec2, abs, min, length, screenCoordinate } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadPlantSky } from './plant-sky.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
@@ -680,66 +680,30 @@ async function grow(beds, front, assets) {
   function size() {
     lastLayout = null;
     W = innerWidth; H = innerHeight;
-    maskSvg?.setAttribute('width', W);
-    maskSvg?.setAttribute('height', H);
     renderer.setPixelRatio(ratio());
     renderer.setSize(W, H, false);
+    if (holeRatio) holeRatio.value = renderer.getPixelRatio();
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
   }
-  // Fade leaves around the header and caption. Keep the mask in the DOM so moving text
-  // only changes its rectangle, without encoding and decoding a PNG on every scroll frame.
+  // Fade leaves around the header and caption. The holes are cut in the finishing shader (see
+  // post.outputNode): a soft rounded rectangle per element, its rectangle passed in as a uniform.
+  // (A CSS mask-image pointing at a blurred SVG mask did the same, but the browser re-rasterised it
+  // for the whole window on every scroll frame while the caption moved, which made scrolling the
+  // hero crawl.)
   const avoidSel = [...new Set(beds.map(el => el.dataset.plantsAvoid).filter(Boolean))].join(',');
-  const avoid = avoidSel ? [...document.querySelectorAll(avoidSel)] : [];
-  const movingHoles = avoid.some(el => !el.closest('.chrome'));
-  const svgNS = 'http://www.w3.org/2000/svg';
-  function maskElement(name, attrs, parent) {
-    const el = document.createElementNS(svgNS, name);
-    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
-    parent?.append(el);
-    return el;
-  }
-  const maskName = front ? 'plants-front-text-mask' : 'plants-back-text-mask';
-  const maskRects = [];
-  let maskSvg = null;
-  if (avoid.length) {
-    maskSvg = maskElement('svg', { style: 'position:absolute;pointer-events:none' }, layer);
-    const defs = maskElement('defs', {}, maskSvg);
-    const filter = maskElement('filter', {
-      id: maskName + '-blur', x: '-100%', y: '-100%', width: '300%', height: '300%',
-    }, defs);
-    maskElement('feGaussianBlur', { stdDeviation: 14 }, filter);
-    const mask = maskElement('mask', {
-      id: maskName, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: '100%', height: '100%',
-    }, defs);
-    maskElement('rect', { width: '100%', height: '100%', fill: 'white' }, mask);
-    for (const target of avoid) {
-      const rect = maskElement('rect', {
-        rx: 18, fill: 'black', filter: `url(#${maskName}-blur)`,
-      }, mask);
-      maskRects.push({ target, rect, bounds: null });
-    }
-  }
-  let maskOn = false;
+  const avoid = avoidSel ? [...document.querySelectorAll(avoidSel)].slice(0, 6) : [];
+  const OFF = [-1e5, -1e5, 0, 0];
+  const holeU = avoid.map(() => uniform(new THREE.Vector4(...OFF)));
+  let holeRatio = null;   // the canvas pixel ratio, for the shader to turn pixels into CSS px
   function holes() {
-    let visible = false;
-    for (const hole of maskRects) {
-      const b = hole.target.getBoundingClientRect();
-      if (!b.width || b.bottom < -40 || b.top > H + 40) {
-        if (hole.bounds) hole.rect.setAttribute('width', 0);
-        hole.bounds = null;
-        continue;
-      }
-      visible = true;
-      const bounds = [b.left - 22, b.top - 18, b.width + 44, b.height + 36];
-      ['x', 'y', 'width', 'height'].forEach((key, index) => {
-        if (bounds[index] !== hole.bounds?.[index]) hole.rect.setAttribute(key, bounds[index]);
-      });
-      hole.bounds = bounds;
-    }
-    if (visible === maskOn) return;
-    maskOn = visible;
-    layer.style.maskImage = visible ? `url(#${maskName})` : '';
+    avoid.forEach((target, i) => {
+      const b = target.getBoundingClientRect();
+      const v = holeU[i].value;
+      if (!b.width || b.bottom < -60 || b.top > H + 60) { v.set(...OFF); return; }
+      // Centre and half-size of the padded rectangle, in CSS pixels from the canvas's top left.
+      v.set(b.left + b.width / 2, b.top + b.height / 2, b.width / 2 + 22, b.height / 2 + 18);
+    });
   }
   size();
   const plan = planBeds(beds);
@@ -797,7 +761,19 @@ async function grow(beds, front, assets) {
   rgb = mix(vec3(luminance(rgb)), rgb, 1.15).mul(vec3(1.05, 1.0, .92));
   const alpha = max(color.a, luminance(rgb).mul(4)).clamp(0, 1);
   const grained = film(vec4(rgb, 1), float(.14)).rgb;
-  post.outputNode = vec4(grained.mul(alpha.greaterThan(.001).select(float(1), float(0))), alpha);
+  let keep = float(1);
+  if (holeU.length) {
+    const ratioU = uniform(renderer.getPixelRatio());
+    holeRatio = ratioU;
+    const p = screenCoordinate.xy.div(ratioU);
+    for (const h of holeU) {
+      // Rounded-box distance (radius 18), faded over ±28px like the old 14px blur.
+      const q = abs(p.sub(h.xy)).sub(h.zw).add(18);
+      const d = length(max(q, vec2(0))).add(min(max(q.x, q.y), 0)).sub(18);
+      keep = keep.mul(smoothstep(-28, 28, d));
+    }
+  }
+  post.outputNode = vec4(grained.mul(alpha.greaterThan(.001).select(float(1), float(0))).mul(keep), alpha.mul(keep));
 
   // 60 fps while the page moves (the beds follow their elements); otherwise half rate, which
   // is plenty for the slow wind and halves the GPU work.
@@ -851,6 +827,7 @@ async function grow(beds, front, assets) {
   }
 
   function draw(y, rects) {
+    if (holeU.length) holes();   // the holes move with the page; keep them in step with this frame
     shyState();
     place(rects);
     const dark = root.dataset.theme === 'dark';
@@ -1028,16 +1005,7 @@ async function grow(beds, front, assets) {
 
     const invalidate = () => wake();
     const scroll = () => wake(true);
-    if (movingHoles) {
-      let frame = 0;
-      addEventListener('scroll', () => {
-        if (!frame) frame = requestAnimationFrame(() => {
-          frame = 0;
-          if (!disposed) holes();
-        });
-      }, { passive: true, signal });
-    }
-    if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { if (!disposed) holes(); });
+    if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { if (!disposed) wake(); });
     addEventListener('scroll', scroll, { passive: true, signal });
     addEventListener('resize', resize, { signal });
     addEventListener('plants-night', invalidate, { signal });
