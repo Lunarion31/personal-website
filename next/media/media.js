@@ -234,30 +234,61 @@
   }
 
   // Games: Steam art per row. Mouse: one card follows the pointer, eased, tilting with its speed.
+  // The list in the HTML is a fallback: the Worker's /api/steam-recent replaces it with the ten
+  // games last played on Steam (with hours), and if that fails the hand-picked list stays and only
+  // its hours are fetched.
   const games = $('game-list'), peek = $('game-peek');
   if (games) {
-    const steam = (li, kind) => `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${li.dataset.app}/${kind || li.dataset.art || 'library_600x900'}.jpg`;
-    for (const li of games.children) {
-      const h = Number(li.dataset.hours);
-      if (h > 0) li.querySelector('.game-hrs').textContent = `${h.toLocaleString('en-US')} h`;
+    const steam = (li, kind) => (!kind && li.dataset.src) || `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${li.dataset.app}/${kind || li.dataset.art || 'library_600x900'}.jpg`;
+    const showHours = (li, h) => { if (Number.isSafeInteger(h) && h > 0) li.querySelector('.game-hrs').textContent = `${h.toLocaleString('en-US')} h`; };
+    // Not every game has the tall library cover; fall back to the wide store header, then to no art.
+    // Probed with a plain Image (the row thumbnails are hidden on desktop, where a lazy <img> would
+    // never load), which also warms the cache for the hover card.
+    const dress = li => {
+      showHours(li, Number(li.dataset.hours));
       const im = document.createElement('img');
-      im.className = 'game-thumb'; im.alt = ''; im.loading = 'lazy'; im.src = steam(li);
+      im.className = 'game-thumb'; im.alt = '';
       li.insertBefore(im, li.children[1]);
-    }
-    // Hours come live from Steam through the Worker (cached for an hour); rows with no hours stay clean.
-    const rows = [...games.children];
-    fetch(`${api}/api/steam-hours?apps=${rows.map(li => li.dataset.app).join(',')}`, { signal: AbortSignal.timeout(10000) })
+      const probe = new Image();
+      probe.onerror = () => {
+        // The Worker names the real header image for newer games, whose art sits under hashed paths.
+        if (li.dataset.header && probe.src !== li.dataset.header) { probe.src = li.dataset.header; return; }
+        if (!li.dataset.art && !li.dataset.header) { li.dataset.art = 'header'; probe.src = steam(li); }
+        else { li.dataset.art = 'none'; im.remove(); }
+      };
+      probe.onload = () => { im.src = probe.src; if (probe.src === li.dataset.header) li.dataset.src = probe.src; };
+      probe.src = steam(li);
+    };
+    const row = (g, i) => {
+      const li = document.createElement('li');
+      li.dataset.app = g.app; li.dataset.hours = g.hours || '';
+      if (typeof g.art === 'string' && /^https:\/\/[a-z.]*steamstatic\.com\//.test(g.art)) li.dataset.header = g.art;
+      const num = document.createElement('span'); num.className = 'mono'; num.textContent = String(i + 1).padStart(2, '0');
+      const name = document.createElement('span'); name.className = 'game-name'; name.textContent = g.name;
+      const hrs = document.createElement('span'); hrs.className = 'game-hrs mono';
+      li.append(num, name, hrs);
+      return li;
+    };
+    for (const li of games.children) dress(li);
+    fetch(`${api}/api/steam-recent`, { signal: AbortSignal.timeout(10000) })
       .then(r => r.ok ? r.json() : Promise.reject())
-      .then(({ hours }) => {
-        for (const li of rows) {
-          const h = hours?.[li.dataset.app];
-          if (Number.isSafeInteger(h) && h > 0) li.querySelector('.game-hrs').textContent = `${h.toLocaleString('en-US')} h`;
-        }
+      .then(({ games: recent }) => {
+        const valid = (Array.isArray(recent) ? recent : []).filter(g => Number.isSafeInteger(g?.app) && typeof g.name === 'string');
+        if (valid.length < 3) return Promise.reject();
+        games.replaceChildren(...valid.map(row));
+        for (const li of games.children) dress(li);
+        games.dataset.live = '';
+      })
+      .catch(() => {
+        // Fall back to the hand-picked list, with live hours where the Worker has them.
+        const rows = [...games.children];
+        return fetch(`${api}/api/steam-hours?apps=${rows.map(li => li.dataset.app).join(',')}`, { signal: AbortSignal.timeout(10000) })
+          .then(r => r.ok ? r.json() : Promise.reject())
+          .then(({ hours }) => { for (const li of rows) showHours(li, hours?.[li.dataset.app]); });
       }).catch(() => {});
     const fine = matchMedia('(hover: hover) and (pointer: fine)');
     if (peek && fine.matches) {
       const img = peek.querySelector('img');
-      [...games.children].forEach(li => { const p = new Image(); p.src = steam(li); });  // warm the cache
       let x = 0, y = 0, tx = 0, ty = 0, raf = 0, active = null;
       const tick = () => {
         const dx = tx - x; x += dx * .18; y += (ty - y) * .18;
@@ -270,6 +301,7 @@
         // Sit just past the end of the name so it never covers what you're pointing at.
         const end = li ? li.querySelector('.game-name').getBoundingClientRect().right + 32 : 0;
         tx = Math.min(Math.max(e.clientX + 28, end), innerWidth - peek.offsetWidth - 16); ty = e.clientY;
+        if (li && li.dataset.art === 'none') { active = null; peek.classList.remove('on'); return; }
         if (li && li !== active) {
           if (!active) { x = tx; y = ty; }
           active = li;
