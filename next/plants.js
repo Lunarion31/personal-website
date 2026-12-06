@@ -335,6 +335,7 @@ async function grow(beds, front, assets) {
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  await window.pageSettled;   // let a page transition finish before the GPU spins up
   const [[sky, models]] = await Promise.all([assets, renderer.init()]);
   // r181 removed the renderer wrapper. Keep the same fence for each backend.
   const backend = renderer.backend;

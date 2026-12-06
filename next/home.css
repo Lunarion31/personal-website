@@ -876,26 +876,38 @@ html.pre .hero-controls, html.forming .hero-controls { visibility: hidden; }
 .plants-canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.6s ease; }
 .plants-canvas.on { opacity: 1; }
 
-/* Page transitions (transitions.js names the shared parts). The outgoing page breaks up into
-   grains, sweeping across, while drifting slightly; the new page is already underneath. The
+/* Page transitions (transitions.js names the shared parts). A drafting line sweeps across the
+   screen and the outgoing page is erased behind it, uncovering the new page underneath. The
    record and the "media" title morph between the home and media pages. */
 @view-transition { navigation: auto; }
 ::view-transition-group(*) { animation-duration: 1.15s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-::view-transition-old(root) {
-  z-index: 2;
-  -webkit-mask-image: url(/next/img/dust-mask.png); mask-image: url(/next/img/dust-mask.png);
-  -webkit-mask-size: 300% 100%; mask-size: 300% 100%;
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  animation: vt-dust 1.25s cubic-bezier(.45, .05, .55, .95) both, vt-drift 1.25s cubic-bezier(.4, 0, .7, .7) both;
-}
-::view-transition-new(root) { animation: vt-settle 1.2s cubic-bezier(.2, .8, .2, 1) both; }
+::view-transition-old(root) { z-index: 2;
+  /* A soft edge just behind the line: a cheap two-stop gradient, slid across. */
+  -webkit-mask: linear-gradient(90deg, transparent 50%, #000 52.83%) 100% 0 / 212% 100% no-repeat;
+  mask: linear-gradient(90deg, transparent 50%, #000 52.83%) 100% 0 / 212% 100% no-repeat;
+  animation: vt-erase 1.3s cubic-bezier(.65, 0, .35, 1) both; }
+::view-transition-new(root) { animation: vt-settle 1s cubic-bezier(.2, .8, .2, 1) both; }
+/* The line itself (transitions.js adds it to the outgoing page just before the snapshot). */
+::view-transition-group(vt-line) { z-index: 3; animation: none; }
+::view-transition-old(vt-line) { animation: vt-sweep 1.3s cubic-bezier(.65, 0, .35, 1) both; }
+/* A T-square edge: the rule, a ruler's ticks along it (every 8px, longer every 40px), and the sheet
+   it's heading to. */
+.vt-line { position: fixed; top: 0; bottom: 0; left: -64px; width: 64px; z-index: 100; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--iris) 16%, transparent));
+  border-right: 1px solid var(--iris); }
+.vt-line::before { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 12px;
+  background:
+    repeating-linear-gradient(180deg, var(--iris) 0 1px, transparent 1px 40px) right / 12px 100% no-repeat,
+    repeating-linear-gradient(180deg, color-mix(in srgb, var(--iris) 70%, transparent) 0 1px, transparent 1px 8px) right / 6px 100% no-repeat; }
+.vt-read { position: absolute; right: 18px; top: 50%; transform: translateY(-50%) rotate(-90deg); transform-origin: right center;
+  white-space: nowrap; color: var(--iris); font: 400 10px/1 'Geist Mono', ui-monospace, monospace; letter-spacing: .04em; }
+@keyframes vt-erase { to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes vt-sweep { from { transform: translateX(0); } to { transform: translateX(112vw); } }
 /* The small nav word blurs when blown up, so let it go quickly and the crisp title take over. */
 ::view-transition-old(media-sleeve) { display: none; }
 ::view-transition-new(media-sleeve) { animation: none; }
 ::view-transition-old(media-title) { animation-duration: .25s; }
 ::view-transition-new(media-title) { animation-duration: .45s; }
-@keyframes vt-dust { from { -webkit-mask-position: 0 0; mask-position: 0 0; } to { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
-@keyframes vt-drift { to { transform: translate(-28px, -8px); } }
 @keyframes vt-settle { from { transform: scale(.992); } }
 /* The nav normally inverts over the page; while it's morphing it needs its own ink colour. */
 .vt-morph .chrome-nav a[href="/next/media/"] { color: var(--ink); }

@@ -57,6 +57,7 @@ async function buttonIn3D() {
   renderer.setPixelRatio(Math.min(devicePixelRatio * 1.5, 3));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = THREE.NeutralToneMapping;   // AgX washes a saturated red out to pink
+  await window.pageSettled;
   await renderer.init();
   const scene = new THREE.Scene();
   const sky = await loadPlantSky();

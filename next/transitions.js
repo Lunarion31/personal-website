@@ -1,7 +1,7 @@
 // Page transitions (cross-document View Transitions; the CSS is in home.css). Between the home
 // page and the media page, the record and the "media" title morph into each other: the small
 // spinning disc in the home page's media band becomes the big record on the Listening card,
-// and the nav word becomes the page title. Everything else turns to dust (home.css).
+// and the nav word becomes the page title. A drafting line wipes the rest away (home.css).
 // Names are only handed out to elements that are on screen at the moment of the switch, so
 // nothing flies in from off the page. Browsers without the API just load the page.
 (() => {
@@ -12,6 +12,13 @@
   const page = url => { try { return PAGES[new URL(url, location.href).pathname] ? new URL(url, location.href).pathname : null; } catch { return null; } };
   const visible = el => { const r = el.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
   const root = document.documentElement;
+
+  // Heavy start-up (WebGPU renderers, shader compiles) waits for this, so it doesn't stall the
+  // transition's frames. Resolves straight away on a normal load; capped in case nothing fires.
+  let settle;
+  window.pageSettled = new Promise(r => { settle = r; });
+  if (!('onpagereveal' in window)) settle();
+  setTimeout(() => settle(), 2000);
 
   function name(here, there, transition, arriving) {
     if (!here || !there || here === there) return;
@@ -32,11 +39,24 @@
   // Leaving this page: name what's on screen before the browser takes its snapshot.
   addEventListener('pageswap', e => {
     if (!e.viewTransition) return;
+    // The drafting line that wipes this page away.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const line = document.createElement('i');
+      line.className = 'vt-line'; line.style.viewTransitionName = 'vt-line';
+      const to = page(e.activation?.entry?.url || '');
+      const read = document.createElement('b');
+      read.className = 'vt-read';
+      read.textContent = to === '/' ? '→ 01/04, Home' : to === '/next/media/' ? '→ 04/04, Media' : '→ next sheet';
+      line.append(read);
+      document.body.append(line);
+      e.viewTransition.finished.finally(() => line.remove());
+    }
     name(page(location.href), page(e.activation?.entry?.url || ''), e.viewTransition);
   });
   // Arriving: name the matching elements before the first frame is drawn.
   addEventListener('pagereveal', e => {
-    if (!e.viewTransition) return;
+    if (!e.viewTransition) { settle(); return; }
+    e.viewTransition.finished.then(settle, settle);
     const from = navigation?.activation?.from?.url;
     name(page(location.href), page(from || ''), e.viewTransition, true);
   });
