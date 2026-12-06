@@ -478,4 +478,40 @@
   }
   next();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) listening().then(next); });
+
+  // Live updates: the Worker pushes the moment the Cider plugin reports a change (worker/live.mjs),
+  // so skips and pauses show up right away. Polling above keeps running as the fallback.
+  let live = null, liveRetry = 1000, livePing = 0;
+  function connectLive() {
+    if (!api || live || document.hidden || !('WebSocket' in window)) return;
+    let ws;
+    try { ws = new WebSocket(api.replace(/^http/, 'ws') + '/api/listening/live'); } catch { return; }
+    live = ws;
+    ws.addEventListener('open', () => {
+      liveRetry = 1000;
+      clearInterval(livePing);
+      livePing = setInterval(() => { try { ws.send('ping'); } catch {} }, 45000);
+    });
+    ws.addEventListener('message', e => {
+      if (e.data === 'pong') return;
+      try {
+        const { track } = JSON.parse(e.data);
+        if (track === undefined) return;
+        if (track) remember(track);
+        swap(track);
+        next();
+      } catch {}
+    });
+    ws.addEventListener('close', () => {
+      clearInterval(livePing);
+      if (live === ws) live = null;
+      if (!document.hidden) setTimeout(connectLive, liveRetry);
+      liveRetry = Math.min(60000, liveRetry * 2);
+    });
+  }
+  connectLive();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { try { live?.close(1000); } catch {} live = null; }
+    else connectLive();
+  });
 })();

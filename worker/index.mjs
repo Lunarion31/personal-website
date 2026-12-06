@@ -4,6 +4,8 @@ import {steamHours, steamRecent} from './steam.mjs';
 import {publishMachine, readMachines} from './machines.mjs';
 import {changelogLines} from './changelog.mjs';
 import {lyrics} from './lyrics.mjs';
+import {openLive, broadcast} from './live.mjs';
+export {NowPlaying} from './live.mjs';
 
 async function listening({env}) {
   const headers = {'Cache-Control': 'public, max-age=60'};
@@ -100,6 +102,8 @@ export default {
       if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
       if(request.method!=='POST')return new Response('Method not allowed',{status:405,headers});
       const response=await publishCider({request,env});
+      // Tell every open media page right away (live.mjs), without holding up the plugin.
+      if(response.ok&&env.MUSIC_SOURCE==='cider')ctx.waitUntil(ciderListening({env}).then(r=>r.ok?r.json():null).then(d=>d&&broadcast(env,d)).catch(()=>{}));
       const result=new Response(response.body,response);for(const [key,value] of Object.entries(headers))result.headers.set(key,value);return result;
     }
     // The computers' reporters post from a terminal too: token only, no browser origin.
@@ -112,6 +116,8 @@ export default {
     const origin = request.headers.get('Origin');
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
     if (!origin || !allowed.includes(origin)) return new Response('Forbidden', {status: 403});
+    // The live now-playing socket returns its own 101 response, so it skips the CORS wrapper below.
+    if (path === '/api/listening/live') return openLive(request, env);
     const headers = {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',

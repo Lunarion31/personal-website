@@ -13,6 +13,12 @@
       "database_id": "3736bdc4-6124-435e-9614-4f58f5a14084"
     }
   ],
+  "durable_objects": {
+    "bindings": [{ "name": "NOW", "class_name": "NowPlaying" }]
+  },
+  "migrations": [
+    { "tag": "v1-now-playing", "new_sqlite_classes": ["NowPlaying"] }
+  ],
   "preview_urls": false,
   "observability": {
     "enabled": true,
