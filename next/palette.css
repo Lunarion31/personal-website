@@ -241,3 +241,14 @@ html:has(.command-palette[open]) { overflow: hidden; }
 }
 .palette-cycle button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .palette-cycle + .palette-return { margin-left: 0; }
+
+/* Changelog (changelog.js): commits grouped by day. */
+.palette-monitor .log-day { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.palette-monitor .log-day:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.palette-monitor .log-day h3 { margin: 0 0 6px; font-size: 11px; font-weight: 400; color: var(--muted); }
+.palette-monitor .log-day ol { list-style: none; margin: 0; padding: 0; }
+.palette-monitor .log-day a { display: flex; justify-content: space-between; gap: 12px; padding: 6px 8px; margin: 0 -8px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 14px; line-height: 1.4; }
+.palette-monitor .log-day a:hover, .palette-monitor .log-day a:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.palette-monitor .log-day a span { flex: none; font-size: 11px; color: var(--muted); padding-top: 2px; }
+.palette-monitor .log-more { margin: 16px 0 0; font-size: 12px; }
+.palette-monitor .log-more a { color: var(--muted); }

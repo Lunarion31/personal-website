@@ -81,26 +81,29 @@
     return viewAnimations[0];
   }
 
-  async function showMonitor() {
+  async function showMonitor(kind = 'perf') {
+    const log = kind === 'log';
+    const name = log ? 'Changelog' : 'Performance Monitor';
+    dialog.querySelector('#palette-monitor-title').textContent = name;
     const before = capturePanel();
     monitorOpen = true;
     monitorHead.hidden = false;
     search.hidden = true;
     status.textContent = '';
     dialog.classList.add('show-monitor');
-    dialog.setAttribute('aria-label', 'Performance Monitor');
+    dialog.setAttribute('aria-label', name);
     results.classList.add('palette-monitor');
     results.setAttribute('role', 'region');
-    results.setAttribute('aria-label', 'Performance metrics');
-    results.textContent = 'Loading performance metrics…';
+    results.setAttribute('aria-label', log ? 'Recent changes' : 'Performance metrics');
+    results.textContent = log ? 'Loading changes…' : 'Loading performance metrics…';
     results.scrollTop = 0;
     monitorHead.focus({ preventScroll: true });
     animateView(before, monitorHead, 1);
     try {
-      const { mountMonitor } = await import('/next/performance-monitor.js?v=3');
+      const { mountMonitor } = await import(log ? '/next/changelog.js?v=1' : '/next/performance-monitor.js?v=3');
       if (monitorOpen && dialog.open && !stopMonitor) stopMonitor = mountMonitor(results, status);
     } catch {
-      if (monitorOpen && dialog.open) results.textContent = 'Performance metrics could not load.';
+      if (monitorOpen && dialog.open) results.textContent = log ? 'The changelog could not load.' : 'Performance metrics could not load.';
     }
   }
 
@@ -233,6 +236,10 @@
         {
           label: 'Performance Monitor', detail: '→', keywords: 'fps diagnostics frame rate timing graphics memory stats benchmark',
           run: () => { commandScroll = results.scrollTop; showMonitor(); },
+        },
+        {
+          label: 'Changelog', detail: '→', keywords: 'changes updates commits history new whats new log',
+          run: () => { commandScroll = results.scrollTop; showMonitor('log'); },
         },
         {
           label: 'Replay the intro', keywords: 'hands creation adam landing start again',
