@@ -23,7 +23,7 @@
 // to finish before it appears. Soft finish: depth of field, a gentle glow, a warm grade
 // and film grain.
 import * as THREE from 'three/webgpu';
-import { positionLocal, positionView, vertexColor, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, normalWorld, smoothstep, mrt, output, diffuseColor, normalView, vec2, abs, min, length, screenCoordinate, step } from 'three/tsl';
+import { positionLocal, positionView, vertexColor, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, materialMetalness, positionWorld, normalWorld, smoothstep, mrt, output, diffuseColor, normalView, vec2, abs, min, length, screenCoordinate, step } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadPlantSky } from './plant-sky.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
@@ -455,6 +455,217 @@ async function grow(beds, front, assets) {
     treeline.instanceMatrix.needsUpdate = true;
   }
 
+  // December, front layer (over the page, so nothing covers them): garlands swagged across the top
+  // of the sections marked data-garland.
+  // Each swag is the bottom of a wreath (Jerovdl, CC BY) pinned at both ends with a red bow
+  // (from the same wreath) over a holly sprig (Kade.Wolfe, CC BY); a glitter ball (kons127, CC BY)
+  // hangs from each dip on a thread. data-garland="kiss" hangs mistletoe from the middle dip
+  // instead. All of it sits in the plants' scene, so it gets the same moonlight, fog and blur.
+  const garlandEls = front && window.december ? [...document.querySelectorAll('[data-garland]')] : [];
+  // data-garland-pin=".hero-planter": pin the bows to the face of that element instead of to the wall
+  // with tacks and ribbon, so the whole garland hangs from it. The planter sits under this canvas, so
+  // an invisible stand-in for it (depth only, no colour) hides the hero's plants that root behind it,
+  // and the garland, a little nearer the camera, draws over it.
+  const garlandTop = el => {
+    const pin = el.dataset.garlandPin && document.querySelector(el.dataset.garlandPin);
+    if (!pin) return el.getBoundingClientRect().top + 22 + (Number(el.dataset.garlandDrop) || 0);
+    const p = pin.getBoundingClientRect();
+    return p.top + p.height * .55;   // the middle of the planter's face
+  };
+  // Everything shrinks on narrower windows (down to 55% on a phone), and the swags get shorter to match.
+  const garlandUnit = () => Math.min(1, Math.max(.55, innerWidth / 1400));
+  const garlandCount = el => Math.max(2, Math.round(el.getBoundingClientRect().width / (400 * garlandUnit())));
+  const garlandOn = el => { const t = garlandTop(el); return t < H + 40 && t + 300 > 0; };
+  const garlands = [];   // { el, kiss, n, swags: [], pins: [], balls: [], threads: [], mistletoe }
+  let garlandParts = null;
+  // Late sun through a window, low from the upper left: the faces turned toward it warm up, most of
+  // all inside a broad shaft of light that falls across the page on a slant (in world space, so the
+  // garland passes through it as you scroll). Added as light, so it brightens what's there rather
+  // than glowing, and it stays under the glow pass.
+  const sunU = uniform(.5);
+  const sunDir = vec3(-.62, .62, .48).normalize();
+  const d = positionWorld.x.mul(.8).add(positionWorld.y.mul(.6)).add(.15);
+  const shaft = d.mul(d).mul(-3.2).exp().mul(.7).add(.3);
+  function sunlit(mat, base = null) {
+    const facing = normalWorld.dot(sunDir).max(0);
+    mat.emissiveNode = (base ?? materialColor.rgb).mul(vec3(1, .66, .36)).mul(facing.mul(facing.add(.35))).mul(shaft).mul(sunU);
+    return mat;
+  }
+  // A standard material as a node material, so the sun can go on it.
+  function toNode(s) {
+    return new THREE.MeshStandardNodeMaterial({
+      map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap,
+      color: s.color, roughness: s.roughness, metalness: s.metalness, side: THREE.DoubleSide, alphaTest: s.alphaTest,
+    });
+  }
+  if (garlandEls.length) {
+    const load = name => new GLTFLoader().loadAsync('/assets/xmas/' + name + '.glb').then(g => g.scene);
+    Promise.all(['swag', 'bow', 'holly', 'ball'].map(load)).then(([swag, bow, holly, ball]) => {
+      if (disposedLayer) return;
+      // Snow settles on whatever faces up (needles, the tops of the bows and leaves), like the
+      // plants' own frost, with a little always lying there in December.
+      const frost = snowU.max(.4).mul(smoothstep(.45, .95, normalWorld.y)).mul(.7);
+      for (const part of [swag, bow, holly]) part.traverse(o => {
+        if (!o.isMesh) return;
+        const mat = toNode(o.material);
+        mat.colorNode = vec4(mix(materialColor.rgb, vec3(.52, .55, .6), frost), materialColor.a);   // the plants' snow: dim enough to stay out of the glow pass
+        mat.roughnessNode = mix(materialRoughness, float(.9), frost);
+        mat.metalnessNode = mix(materialMetalness, float(0), frost);
+        sunlit(mat, mat.colorNode.rgb);
+        o.material = mat;
+        o.frustumCulled = false;
+      });
+      ball.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+      // The ball's glitter is grey; each one takes a colour: deep red, old gold, frosted white.
+      const tints = [0x9c1a22, 0xc08a2e, 0xdfe6ee].map(c => {
+        const clone = ball.clone(true);
+        clone.traverse(o => { if (o.isMesh) { const m = toNode(o.material); m.color.set(c); m.metalness = .12; m.roughness = .32; m.metalnessMap = null; o.material = sunlit(m); } });
+        return clone;
+      });
+      const thread = new THREE.MeshBasicMaterial({ color: 0x8c8678 });
+      const threadGeo = new THREE.CylinderGeometry(1, 1, 1, 5).translate(0, -.5, 0);
+      const brass = new THREE.MeshStandardMaterial({ color: 0xc9a25a, metalness: .85, roughness: .32 });
+      const ribbon = new THREE.MeshStandardMaterial({ color: 0x8e1219, roughness: .55, side: THREE.DoubleSide });
+      const tackGeo = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2);   // a domed head, facing out
+      const strapGeo = new THREE.BoxGeometry(1, 1, .2).translate(0, -.5, 0);
+      garlandParts = { swag, bow, holly, tints, thread, threadGeo, brass: sunlit(toNode(brass)), ribbon: sunlit(toNode(ribbon)), tackGeo, strapGeo };
+      hangGarlands(true);
+      wake(true);
+    }).catch(error => console.warn('plants: no garlands', error));
+  }
+  // Mistletoe, built here: forked green stems, pairs of blunt leaves at the tips, pearly berries.
+  function makeMistletoe() {
+    const group = new THREE.Group();
+    let r = 5;
+    const rr = (a, b) => a + ((r = (r * 16807) % 2147483647) / 2147483647) * (b - a);
+    const stem = sunlit(new THREE.MeshStandardNodeMaterial({ color: 0x7c8a4c, roughness: .7 }));
+    const leaf = sunlit(new THREE.MeshStandardNodeMaterial({ color: 0x6f8244, roughness: .6, side: THREE.DoubleSide }));
+    const berry = sunlit(new THREE.MeshStandardNodeMaterial({ color: 0xc4c3b6, roughness: .25 }));
+    const leafGeo = new THREE.SphereGeometry(1, 14, 8).scale(.5, .016, .17).translate(.5, 0, 0);
+    const berryGeo = new THREE.SphereGeometry(.022, 12, 8);
+    for (let i = 0; i < 9; i++) {
+      const a = -Math.PI / 2 + (i - 4) * .3 + rr(-.1, .1), out = rr(.16, .26), tw = rr(-.5, .5);
+      const tip = new THREE.Vector3(Math.cos(a) * out, Math.sin(a) * out, Math.sin(tw) * .08);
+      const mid = tip.clone().multiplyScalar(.5).add(new THREE.Vector3(0, -.03, rr(-.03, .03)));
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(), mid, tip);
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, .0065, 5), stem));
+      for (const side of [-1, 1]) {
+        const l = new THREE.Mesh(leafGeo, leaf);
+        l.position.copy(tip);
+        l.rotation.set(rr(-.6, .6), rr(-.4, .4), a + side * .5);
+        l.scale.setScalar(rr(.13, .17) / .5 * .5);
+        group.add(l);
+      }
+      for (let j = 0; j < 2; j++) {
+        const b = new THREE.Mesh(berryGeo, berry);
+        b.position.copy(mid).lerp(tip, rr(.3, .9)).add(new THREE.Vector3(rr(-.02, .02), rr(-.02, .02), .02));
+        group.add(b);
+      }
+    }
+    return group;
+  }
+  // Lay the garlands out for the page as it is now: how many swags fit, and where the pins go.
+  function hangGarlands(rebuild = false) {
+    if (!garlandParts) return;
+    const P = garlandParts;
+    if (rebuild || garlands.some(g => g.n !== garlandCount(g.el))) {
+      for (const g of garlands) for (const o of [...g.swags, ...g.pins, ...g.balls, ...g.threads, g.mistletoe, g.shield]) if (o) scene.remove(o);
+      garlands.length = 0;
+      for (const el of garlandEls) {
+        const kiss = el.dataset.garland === 'kiss', n = garlandCount(el);
+        const g = { el, kiss, n, swags: [], pins: [], balls: [], threads: [], mistletoe: null };
+        for (let i = 0; i < n; i++) {
+          g.swags.push(P.swag.clone());
+        }
+        for (let i = 0; i <= n; i++) {
+          const pin = new THREE.Group(), holly = P.holly.clone(), bow = P.bow.clone();
+          holly.name = 'holly'; bow.name = 'bow';
+          // Pinned to the wall: a brass tack, and the bow tied on below it by a short loop of ribbon.
+          const tack = new THREE.Mesh(P.tackGeo, P.brass), loop = new THREE.Group();
+          tack.name = 'tack'; loop.name = 'loop';
+          for (const side of [-1, 1]) { const strap = new THREE.Mesh(P.strapGeo, P.ribbon); strap.rotation.z = side * .32; loop.add(strap); }
+          pin.add(holly, loop, bow, tack);
+          g.pins.push(pin);
+        }
+        const middle = Math.floor((n - 1) / 2);
+        for (let i = 0; i < n; i++) {
+          if (kiss && i === middle) { g.mistletoe = makeMistletoe(); continue; }
+          g.balls.push(P.tints[(i + garlands.length) % 3].clone());
+          g.threads.push(new THREE.Mesh(P.threadGeo, P.thread));
+        }
+        if (g.mistletoe) g.threads.push(new THREE.Mesh(P.threadGeo, new THREE.MeshStandardMaterial({ color: 0xa3161d, roughness: .5 })));
+        if (el.dataset.garlandPin) {
+          g.shield = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicNodeMaterial({ colorWrite: false }));
+          g.shield.renderOrder = -10;
+          g.shield.frustumCulled = false;
+        }
+        for (const o of [...g.swags, ...g.pins, ...g.balls, ...g.threads, g.mistletoe, g.shield]) if (o) scene.add(o);
+        garlands.push(g);
+      }
+    }
+    // Screen pixels to the scene, on the plane the garlands hang in.
+    const z = .52, halfH = (camera.position.z - z) * tan, halfW = halfH * camera.aspect, px = 2 * halfH / H;
+    const at = (x, y, o) => o.position.set((x / W * 2 - 1) * halfW, -(y / H * 2 - 1) * halfH, z);
+    for (const g of garlands) {
+      const r = g.el.getBoundingClientRect(), on = garlandOn(g.el), pinned = !!g.el.dataset.garlandPin;
+      for (const o of [...g.swags, ...g.pins, ...g.balls, ...g.threads, g.mistletoe, g.shield]) if (o) o.visible = on;
+      if (!on) continue;
+      const span = r.width / g.n, top = garlandTop(g.el), u = garlandUnit();
+      if (g.shield) {
+        const p = document.querySelector(g.el.dataset.garlandPin).getBoundingClientRect(), sz = .5;   // past the nearest leaves (the moss and celandine root up to z .35 and spread past it)
+        const sh = (camera.position.z - sz) * tan, sw = sh * camera.aspect, spx = 2 * sh / H;
+        g.shield.position.set(((p.left + p.right) / 2 / W * 2 - 1) * sw, -((p.top + p.bottom) / 2 / H * 2 - 1) * sh, sz);
+        g.shield.scale.set(p.width * spx, (p.height - 3) * spx, 1);
+        g.shield.position.y -= 1.5 * spx;   // leave the lit lip showing
+      }   // data-garland-drop: hang it lower, clear of what's above
+      const wide = span * px / .648 * 1.1, deep = wide * .62;   // a little shallower than the wreath's own curve
+      // The wind rocks each swag about the line between its two pins (so the pins stay put), and
+      // swings the balls and the mistletoe on their threads. Still for reduced motion.
+      sunU.value = root.dataset.theme === 'dark' ? 2.6 : 1.7;
+      const t = reduced ? 0 : performance.now() / 1000, gust = reduced ? 0 : Math.min(2, windU.value);
+      g.swags.forEach((s, i) => {
+        at(r.left + (i + .5) * span, top, s); s.scale.set(wide, deep, wide * .6);
+        s.rotation.x = Math.sin(t * .7 + i * 1.9) * .1 * gust;
+      });
+      const swing = (thread, thing, x, y, drop, i, extra = 0) => {
+        const a = (Math.sin(t * 1.1 + i * 2.3) * .07 + Math.sin(t * .43 + i) * .04) * gust;
+        at(x, y, thread); thread.rotation.z = a;
+        at(x + Math.sin(a) * (drop + extra), y + Math.cos(a) * (drop + extra), thing); thing.rotation.z = a;
+      };
+      g.pins.forEach((pin, i) => {
+        at(r.left + i * span, top + (pinned ? 0 : 4), pin);
+        const holly = pin.getObjectByName('holly'), bow = pin.getObjectByName('bow');
+        const tack = pin.getObjectByName('tack'), loop = pin.getObjectByName('loop');
+        // Pinned: the tack goes straight through the bow's knot, and there's no loop.
+        tack.scale.setScalar(7 * u * px); tack.position.set(0, (pinned ? -2 : 30) * u * px, pinned ? .06 : .03);
+        loop.visible = !pinned;
+        loop.position.set(0, 30 * px, .045);
+        loop.children.forEach(strap => strap.scale.set(5 * px, 28 * px, 5 * px));
+        holly.scale.setScalar(78 * u * px / 6.09);
+        holly.rotation.set(1.05, (i % 2 ? .4 : -.4), i % 2 ? .15 : -.15);
+        holly.position.set(0, -6 * px, -.02);
+        bow.scale.setScalar(58 * u * px / .279);
+        bow.position.set(0, pinned ? 0 : 2 * px, .02);
+      });
+      const dip = top + .27 * deep / px, middle = Math.floor((g.n - 1) / 2);
+      let b = 0;
+      for (let i = 0; i < g.n; i++) {
+        const x = r.left + (i + .5) * span;
+        if (g.kiss && i === middle) {
+          const drop = 40 * u, last = g.threads[g.threads.length - 1];
+          last.scale.set(1.6 * px, (drop + 6) * px, 1.6 * px);
+          g.mistletoe.scale.setScalar(120 * u * px / .5);
+          swing(last, g.mistletoe, x, dip - 6, drop + 6, i + 7);
+          continue;
+        }
+        const drop = (8 + ((i * 37) % 3) * 7) * u, ball = g.balls[b], th = g.threads[b++];
+        th.scale.set(.7 * px, (drop + 4) * px, .7 * px);
+        ball.scale.setScalar(30 * u * px / .08);
+        swing(th, ball, x, dip - 4, drop + 4, i);
+      }
+    }
+  }
+
   // Every variant of every model, stood on the origin, with a cut-out leaf material and wind.
   const byModel = [];
   const makeVariants = (list, model) => list.map(({ geo, height, material: s }) => {
@@ -741,9 +952,16 @@ async function grow(beds, front, assets) {
     flinching = growing = false;
     if (front) {
       // Clip to the boxes (1 px in from the border), so roots and stray leaves stay inside.
+      // Beds that root behind the hero's planter stop at its top lip, so their stems go into it
+      // (the planter sits under this canvas, so the December garland can hang in front of it).
+      const ledge = document.querySelector('.hero-planter')?.getBoundingClientRect();
       const d = rects.map(({ r, cover, base, h }) => cover
-        ? `M${r.left - 140} ${base - h * 1.3}H${r.right + 140}V${base}H${r.left - 140}Z`
-        : `M${r.left + 1} ${r.top + 1}H${r.right - 1}V${r.bottom - 1}H${r.left + 1}Z`).join('');
+        ? `M${r.left - 140} ${base - h * 1.3}H${r.right + 140}V${ledge && ledge.height && base > ledge.top && base - ledge.bottom < 40 ? ledge.top + 3 : base}H${r.left - 140}Z`
+        : `M${r.left + 1} ${r.top + 1}H${r.right - 1}V${r.bottom - 1}H${r.left + 1}Z`).join('')
+        + garlandEls.map(el => {
+          const t = garlandTop(el);
+          return `M-20 ${t - 60}H${W + 20}V${t + 320}H-20Z`;
+        }).join('');
       if (d !== clip) canvas.style.clipPath = `path('${clip = d}')`;
     }
     for (const v of variants) {
@@ -973,6 +1191,7 @@ async function grow(beds, front, assets) {
     sun.intensity = (dark ? 1.4 : 2.4) * wx.sun * (wx.night ? .5 : 1) * flash * (1 - .88 * nightEase) * (window.december ? .72 : 1);
     scene.environmentIntensity = (1 - .8 * nightEase) * (window.december ? .75 : 1);
     standWood();
+    hangGarlands();
     if (gi) gi.giIntensity.value = 1.2 + 2 * nightEase;
     renderer.toneMappingExposure = dark ? .75 : 1;
     post.render();
@@ -984,7 +1203,7 @@ async function grow(beds, front, assets) {
 
   function visibleRects() {
     const rects = bedRects();
-    stats.visible = rects.some(bed => bed.on) || !!treeline;   // the distant wood is always in view
+    stats.visible = rects.some(bed => bed.on) || !!treeline || garlandEls.some(garlandOn);   // the distant wood is always in view
     if (stats.visible) return rects;
     layer.style.visibility = 'hidden'; // hide the old frame without drawing a blank one
     return null;

@@ -922,11 +922,13 @@ html.pre .hero-controls, html.forming .hero-controls { visibility: hidden; }
 @media (max-width: 520px) { .channels { grid-template-columns: 1fr; } .ch.wide { grid-column: auto; } }
 @media (prefers-reduced-motion: reduce) { .ch a, .ch-ico * { transition: none; } .ch a:hover .dots, .ch a:hover .wave { animation: none; } }
 
-/* The planter ledge along the bottom of the hero: it sits above both plant canvases and hides
-   where the stems are cut off. A matte trough with a lit top lip and a little grain. */
+/* The planter ledge along the bottom of the hero: it sits above the back plant canvas and hides
+   where the stems are cut off; the front canvas (z-index 3, later in the page) is clipped at its
+   lip instead, so the December garland can hang in front of it. A matte trough with a lit top lip
+   and a little grain. */
 .hero-planter {
   --lip: #d9d3c7; --face-a: #c7c0b2; --face-b: #b3ab9c;
-  position: relative; z-index: 4; height: 44px; margin: -30px 0 -14px; pointer-events: none;
+  position: relative; z-index: 3; height: 44px; margin: -30px 0 -14px; pointer-events: none;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
     linear-gradient(var(--lip) 0, var(--lip) 3px, var(--face-a) 5px, var(--face-b));
@@ -1203,7 +1205,9 @@ html.calm-motion .tls-note.on .tls-note-mark span { transition: none; animation:
 html.pre .dims, html.measuring .dims .dim.hover { visibility: hidden; }
 
 /* "Viewed N times" (views.js). The home footer spaces its own spans; elsewhere it follows the credit. */
-footer .mono .views { color: var(--muted); }
+footer .mono .views { color: var(--muted); white-space: nowrap; }
+footer .mono .views b { font: 600 clamp(20px, 2vw, 26px)/1 'Geist', sans-serif; letter-spacing: -.03em; color: var(--ink); margin: 0 .12em; vertical-align: -.12em; font-variant-numeric: tabular-nums; }
+.dark .mono .views b { color: var(--cream); }
 footer .mono:not(.foot-line) .views::before { content: '·'; margin: 0 .7em; }
 
 /* December (december.js): snow piling up on the footer the longer you stay. On the home page it
@@ -1215,3 +1219,15 @@ footer .mono:not(.foot-line) .views::before { content: '·'; margin: 0 .7em; }
 /* December: the footer mist turns cold and blue. */
 html.december .mist { --haze: 222 230 240; --mist: 1.35; }
 :root[data-theme="dark"].december .mist { --haze: 150 172 200; }
+
+/* Views (views.js): the count on a split-flap board, the same tiles as the hero's name. */
+.visit-board {
+  --tw: clamp(44px, 7vw, 104px);
+  --pad: calc(var(--tw) * .11); --slot: max(2px, calc(var(--tw) * .028)); --rad: calc(var(--tw) * .07);
+  --housing: #0d0c0a; --flap-top-a: #2b2925; --flap-top-b: #23211d; --flap-bot-a: #1f1d1a; --flap-bot-b: #191815; --flap-ink: #eee8da;
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 28px;
+  font: 400 calc(var(--tw) * .9)/1 'Geist Mono', ui-monospace, monospace;
+}
+:root[data-theme="dark"] .visit-board { --housing: #080807; --flap-top-a: #2e2c28; --flap-top-b: #262420; --flap-bot-a: #22201d; --flap-bot-b: #1b1a17; }
+.visit-board .board { min-height: calc(var(--tw) * 1.42 + var(--pad) * 2); min-width: calc(var(--tw) * 5.24 + var(--pad) * 2); }
+.visit-label { order: -1; flex-basis: 100%; margin: 0; font-size: 12px; color: var(--muted); }

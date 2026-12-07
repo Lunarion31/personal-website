@@ -298,6 +298,15 @@
             return window.siteWeather?.text || 'Weather off.';
           },
         }] : []),
+        ...(window.decemberSeason ? [{
+          // December mode (december.js): snow, forest, garlands, frosty lyrics. Off sticks until turned back on.
+          label: window.december ? 'Turn off jolly mode' : 'Turn on jolly mode',
+          detail: 'Reloads page', keywords: 'december christmas holiday festive jolly snow garland forest pine tropical',
+          run: () => {
+            save('jamie-jolly', window.december ? 'off' : null);
+            location.reload();
+          },
+        }] : []),
         {
           label: root.classList.contains('calm-motion') ? 'Turn off calm motion' : 'Turn on calm motion',
           detail: 'Reloads page', keywords: 'calm motion reduce animation still dust wind performance slow',

@@ -25,8 +25,8 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=1">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=1">
   <link rel="preload" href="/assets/fonts/geist-bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/next/home.css?v=160">
-  <script src="/next/december.js?v=5"></script>
+  <link rel="stylesheet" href="/next/home.css?v=166">
+  <script src="/next/december.js?v=9"></script>
   <link rel="stylesheet" href="/next/palette.css?v=14">
   <script>
     document.documentElement.classList.add('js');
@@ -108,7 +108,7 @@
   </div>
 
   <main>
-    <section class="section" id="work" data-where="Work" aria-labelledby="work-title">
+    <section class="section" id="work" data-garland data-garland-pin=".hero-planter" data-where="Work" aria-labelledby="work-title">
       <div class="hero-ceiling" data-plants="ceiling" data-plants-h="150" aria-hidden="true"></div>
       <div class="section-head">
         <h2 class="section-title" id="work-title">Things I've Made</h2>
@@ -209,6 +209,18 @@
         </form>
       </div>
     </section>
+
+    <!-- The view count on its own split-flap board (views.js): it flips up to the count when you get here. -->
+    <section class="section visits" id="visits" data-garland="kiss" data-where="Views" aria-labelledby="visits-title">
+      <div class="section-head">
+        <h2 class="section-title" id="visits-title">Views</h2>
+        <p class="section-note mono">How many times this site has been opened. Counted once per visit.</p>
+      </div>
+      <div class="visit-board" id="visit-board">
+        <span class="board" aria-hidden="true"></span>
+        <p class="visit-label mono"><span class="sr-only" id="visit-count">Counting the views</span><span aria-hidden="true">views since 6 Dec 2026</span></p>
+      </div>
+    </section>
   </main>
 
   <!-- Low mist where the contact bed meets the footer: it hides the roots and softens the edge. -->
@@ -287,7 +299,7 @@
   <div class="cursor" id="cursor" aria-hidden="true"><span id="cursor-label">View</span></div>
 
   <script src="/widget-config.js"></script>
-  <script src="/next/views.js?v=1" defer></script>
+  <script src="/next/views.js?v=3" defer></script>
   <script src="/next/coconut.js?v=1" defer></script>
   <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" defer></script>
   <script src="/legacy/copy-lumi.js?v=3" defer></script>
@@ -307,11 +319,11 @@
   <script src="/next/dims.js?v=3" defer></script>
   <script src="/next/sign.js?v=2" defer></script>
   <script src="/next/eggs.js?v=4" defer></script>
-  <script src="/next/palette.js?v=27" defer></script>
+  <script src="/next/palette.js?v=28" defer></script>
   <script src="/next/dial.js?v=5" defer></script>
   <script src="/next/guestbook.js?v=3" defer></script>
   <script src="/next/weather.js?v=10" defer></script>
-  <script type="module" src="/next/plants.js?v=119"></script>
+  <script type="module" src="/next/plants.js?v=142"></script>
   <script type="module" src="/next/flap3d.js?v=21"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 // weather.js snows when the sky is otherwise dry, plants.js frosts the leaves and turns the fairy
 // lights red, green and white, and media.css frosts the record sleeve and the lyrics. Off again
 // in January. Testing: ?december turns it on for the rest of the tab's visit, ?december=off off.
+// Visitors can switch it off in the command palette ("Turn off jolly mode"), kept in localStorage.
 (() => {
   const root = document.documentElement;
   let on = new Date().getMonth() === 11;
@@ -11,6 +12,9 @@
     const kept = sessionStorage.getItem('jamie-december');
     if (kept) on = kept === '1';
   } catch {}
+  // The palette offers the switch whenever it's December here (or the test flag is on).
+  window.decemberSeason = on;
+  try { if (on && localStorage.getItem('jamie-jolly') === 'off') on = false; } catch {}
   window.december = on;
   if (!on) return;
   root.classList.add('december');
@@ -94,6 +98,7 @@
   function banks() {
     for (const el of document.querySelectorAll('[data-plants="band"]')) if (!el.closest('footer, [data-drift]')) drift(el, 24);
   }
+
   const start = () => { drift(); banks(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
