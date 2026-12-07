@@ -204,11 +204,15 @@
         label.style.backgroundImage = `url("${track.image}")`;
         const top = $('pl-top'); if (top && !$('pl')?.classList.contains('has-pick')) { top.style.backgroundImage = `url("${track.image}")`; top.classList.add('has-art'); }
       } else { art.hidden = true; label.style.backgroundImage = ''; }
-      nowTrack = track; lyricLines = null; lyricFor = '';
-      if (np.classList.contains('show-lyrics')) showLyrics(false);
+      // Heartbeats repaint the same song every few seconds; only a different song resets the lyrics.
+      const sameSong = nowTrack && nowTrack.name === track.name && nowTrack.artist === track.artist;
+      nowTrack = track;
+      if (!sameSong) { lyricLines = null; lyricFor = ''; if (np.classList.contains('show-lyrics')) showLyrics(false); }
       playback = Number.isFinite(track.duration) && track.duration > 0 && Number.isFinite(track.position)
         ? { position: track.position, duration: track.duration, updatedAt: track.updatedAt || Date.now() / 1000, playing: !!track.nowPlaying } : null;
       paintTime();
+      if (!track.nowPlaying || !playback) { if (np.classList.contains('show-lyrics')) showLyrics(false); }
+      else if (wantLyrics && !np.classList.contains('show-lyrics')) lyricsOn();   // still hovering: pick the new song's lyrics up
   }
 
   // Hover (or focus) the cover while a song is playing and the title turns into the line being
