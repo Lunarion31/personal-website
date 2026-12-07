@@ -283,13 +283,17 @@
     if (i !== lineAt) {
       const before = stack.getBoundingClientRect().height;
       lineAt = i;
-      words = i < 0 ? [] : wordTimes(i);   // negative i: before the first line, or resting in a gap
+      // Negative i: before the first line, or resting in a gap. Lines without real word timing
+      // (no karaoke stamps from Apple or LRCLIB) show whole, in full white, instead of a guessed fill.
+      const text = i < 0 ? '' : (lyricLines[i].text || '').trim();
+      const timed = i >= 0 && lyricLines[i].words?.length > 0;
+      words = timed ? wordTimes(i) : [];
       lyricEl.replaceChildren(...(words.length ? words.flatMap((x, k) => {
         const el = document.createElement('span');
         el.className = 'w'; el.textContent = x.w; x.el = el;
         return k ? [document.createTextNode(' '), el] : [el];
-      }) : [document.createTextNode('♪')]));
-      lyricEl.classList.toggle('rest', !words.length);
+      }) : [document.createTextNode(text || '♪')]));
+      lyricEl.classList.toggle('rest', !words.length && !text);
       lyricEl.classList.remove('line-in'); void lyricEl.offsetWidth; lyricEl.classList.add('line-in');
       glideStack(before);
     }
