@@ -82,8 +82,8 @@
   }
 
   async function showMonitor(kind = 'perf') {
-    const log = kind === 'log';
-    const name = log ? 'Changelog' : 'Performance Monitor';
+    const log = kind === 'log', credits = kind === 'credits';
+    const name = credits ? 'Credits' : log ? 'Changelog' : 'Performance Monitor';
     dialog.querySelector('#palette-monitor-title').textContent = name;
     const before = capturePanel();
     monitorOpen = true;
@@ -94,16 +94,16 @@
     dialog.setAttribute('aria-label', name);
     results.classList.add('palette-monitor');
     results.setAttribute('role', 'region');
-    results.setAttribute('aria-label', log ? 'Recent changes' : 'Performance metrics');
-    results.textContent = log ? 'Loading changes…' : 'Loading performance metrics…';
+    results.setAttribute('aria-label', credits ? 'Credits' : log ? 'Recent changes' : 'Performance metrics');
+    results.textContent = credits ? 'Loading credits…' : log ? 'Loading changes…' : 'Loading performance metrics…';
     results.scrollTop = 0;
     monitorHead.focus({ preventScroll: true });
     animateView(before, monitorHead, 1);
     try {
-      const { mountMonitor } = await import(log ? '/next/changelog.js?v=3' : '/next/performance-monitor.js?v=3');
+      const { mountMonitor } = await import(credits ? '/next/credits.js?v=1' : log ? '/next/changelog.js?v=3' : '/next/performance-monitor.js?v=3');
       if (monitorOpen && dialog.open && !stopMonitor) stopMonitor = mountMonitor(results, status);
     } catch {
-      if (monitorOpen && dialog.open) results.textContent = log ? 'The changelog could not load.' : 'Performance metrics could not load.';
+      if (monitorOpen && dialog.open) results.textContent = credits ? 'The credits could not load.' : log ? 'The changelog could not load.' : 'Performance metrics could not load.';
     }
   }
 
@@ -240,6 +240,10 @@
         {
           label: 'Changelog', detail: '→', keywords: 'changes updates commits history new whats new log',
           run: () => { commandScroll = results.scrollTop; showMonitor('log'); },
+        },
+        {
+          label: 'Credits', detail: '→', keywords: 'credits thanks attribution licence license models assets authors cc by',
+          run: () => { commandScroll = results.scrollTop; showMonitor('credits'); },
         },
         {
           label: 'Replay the intro', keywords: 'hands creation adam landing start again',
