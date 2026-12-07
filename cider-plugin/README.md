@@ -5,7 +5,8 @@ A small publisher for the website's detailed listening panel. Uses the supported
 ## What it shares
 
 - Track title, artist, album, Apple Music link, artwork, duration and playback position.
-- Real playing/paused state, refreshed on changes and with a 15-second heartbeat. The website treats playback as stopped after 90 seconds without an update.
+- Track changes publish as soon as Cider updates the active track. The Worker pushes the new track to connected listeners on `/api/listening/live`.
+- Playing/paused state is checked every two seconds, with a 15-second heartbeat during steady playback. The check also picks up track changes on Cider builds without a store subscription. The website treats playback as stopped after 90 seconds without an update.
 - A counted play after listening to half the song or four minutes, whichever comes first; songs must exceed 30 seconds. Pauses, buffering, seeks and sleep are excluded. A play UUID prevents duplicate counts if a request is retried.
 
 New Cider totals start from zero. They are **not** your historical Last.fm scrobbles; the site labels them "plays tracked" and "tracking since." Weekly favorites reflect only plays recorded by this plugin. Existing Last.fm history and the visitor table are untouched. Failed uploads retry in memory (up to 100 queued plays); closing Cider discards unsent updates.

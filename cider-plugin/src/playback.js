@@ -1,13 +1,18 @@
 // Pure metadata normalizer and play counter, independent of Cider's UI.
-export function normalizeTrack(item,media){
+export function trackId(item){
   const a=item?.attributes||item;
   if(!a?.name||!a?.artistName)return null;
+  return String(item?.id||a.playParams?.id||a.url||item?.url||a.artistName+'\0'+a.name).slice(0,512);
+}
+export function normalizeTrack(item,media){
+  const id=trackId(item);
+  if(!id)return null;
+  const a=item?.attributes||item;
   const url=a.url||item?.url||'';
-  const id=String(item?.id||a.playParams?.id||url||a.artistName+'\0'+a.name);
   let image=a.artwork?.url||'';
   image=image.replace(/\{w\}/g,'300').replace(/\{h\}/g,'300').replace(/\{f\}/g,'jpg');
   const duration=Number.isFinite(media.duration)?media.duration:Number(a.durationInMillis)/1000;
-  return {id:id.slice(0,512),name:String(a.name).slice(0,256),artist:String(a.artistName).slice(0,256),album:String(a.albumName||'').slice(0,256),url,image,duration:Number.isFinite(duration)&&duration>0?Math.min(duration,172800):0};
+  return {id,name:String(a.name).slice(0,256),artist:String(a.artistName).slice(0,256),album:String(a.albumName||'').slice(0,256),url,image,duration:Number.isFinite(duration)&&duration>0?Math.min(duration,172800):0};
 }
 export class PlayTracker{
   current=null;

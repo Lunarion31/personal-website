@@ -1,16 +1,45 @@
 import {definePluginContext,AppleMusic,useCiderAudio,addMainMenuEntry,createModal,saveConfig} from '@ciderapp/pluginkit';
-import {normalizeTrack,PlayTracker} from './playback.js';
+import {normalizeTrack,PlayTracker,trackId} from './playback.js';
 import {findPlaybackMedia} from './media.js';
+import {fetchTiming} from './timing.js';
 const identifier='dev.lunarion.now-playing';
 let config,timer,menuCleanup,controller,tracker=new PlayTracker(),pending=[],lastSignature='',lastSent=0,busy=false,nextAttempt=0,status='Sharing is off.',disposed=false;
-const context=definePluginContext({name:'Lunarion Now Playing',identifier,ce_prefix:'lunarion-playing',description:'Share your listening with your personal site.',version:'1.0.1',author:'Lunarion31',repo:'https://github.com/Lunarion31/personal-website',setup(){
+let stopWatchingTrack,trackUpdatePending=false;
+const context=definePluginContext({name:'Lunarion Now Playing',identifier,ce_prefix:'lunarion-playing',description:'Share your listening with your personal site.',version:'1.0.2',author:'Lunarion31',repo:'https://github.com/Lunarion31/personal-website',setup(){
   if(timer)return;
   disposed=false;
   config=context.setupConfig({enabled:false,endpoint:'https://lunarion-widgets.theturtleinwater.workers.dev',publishToken:''});
   menuCleanup=addMainMenuEntry({label:'Lunarion · Website music sharing',onClick:settings});
+  stopWatchingTrack=watchTrackChanges();
   timer=setInterval(tick,2000);tick();
 }});
 export default context.plugin;
+function watchTrackChanges(){
+  // Use Cider's own Pinia subscription so updates are observed by the host's Vue runtime.
+  const store=globalThis.__PLUGINSYS__?.Stores?.appleMusicStore;
+  if(typeof store?.$subscribe!=='function')return;
+  let currentId=trackId(AppleMusic.nowPlayingItem);
+  return store.$subscribe(()=>{
+    const nextId=trackId(AppleMusic.nowPlayingItem);
+    if(nextId===currentId)return;
+    currentId=nextId;
+    if(busy)trackUpdatePending=true;
+    else void tick();
+  },{detached:true,deep:false});
+}
+// Once per song: send Apple's lyric timing (numbers only, no lyric text) so the site's lyrics
+// line up with what's actually playing. Fire and forget; the site falls back to LRCLIB timing.
+let timingSentFor='';
+async function sendTiming(settings,item,track){
+  if(!track||track.id===timingSentFor)return;
+  timingSentFor=track.id;
+  try{
+    const lines=await fetchTiming(item);
+    if(!lines||disposed)return;
+    await fetch(endpoint(settings.endpoint)+'/api/cider/timing',{method:'POST',headers:{Authorization:'Bearer '+settings.publishToken,'Content-Type':'application/json'},
+      body:JSON.stringify({artist:track.artist,name:track.name,duration:track.duration,lines}),signal:AbortSignal.timeout(10000)});
+  }catch{}
+}
 function endpoint(value){const url=new URL(value);if(url.protocol!=='https:'||url.username||url.password)throw Error('Use an HTTPS Worker origin.');return url.origin}
 async function tick(){
   if(disposed||busy||!config?.value.enabled||Date.now()<nextAttempt)return;
@@ -22,6 +51,7 @@ async function tick(){
     const media=findPlaybackMedia(audioHost);
     if(!media){status='No readable playback element yet. Start a song or switch Cider’s audio output mode.';return}
     const track=normalizeTrack(AppleMusic.nowPlayingItem,media),play=tracker.update(track,media,performance.now());
+    void sendTiming(settings,AppleMusic.nowPlayingItem,track);
     if(play){pending.push(play);pending=pending.slice(-100)}
     const playing=!!track&&!media.paused&&!media.ended&&media.readyState>=2;
     const snapshot={track,playing,position:Math.max(0,Number(media.currentTime)||0)};
@@ -34,7 +64,13 @@ async function tick(){
     if(!response.ok)throw Error(response.status===401?'Publishing key rejected. Check plugin and Worker keys.':'Worker returned '+response.status);
     pending.splice(0,batch.length);lastSignature=signature;lastSent=Date.now();nextAttempt=0;
     status=playing?'Sharing: '+track.artist+' — '+track.name:track?'Paused. The site shows your last track.':'Connected. Nothing playing.';
-  }catch(error){status=error.message||'Could not reach your Worker.';nextAttempt=Date.now()+15000}finally{busy=false}
+  }catch(error){status=error.message||'Could not reach your Worker.';nextAttempt=Date.now()+15000}finally{
+    busy=false;
+    if(trackUpdatePending){
+      trackUpdatePending=false;
+      queueMicrotask(tick);
+    }
+  }
 }
 function settings(){
   const element=document.createElement('div');
@@ -60,5 +96,5 @@ function settings(){
   };
   modal.openDialog();
 }
-export function dispose(){disposed=true;clearInterval(timer);timer=null;controller?.abort();menuCleanup?.();pending=[];tracker=new PlayTracker()}
+export function dispose(){disposed=true;clearInterval(timer);timer=null;stopWatchingTrack?.();stopWatchingTrack=null;trackUpdatePending=false;controller?.abort();menuCleanup?.();pending=[];tracker=new PlayTracker()}
 addEventListener('pagehide',dispose,{once:true});
