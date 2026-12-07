@@ -10,6 +10,10 @@
   const URL_ = 'https://api.open-meteo.com/v1/forecast?latitude=43.16&longitude=-77.61'
     + '&current=temperature_2m,weather_code,is_day,wind_speed_10m,cloud_cover&temperature_unit=fahrenheit&timezone=auto';
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || root.classList.contains('calm-motion');
+  // December (december.js): a light snowfall whenever the sky is otherwise dry. Real rain, snow
+  // and storms win, and turning the weather off in the palette turns this off too.
+  const festive = () => !!window.december && ['clear', 'cloudy', 'fog'].includes(state.kind);
+  const snowing = () => state.kind === 'snow' || festive();
 
   // WMO weather code → what the site shows, and how much of it (0..1).
   function read(code) {
@@ -117,7 +121,7 @@
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   }
   function spawn(d, top) {
-    const snow = state.kind === 'snow';
+    const snow = snowing();
     d.x = Math.random() * (W + 200) - 100;
     d.y = top ? -20 - Math.random() * 60 : Math.random() * H;
     d.z = .35 + Math.random() * .65;                    // nearness: speed, size and strength
@@ -172,6 +176,7 @@
     if (k === 'rain') return Math.round(70 + a * 150);
     if (k === 'storm') return 240;
     if (k === 'snow') return Math.round(45 + a * 70);
+    if (festive()) return 38;
     return 0;
   }
   function paint() {
@@ -227,7 +232,7 @@
     raf = requestAnimationFrame(tick);
     if (document.hidden || !frameReady(now, 30)) return;
     const dt = Math.min(.05, (now - last) / 1000); last = now;
-    const snow = state.kind === 'snow', storm = state.kind === 'storm';
+    const snow = snowing(), storm = state.kind === 'storm';
     const slant = Math.min(.45, state.wind / 90) * (snow ? 1.6 : 1);   // wind leans the rain
     const rects = beds.map(b => b.getBoundingClientRect()).filter(r => r.bottom > -100 && r.top < H + 100 && r.width);
     const list = edges(now);

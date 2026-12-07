@@ -23,7 +23,7 @@
 // to finish before it appears. Soft finish: depth of field, a gentle glow, a warm grade
 // and film grain.
 import * as THREE from 'three/webgpu';
-import { positionLocal, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, normalWorld, smoothstep, mrt, output, diffuseColor, normalView, vec2, abs, min, length, screenCoordinate } from 'three/tsl';
+import { positionLocal, positionView, vertexColor, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, normalWorld, smoothstep, mrt, output, diffuseColor, normalView, vec2, abs, min, length, screenCoordinate, step } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadPlantSky } from './plant-sky.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
@@ -45,14 +45,23 @@ const MODELS = [                       // weight = how often it's picked; hang =
   { id: 'celandine_01', weight: 3, hang: 0, size: 1.5, front: true },        // small yellow star flowers (trial)
   { id: 'flower_ursinia', weight: 6, hang: 0 },
   { id: 'flower_empodium', weight: 6, hang: 0 },
+  { id: 'tree_pine', weight: 0, hang: 0, maps: [], frost: false },
+  { id: 'moss_01', weight: 0, hang: 0, size: 2.4, front: true },   // December only: moss cushions (Poly Haven CC0 strands, scattered by the old scripts/build-moss.py)   // December only: a snowy pine (CGTrader "Pine tree" by Soibnazar, royalty free), snow and bark baked into vertex colours
 ];
 // The bed under the split-flap board is packed dense, so it only draws from the cheapest models
 // (each 3k-6k triangles; periwinkle is 34k and anthurium 67k), with its own weights. Under the
 // letters it skips the fern, which grows tall enough to cover them.
 const LIGHT = { fern_02: 5, shrub_sorrel_01: 2, flower_empodium: 10 };
 const LOW = { shrub_sorrel_01: 2, flower_empodium: 10 };   // sorrel is ~5 cm: ground cover only
-const CUTOUT = new Set(['celandine_01', 'flower_gazania']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
+const CUTOUT = new Set(['moss_01', 'celandine_01', 'flower_gazania']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
 const HYDRANGEAS = ['flower_hydrangea', 'flower_hydrangea_big'].map(id => MODELS.findIndex(m => m.id === id));
+const PINE = MODELS.findIndex(m => m.id === 'tree_pine');
+// December swaps the tropical mix for a snowy forest floor: ferns, moss, wood sorrel and celandine
+// under the pines; ferns and trailing moss from the ceilings. [ground weight, hanging weight].
+// The bed under the board gets its own low and light sets, as usual.
+const FOREST = { fern_02: [4, 8], moss_01: [12, 6], shrub_sorrel_01: [4, 0], celandine_01: [2, 0] };
+const FOREST_LIGHT = { fern_02: 4, moss_01: 8, shrub_sorrel_01: 4 };
+const FOREST_LOW = { moss_01: 8, shrub_sorrel_01: 4 };
 const REF = .4;                        // a 0.4 m plant fills the bed's full height
 
 const root = document.documentElement;
@@ -77,7 +86,9 @@ function readWeather() {
   const w = window.siteWeather || { kind: 'off', amount: 0, wind: 10 };
   const wetKind = w.kind === 'rain' || w.kind === 'storm';
   wx.wet = wetKind ? .6 + .4 * (w.kind === 'storm' ? 1 : w.amount) : w.kind === 'fog' ? .3 : 0;
-  wx.snow = w.kind === 'snow' ? .55 + .35 * w.amount : 0;
+  // December (december.js) snows when the sky is dry, so a light frost settles on the leaves too.
+  const festive = window.december && ['clear', 'cloudy', 'fog'].includes(w.kind);
+  wx.snow = w.kind === 'snow' ? .55 + .35 * w.amount : festive ? .62 : 0;
   wx.wind = w.kind === 'off' ? 1 : Math.min(2.2, Math.max(.6, .6 + w.wind / 30));
   wx.sun = { clear: 1.1, cloudy: .55, rain: .42, storm: .3, snow: .65, fog: .45 }[w.kind] ?? 1;
   wx.night = !!w.night;
@@ -269,7 +280,10 @@ async function loadModel(index) {
 
 function planBeds(beds) {
   const picks = [];
-  const weightOf = (m, hang, light) => light ? light[m.id] || 0 : hang ? m.hang : m.weight;
+  const forest = !!window.december;
+  const weightOf = (m, hang, light) => light ? light[m.id] || 0
+    : forest ? FOREST[m.id]?.[hang ? 1 : 0] || 0
+    : hang ? m.hang : m.weight;
 
   let seed = 7;
   const rand = (a = 0, b = 1) => a + (((seed = (seed * 16807) % 2147483647) - 1) / 2147483646) * (b - a);
@@ -286,7 +300,10 @@ function planBeds(beds) {
   beds.forEach((el, bi) => {
     const kind = el.dataset.plants, box = el.getBoundingClientRect(), w = box.width;
     const fill = Number(el.dataset.plantsFill) || 0;   // data-plants-fill: how full a band's middle is, 0..1
-    const count = Math.round((gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 15 : kind === 'creep' ? 22 : kind === 'ceiling' ? 16 : 20));
+    // December turns the ground beds into a snowy pine wood: a few pines each (66k triangles
+    // apiece), over a forest floor a little sparser than the usual beds to pay for them.
+    const wood = window.december && (kind === 'band' || kind === 'corners');
+    const count = Math.round((wood ? .7 : 1) * (gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 15 : kind === 'creep' ? 22 : kind === 'ceiling' ? 16 : 20));
     for (let k = 0; k < count; k++) {
       let u = rand();
       if ((kind === 'corners' || kind === 'ceiling') && fill) u = rand() < fill ? -.03 + u * 1.06 : u < .5 ? Math.pow(u * 2, 1.4) * .3 : 1 - Math.pow((1 - u) * 2, 1.4) * .3;
@@ -304,11 +321,24 @@ function planBeds(beds) {
       if (kind === 'creep') { pick()({ bed: bi, u, z: rand(-.3, .2), k: rand(.4, .95), ry: rand(0, 6.283), wait: rand(0, 1), g: 0 }); continue; }
       if (kind === 'cover') { const word = u < .66;
         if (u < .16) continue;   // nothing in front of the first tile, so the j stays clear   // keep it low under the letters of 'jamie'
-        pick(false, word ? LOW : LIGHT)({ bed: bi, u, z: rand(-.3, .2), k: word ? rand(.32, .55) : rand(.55, 1), ry: rand(0, 6.283) }); continue; }
+        pick(false, word ? (forest ? FOREST_LOW : LOW) : (forest ? FOREST_LIGHT : LIGHT))({ bed: bi, u, z: rand(-.3, .2), k: word ? rand(.32, .55) : rand(.55, 1), ry: rand(0, 6.283) }); continue; }
       pick()({ bed: bi, u, z: rand(-.4, .25), k: rand(.55, 1) * (kind === 'corners' ? 1 : .55 + edge * .45), ry: rand(0, 6.283) });
     }
-    // Two or three blue hydrangea sprigs in every bed.
-    const blues = 2 + (rand() < .5 ? 1 : 0);
+    if (wood) {
+      // Filled beds (the footers) get a full wood of tall pines across their width. The hero's
+      // corners keep theirs short and out at the ends, clear of the text they frame; the bands
+      // between sections, thicker toward the ends and short enough to stay under the content.
+      const pines = fill ? Math.round(w / 85) : kind === 'corners' ? 5 + (rand() < .5 ? 1 : 0) : Math.max(2, Math.round(w / 170));
+      for (let j = 0; j < pines; j++) {
+        let u = rand(), k = rand(.45, .82);
+        if (fill) { u = -.03 + u * 1.06; k = rand(.5, .85); }
+        else if (kind === 'corners') { u = j & 1 ? rand(.985, 1.06) : rand(-.05, .14); k = rand(.45, .78); }
+        else u = u < .5 ? Math.pow(u * 2, 1.6) * .5 : 1 - Math.pow((1 - u) * 2, 1.6) * .5;
+        picks.push({ model: PINE, variant: 0, plant: { bed: bi, u, z: rand(-.14, .04), k, ry: rand(0, 6.283) } });
+      }
+    }
+    // Two or three blue hydrangea sprigs in every bed (not in the December forest).
+    const blues = forest ? 0 : 2 + (rand() < .5 ? 1 : 0);
     for (let j = 0; j < blues; j++) {
       // Out at the bed's ends with the other plants, low and in the focal plane so they stay sharp.
       let u = j === 2 ? (rand() < .5 ? rand(.12, .2) : rand(.8, .88)) : j ? rand(.9, 1.02) : rand(-.02, .1);
@@ -364,7 +394,8 @@ async function grow(beds, front, assets) {
   scene.environment = sky.clone();
   scene.environment.mapping = THREE.EquirectangularReflectionMapping;
 
-  const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+  // December: cold moonlight instead of warm sun, so the fairy lights do the warm work.
+  const sun = new THREE.DirectionalLight(window.december ? 0xc9d7f2 : 0xfff1dc, 2.4);
   sun.position.set(-1.2, 1.6, 1.4);
   sun.castShadow = true;
   const shadowSize = gpuQuality ? 4096 : fullQuality ? 2048 : 1024;
@@ -374,16 +405,67 @@ async function grow(beds, front, assets) {
   Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 1.2, bottom: -1.2, near: .1, far: 6 });
   scene.add(sun);
 
+  // December, back layer: a pine wood in the distance behind the whole page. Three ranks of a
+  // light pine (13k triangles) stand along the bottom of the window, each further back, smaller
+  // and lost deeper in cold fog (the depth of field blurs them too). The fog starts behind the
+  // beds, so it never touches them. They drift a little as you scroll, the near rank most.
+  let treeline = null;
+  const RANKS = [{ z: -1.6, n: 11, f: [.15, .22] }, { z: -3.6, n: 16, f: [.12, .17] }, { z: -6.8, n: 24, f: [.09, .13] }];
+  const woodTrees = [];
+  if (!front && window.december) {
+    let r = 11;
+    const rr = (a, b) => a + ((r = (r * 16807) % 2147483647) / 2147483647) * (b - a);
+    const share = fullQuality ? 1 : .75;
+    RANKS.forEach((rank, ri) => {
+      const n = Math.round(rank.n * share);
+      for (let i = 0; i < n; i++) woodTrees.push({ ri, u: (i + rr(.1, .9)) / n * 1.1 - .05, f: rr(...rank.f), ry: rr(0, 6.283), dz: rr(-.3, .3) });
+    });
+    new GLTFLoader().loadAsync(modelPath('tree_pine_far') + '.gltf').then(gltf => {
+      let src = null; gltf.scene.traverse(o => { if (o.isMesh && !src) src = o; });
+      if (!src || disposedLayer) return;
+      // Unlit silhouettes: the tree's own colours, dimmed, sinking into the haze with distance.
+      const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
+      // Near rank: dark, its snow catching a little light. Far rank: almost all haze.
+      const far = smoothstep(2.8, 8.6, positionView.z.negate());
+      const up = normalWorld.y.mul(.25).add(.75);   // a touch of shape: tops a little lighter
+      mat.colorNode = mix(vertexColor().rgb.mul(hazeU.w).mul(up), hazeU.xyz, far.mul(.72).add(.12));
+      treeline = new THREE.InstancedMesh(src.geometry, mat, woodTrees.length);
+      treeline.frustumCulled = false;
+      treeline.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      scene.add(treeline);
+      wake(true);
+    }).catch(error => console.warn('plants: no treeline', error));
+  }
+  let disposedLayer = false;
+  const hazeU = uniform(new THREE.Vector4(.1, .13, .17, .45));   // haze colour (rgb) and how bright the trees are (w)
+  function standWood() {
+    if (!treeline) return;
+    const dark = root.dataset.theme === 'dark';
+    if (dark) hazeU.value.set(.068, .088, .12, .26); else hazeU.value.set(.74, .79, .84, .75);
+    const span = Math.max(1, document.documentElement.scrollHeight - H);
+    const p = Math.min(1, Math.max(0, scrollY / span)) - .5;
+    woodTrees.forEach((t, i) => {
+      const rank = RANKS[t.ri], z = rank.z + t.dz, halfH = (camera.position.z - z) * tan, halfW = halfH * camera.aspect;
+      const s = t.f * 2 * halfH / .6;
+      dummy.position.set((t.u * 2 - 1) * halfW, -halfH * 1.04 + p * halfH * (.12 - t.ri * .04), z);
+      dummy.rotation.set(0, t.ry, 0);
+      dummy.scale.setScalar(s);
+      dummy.updateMatrix(); treeline.setMatrixAt(i, dummy.matrix);
+    });
+    treeline.instanceMatrix.needsUpdate = true;
+  }
+
   // Every variant of every model, stood on the origin, with a cut-out leaf material and wind.
   const byModel = [];
-  const makeVariants = list => list.map(({ geo, height, material: s }) => {
+  const makeVariants = (list, model) => list.map(({ geo, height, material: s }) => {
     const mat = new THREE.MeshStandardNodeMaterial({
       map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap,
       aoMap: s.aoMap, vertexColors: !s.map && s.vertexColors, side: THREE.DoubleSide, alphaTest: .5, transparent: false,
     });
     mat.envMapIntensity = .9;
     // Wet leaves darken and turn glossy; snow settles on the faces that look up.
-    const settled = snowU.mul(smoothstep(.6, .95, normalWorld.y)).mul(.55);
+    // (The pine has its snow baked in, so it skips this.)
+    const settled = model.frost === false ? float(0) : snowU.mul(smoothstep(.6, .95, normalWorld.y)).mul(.55);
     // The hydrangea scans (ffish.asia, materials named QS1411-…) are pale enough to trip the glow
     // pass. Three-quarters brightness leaves about half the glow.
     const tone = /^QS1411/.test(s.name) ? .75 : 1;
@@ -396,7 +478,7 @@ async function grow(beds, front, assets) {
     rand = plan.rand;
     for (const [index, list] of loaded) {
       if (byModel[index]) continue;
-      byModel[index] = makeVariants(list);
+      byModel[index] = makeVariants(list, MODELS[index]);
       for (const v of byModel[index]) {
         v.size = MODELS[index].size || 1;
         v.front = !!MODELS[index].front;
@@ -452,6 +534,24 @@ async function grow(beds, front, assets) {
     .add(sin(time.mul(.37).add(float(instanceIndex).mul(5.1))).mul(.12)).add(.86);
   const bulbMat = new THREE.MeshBasicNodeMaterial();
   bulbMat.colorNode = vec3(1, .62, .28).mul(glowU).mul(twinkle);
+  // December: the lights turn red, green and white and take turns, each bulb stepping to the next
+  // colour every second and a bit, with a soft dip at each change (never a strobe). Reduced motion
+  // keeps each bulb on one colour.
+  const XMAS = [[1, .1, .08], [.12, 1, .28], [1, .93, .86]];
+  const stepU = uniform(0), dipU = uniform(1);
+  if (window.december) {
+    const k = float(instanceIndex).add(stepU), slot = k.sub(k.div(3).floor().mul(3));   // 0, 1 or 2
+    const red = float(1).sub(step(.5, slot)), green = step(.5, slot).mul(float(1).sub(step(1.5, slot))), white = step(1.5, slot);
+    const hue = vec3(...XMAS[0]).mul(red).add(vec3(...XMAS[1]).mul(green)).add(vec3(...XMAS[2]).mul(white));
+    bulbMat.colorNode = hue.mul(glowU).mul(dipU).mul(sin(time.mul(.37).add(float(instanceIndex).mul(5.1))).mul(.08).add(1));
+  }
+  function xmasStep() {
+    if (!window.december || reduced) return;
+    const beat = performance.now() / 1000 / 1.3;
+    stepU.value = Math.floor(beat);
+    const f = beat % 1;
+    dipU.value = .3 + .7 * Math.min(1, f / .12, (1 - f) / .06);
+  }
   let motes = [], bulbs = null, lamps = [];
   function stringUp() {
     if (bulbs) { scene.remove(bulbs); bulbs.dispose(); }
@@ -575,8 +675,10 @@ async function grow(beds, front, assets) {
       dummy.scale.setScalar(m.s / H * 2 * halfH);
       dummy.updateMatrix(); bulbs.setMatrixAt(i, dummy.matrix);
     });
+    xmasStep();
     for (const l of lamps) {
       const lb = rects[motes[l.mote].bed], on = lb.on && (lb.grow ?? 1) >= .6;
+      if (window.december) l.color.setRGB(...XMAS[(l.mote + stepU.value) % 3]);
       bulbs.getMatrixAt(l.mote, mtx); l.position.setFromMatrixPosition(mtx).z += .03;
       l.intensity = on ? (dark ? .5 : .15) : 0;
     }
@@ -868,8 +970,9 @@ async function grow(beds, front, assets) {
     flashActive = Boolean(flashAt && performance.now() - flashAt < 500);
     const flash = flashActive ? 2.2 : 1;
     nightEase += ((plantNight ? 1 : 0) - nightEase) * .05;
-    sun.intensity = (dark ? 1.4 : 2.4) * wx.sun * (wx.night ? .5 : 1) * flash * (1 - .88 * nightEase);
-    scene.environmentIntensity = 1 - .8 * nightEase;
+    sun.intensity = (dark ? 1.4 : 2.4) * wx.sun * (wx.night ? .5 : 1) * flash * (1 - .88 * nightEase) * (window.december ? .72 : 1);
+    scene.environmentIntensity = (1 - .8 * nightEase) * (window.december ? .75 : 1);
+    standWood();
     if (gi) gi.giIntensity.value = 1.2 + 2 * nightEase;
     renderer.toneMappingExposure = dark ? .75 : 1;
     post.render();
@@ -881,7 +984,7 @@ async function grow(beds, front, assets) {
 
   function visibleRects() {
     const rects = bedRects();
-    stats.visible = rects.some(bed => bed.on);
+    stats.visible = rects.some(bed => bed.on) || !!treeline;   // the distant wood is always in view
     if (stats.visible) return rects;
     layer.style.visibility = 'hidden'; // hide the old frame without drawing a blank one
     return null;
@@ -913,7 +1016,7 @@ async function grow(beds, front, assets) {
   }
 
   function disposeLayer() {
-    disposed = true;
+    disposed = disposedLayer = true;
     stop();
     listeners.abort();
     clearInterval(bloomTimer);

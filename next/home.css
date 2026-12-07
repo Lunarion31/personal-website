@@ -1205,3 +1205,13 @@ html.pre .dims, html.measuring .dims .dim.hover { visibility: hidden; }
 /* "Viewed N times" (views.js). The home footer spaces its own spans; elsewhere it follows the credit. */
 footer .mono .views { color: var(--muted); }
 footer .mono:not(.foot-line) .views::before { content: '·'; margin: 0 .7em; }
+
+/* December (december.js): snow piling up on the footer the longer you stay. On the home page it
+   sits on the footer's top edge, round the plants; elsewhere it lies along the bottom of the page. */
+.drift { position: absolute; left: 0; width: 100%; height: 64px; pointer-events: none; z-index: 4; }
+.drift-top { bottom: 0; transform: translateY(22px); }
+.drift-bottom { bottom: 0; }
+.drift-bank { bottom: 100%; height: 64px; z-index: 0; transform: translateY(calc(var(--root, 10px) * -1 + 16px)); }
+/* December: the footer mist turns cold and blue. */
+html.december .mist { --haze: 222 230 240; --mist: 1.35; }
+:root[data-theme="dark"].december .mist { --haze: 150 172 200; }

@@ -327,3 +327,42 @@ html.calm-motion .np.show-lyrics .np-lyric.line-in { animation: none; }
 .np.arm-follow .np-arm { transition: transform 1.1s cubic-bezier(.2, .8, .2, 1); }
 /* After a song change: a slow, deliberate swing to the new song's spot (media.js). */
 .np.arm-settle .np-arm { transition: transform 2.4s cubic-bezier(.45, 0, .2, 1); }
+
+/* December (december.js). Frost creeps in from the sleeve's corners over the first few seconds,
+   grainy like the real thing, and backs off a little while your hand is over it. */
+@property --frost { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+html.december .np-cover::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  --frost: 36%;
+  -webkit-backdrop-filter: blur(5px) saturate(.6) brightness(1.12);
+          backdrop-filter: blur(5px) saturate(.6) brightness(1.12);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 2.6 -1.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='.012 .03' numOctaves='4' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 .9 0 0 0 0 .96 0 0 0 0 1 0 0 0 1.1 -.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 0 0, rgb(226 240 255 / .5), rgb(226 240 255 / .12) 70%),
+    radial-gradient(circle at 100% 100%, rgb(226 240 255 / .45), rgb(226 240 255 / .1) 70%);
+  background-size: 220px 220px, cover, 70% 70%, 70% 70%;
+  background-position: 0 0, 0 0, 0 0, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+  -webkit-mask: radial-gradient(circle at 0 0, #000 0, #000 calc(var(--frost) * .45), transparent var(--frost)),
+                radial-gradient(circle at 100% 100%, #000 0, #000 calc(var(--frost) * .4), transparent calc(var(--frost) * .9)),
+                radial-gradient(circle at 100% 0, #000 0, transparent calc(var(--frost) * .45)),
+                radial-gradient(circle at 0 100%, #000 0, transparent calc(var(--frost) * .5));
+          mask: radial-gradient(circle at 0 0, #000 0, #000 calc(var(--frost) * .45), transparent var(--frost)),
+                radial-gradient(circle at 100% 100%, #000 0, #000 calc(var(--frost) * .4), transparent calc(var(--frost) * .9)),
+                radial-gradient(circle at 100% 0, #000 0, transparent calc(var(--frost) * .45)),
+                radial-gradient(circle at 0 100%, #000 0, transparent calc(var(--frost) * .5));
+  animation: np-frost 7s cubic-bezier(.3, .6, .2, 1) .6s backwards;
+  transition: --frost 1.6s ease;
+}
+html.december .np-visual:hover .np-cover::before { --frost: 27%; }
+@keyframes np-frost { from { --frost: 0%; } }
+@media (prefers-reduced-motion: reduce) { html.december .np-cover::before { animation: none; transition: none; } }
+
+/* The lyrics frost over too: sung words turn ice-blue, with a faint cold glow after dark. */
+html.december .np-lyric { --ice: color-mix(in srgb, #2f7fc4 72%, var(--ink)); }
+:root[data-theme="dark"].december .np-lyric { --ice: #d4ecff; filter: drop-shadow(0 0 10px rgb(150 205 255 / .28)); }
+html.december .np-lyric:not(.rest) { color: var(--ice); }
+html.december .np-lyric .w {
+  background-image: linear-gradient(90deg, var(--ice) calc(var(--p) * 120% - 20%), color-mix(in srgb, var(--ink) 28%, transparent) calc(var(--p) * 120%));
+}
