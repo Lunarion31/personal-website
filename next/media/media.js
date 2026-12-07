@@ -256,10 +256,10 @@
     const line = lyricLines[i], next = lyricLines[i + 1];
     const parts = line.words?.length ? line.words.map(x => x.w) : (line.text || '').split(/\s+/).filter(Boolean);
     if (!parts.length) return [];
-    const stop = next ? next.t : line.t + 6;
+    const stop = Math.min(next ? next.t : line.t + 6, line.e ?? Infinity);   // Apple's timing gives each line an end
     if (line.words?.length) {
       return line.words.map((x, k) => {
-        const end = k + 1 < line.words.length ? line.words[k + 1].t : Math.min(stop, x.t + Math.max(.35, x.w.length * .09));
+        const end = x.e ?? (k + 1 < line.words.length ? line.words[k + 1].t : Math.min(stop, x.t + Math.max(.35, x.w.length * .09)));
         return { w: x.w, s: x.t, e: Math.max(x.t + .08, end) };
       });
     }
@@ -273,10 +273,13 @@
     if (at === null || !lyricLines?.length) return showLyrics(false);
     let i = -1;
     while (i + 1 < lyricLines.length && lyricLines[i + 1].t <= at + .15) i++;
+    // A long gap after a timed line has ended (an instrumental break): rest instead of holding it.
+    const cur = lyricLines[i], nxt = lyricLines[i + 1];
+    if (cur?.e !== undefined && at > cur.e + 1.5 && (!nxt || nxt.t - cur.e > 4)) i = -1 - i - 1;
     if (i !== lineAt) {
       const before = stack.getBoundingClientRect().height;
       lineAt = i;
-      words = i < 0 ? [] : wordTimes(i);
+      words = i < 0 ? [] : wordTimes(i);   // negative i: before the first line, or resting in a gap
       lyricEl.replaceChildren(...(words.length ? words.flatMap((x, k) => {
         const el = document.createElement('span');
         el.className = 'w'; el.textContent = x.w; x.el = el;

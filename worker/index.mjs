@@ -5,6 +5,7 @@ import {publishMachine, readMachines} from './machines.mjs';
 import {changelogLines} from './changelog.mjs';
 import {lyrics} from './lyrics.mjs';
 import {openLive, broadcast} from './live.mjs';
+import {publishTiming} from './timing.mjs';
 export {NowPlaying} from './live.mjs';
 
 async function listening({env}) {
@@ -106,6 +107,11 @@ export default {
       if(response.ok&&env.MUSIC_SOURCE==='cider')ctx.waitUntil(ciderListening({env}).then(r=>r.ok?r.json():null).then(d=>d&&broadcast(env,d)).catch(()=>{}));
       const result=new Response(response.body,response);for(const [key,value] of Object.entries(headers))result.headers.set(key,value);return result;
     }
+    // The Cider plugin's lyric timing (numbers only), with the same publishing key.
+    if(path==='/api/cider/timing'){
+      if(request.method!=='POST')return new Response('Method not allowed',{status:405});
+      return publishTiming({request,env});
+    }
     // The computers' reporters post from a terminal too: token only, no browser origin.
     if(path==='/api/machines/publish'){
       if(request.method!=='POST')return new Response('Method not allowed',{status:405});
@@ -132,7 +138,7 @@ export default {
     else if (path === '/api/steam-recent' && request.method === 'GET') response = await steamRecent({request, env, ctx});
     else if (path === '/api/machines' && request.method === 'GET') response = await readMachines({env});
     else if (path === '/api/visitor' && request.method === 'POST') response = await visitor({request, env});
-    else if (path === '/api/lyrics' && request.method === 'GET') response = await lyrics({request, ctx});
+    else if (path === '/api/lyrics' && request.method === 'GET') response = await lyrics({request, env, ctx});
     else if (path === '/api/changelog' && request.method === 'POST') response = await changelogLines({request, env, ctx});
     else if (path === '/api/views' && (request.method === 'GET' || request.method === 'POST')) response = await views({request, env});
     else if (path === '/api/guestbook' && request.method === 'GET') response = await readGuestbook({env});

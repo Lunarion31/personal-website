@@ -1,6 +1,8 @@
-// Time-synced lyrics for the media page's now-playing card, from LRCLIB (open, keyless).
-// The page asks for the song it's showing; this returns only the timed lines, cached at the
-// edge per song so repeat visitors don't hit LRCLIB. No synced lyrics → an empty list.
+// Time-synced lyrics for the media page's now-playing card. The text comes from LRCLIB (open,
+// keyless), cached at the edge per song. When the Cider plugin has sent Apple's timing for the
+// song (timing.mjs), LRCLIB's lines are laid onto that, so they follow what's actually playing.
+// No synced lyrics → an empty list.
+import {readTiming, align} from './timing.mjs';
 const CACHE_FOR = 7 * 86400;
 
 const stamp = (m, s, f) => +m * 60 + +s + (f ? +f.padEnd(3, '0') / 1000 : 0);
@@ -21,15 +23,21 @@ function parseLrc(lrc) {
   return lines.sort((a, b) => a.t - b.t).slice(0, 400);
 }
 
-export async function lyrics({request, ctx}) {
+export async function lyrics({request, env, ctx}) {
   const q = new URL(request.url).searchParams;
   const artist = (q.get('artist') || '').slice(0, 200), track = (q.get('track') || '').slice(0, 200);
   const album = (q.get('album') || '').slice(0, 200), duration = Math.round(+q.get('duration') || 0);
   if (!artist || !track) return Response.json({error: 'invalid'}, {status: 400});
-  const key = new Request(`https://lyrics.cache/${encodeURIComponent(artist)}/${encodeURIComponent(track)}/${duration}`);
+  const key = new Request(`https://lyrics.cache/v2/${encodeURIComponent(artist)}/${encodeURIComponent(track)}/${duration}`);
   const cache = caches.default;
   const hit = await cache.match(key);
-  if (hit) return hit;
+  const finish = async lrc => {
+    const timing = lrc.length ? await readTiming(env, artist, track) : null;
+    const lines = timing ? align(lrc, timing) : lrc;
+    // Short browser cache: the plugin's timing can arrive just after a song starts.
+    return Response.json({lines, timed: timing ? 'apple' : 'lrclib'}, {headers: {'Cache-Control': 'public, max-age=60'}});
+  };
+  if (hit) return finish((await hit.json()).lines || []);
   let lines = [];
   try {
     const url = new URL('https://lrclib.net/api/get');
@@ -45,7 +53,7 @@ export async function lyrics({request, ctx}) {
   } catch {
     return Response.json({lines: []}, {headers: {'Cache-Control': 'no-store'}});
   }
-  const response = Response.json({lines}, {headers: {'Cache-Control': `public, max-age=${CACHE_FOR}`}});
-  if (ctx?.waitUntil) ctx.waitUntil(cache.put(key, response.clone()));
-  return response;
+  const stored = Response.json({lines}, {headers: {'Cache-Control': `public, max-age=${CACHE_FOR}`}});
+  if (ctx?.waitUntil) ctx.waitUntil(cache.put(key, stored));
+  return finish(lines);
 }
