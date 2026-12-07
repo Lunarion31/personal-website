@@ -233,6 +233,7 @@
           },
         },
         nowPlaying(),
+        ...(window.jamieViews ? [{ label: 'Views', detail: window.jamieViews.toLocaleString('en-US'), keywords: 'views visits count visitors hits', run: () => {} }] : []),
         {
           label: 'Performance Monitor', detail: '→', keywords: 'fps diagnostics frame rate timing graphics memory stats benchmark',
           run: () => { commandScroll = results.scrollTop; showMonitor(); },
@@ -379,6 +380,8 @@
       },
     };
   }
+
+  addEventListener('jamie-views', () => { if (dialog.open && !monitorOpen) render(active, results.scrollTop); });
 
   // What's playing, from the same endpoint the media page uses. Fetched once per page.
   let listening, nowTrack = null;
