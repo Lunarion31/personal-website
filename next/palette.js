@@ -100,7 +100,7 @@
     monitorHead.focus({ preventScroll: true });
     animateView(before, monitorHead, 1);
     try {
-      const { mountMonitor } = await import(credits ? '/next/credits.js?v=9' : log ? '/next/changelog.js?v=3' : '/next/performance-monitor.js?v=3');
+      const { mountMonitor } = await import(credits ? '/next/credits.js?v=10' : log ? '/next/changelog.js?v=3' : '/next/performance-monitor.js?v=3');
       if (monitorOpen && dialog.open && !stopMonitor) stopMonitor = mountMonitor(results, status);
     } catch {
       if (monitorOpen && dialog.open) results.textContent = credits ? 'The credits could not load.' : log ? 'The changelog could not load.' : 'Performance metrics could not load.';

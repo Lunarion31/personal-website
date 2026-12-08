@@ -49,23 +49,26 @@ const MODELS = [                       // weight = how often it's picked; hang =
   { id: 'snow_pile', weight: 0, hang: 0, maps: [], frost: false, tone: .78 },   // December only: two snow piles (Quixel Megascans scans on Fab), dimmed to stay out of the glow pass
   { id: 'snow_bank', weight: 0, hang: 0, maps: [], frost: false, tone: .78 },   // December only: a long snow embankment with rocks (Quixel Megascans scan on Fab), laid end to end along the bands
   { id: 'poinsettia', weight: 0, hang: 0 },   // December only: red poinsettias ("Poinsettia" by Lassi Kaukonen, CC BY, Sketchfab) at the ends of the beds, where the hydrangeas go the rest of the year
-  { id: 'moss_01', weight: 0, hang: 0, size: 2.4, front: true },   // December only: moss cushions (Poly Haven CC0 strands, scattered by the old scripts/build-moss.py)
+  { id: 'moss_01', weight: 0, hang: 0, size: 2.4, front: true },   // moss cushions (Poly Haven CC0 strands, scattered by the old scripts/build-moss.py); unused in December now
+  { id: 'fir_bough', weight: 0, hang: 0, back: true },   // December only: three clumps of fir sprigs hanging from the hero's ceiling, cards cut from LOLIPOP's 4K branch atlas (the firs' own)
+  { id: 'holly_hang', weight: 0, hang: 0 },   // December only: three holly sprigs hanging from the ceilings (floraZia's CC0 Ilex twigs wearing Zacxophone's scanned holly leaf), one atlas
 ];
 // The bed under the split-flap board is packed dense, so it only draws from the cheapest models
 // (each 3k-6k triangles; periwinkle is 34k and anthurium 67k), with its own weights. Under the
 // letters it skips the fern, which grows tall enough to cover them.
 const LIGHT = { fern_02: 5, shrub_sorrel_01: 2, flower_empodium: 10 };
 const LOW = { shrub_sorrel_01: 2, flower_empodium: 10 };   // sorrel is ~5 cm: ground cover only
-const CUTOUT = new Set(['moss_01', 'celandine_01', 'flower_gazania', 'tree_fir']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
+const CUTOUT = new Set(['moss_01', 'celandine_01', 'flower_gazania', 'tree_fir', 'fir_bough']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
 const HYDRANGEAS = ['flower_hydrangea', 'flower_hydrangea_big'].map(id => MODELS.findIndex(m => m.id === id));
 const PINE = MODELS.findIndex(m => m.id === 'tree_fir');
 const SNOW = MODELS.findIndex(m => m.id === 'snow_pile');
 const BANK = MODELS.findIndex(m => m.id === 'snow_bank');
 const POINSETTIA = MODELS.findIndex(m => m.id === 'poinsettia');
-// December swaps the tropical mix for a snowy forest floor: ferns, moss, wood sorrel and celandine
-// under the pines; ferns and trailing moss from the ceilings. [ground weight, hanging weight].
+// December swaps the tropical mix for a snowy forest floor: ferns, wood sorrel and celandine under
+// the firs; holly and fir boughs (a poinsettia tucked in each end) from the hero's ceiling. [ground weight, hanging weight].
 // The bed under the board gets its own low and light sets, as usual.
-const FOREST = { fern_02: [1, 8], moss_01: [0, 6], shrub_sorrel_01: [5, 0], celandine_01: [3, 0] };   // no ground moss: the snow covers the floor, and the room goes to trees
+const FOREST = { fern_02: [1, 0], holly_hang: [0, 6], fir_bough: [0, 6], shrub_sorrel_01: [5, 0], celandine_01: [3, 0] };   // no ground moss: the snow covers the floor, and the room goes to trees
+const FOREST_CEILING = { fern_02: 8, moss_01: 6 };   // every ceiling but the hero's keeps its ferns and trailing moss
 const FOREST_LIGHT = { fern_02: 4, shrub_sorrel_01: 6 };
 const FOREST_LOW = { shrub_sorrel_01: 4 };
 const REF = .4;                        // a 0.4 m plant fills the bed's full height
@@ -304,12 +307,12 @@ function planBeds(beds) {
 
   // Plants per bed. u is 0..1 across the element; bands favour the ends.
   beds.forEach((el, bi) => {
-    const kind = el.dataset.plants, box = el.getBoundingClientRect(), w = box.width;
+    const kind = el.dataset.plants, box = el.getBoundingClientRect(), w = box.width, hero = !!el.closest('.hero');
     const fill = Number(el.dataset.plantsFill) || 0;   // data-plants-fill: how full a band's middle is, 0..1
     // December turns the ground beds into a snowy fir wood: a few firs each (1-13k triangles
     // apiece), over a forest floor a little sparser than the usual beds to pay for them.
     const wood = window.december && (kind === 'band' || kind === 'corners' || kind === 'creep');
-    const count = Math.round((wood ? .7 : 1) * (gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 15 : kind === 'creep' ? 22 : kind === 'ceiling' ? 16 : 20));
+    const count = Math.round((wood ? .7 : 1) * (gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 15 : kind === 'creep' ? 22 : kind === 'ceiling' ? (forest && hero ? 23 : 16) : 20));   // December's hero ceiling: fewer, so the holly reads in front of the fir
     for (let k = 0; k < count; k++) {
       let u = rand();
       if ((kind === 'corners' || kind === 'ceiling') && fill) u = rand() < fill ? -.03 + u * 1.06 : u < .5 ? Math.pow(u * 2, 1.4) * .3 : 1 - Math.pow((1 - u) * 2, 1.4) * .3;
@@ -323,7 +326,7 @@ function planBeds(beds) {
         if (rand() > Math.max(fill, .3 + .7 * Math.pow(edge, 1.5))) continue;
       }
       const edge = 1 - Math.min(u, 1 - u) * 2;
-      if (kind === 'ceiling') { pick(true)({ bed: bi, u, z: rand(-.4, .2), k: rand(.55, 1) * (.45 + Math.max(edge, fill * .8) * .55), ry: rand(0, 6.283) }); continue; }
+      if (kind === 'ceiling') { pick(true, forest && !hero ? FOREST_CEILING : null)({ bed: bi, u, z: rand(-.4, .2), k: rand(.55, 1) * (.45 + Math.max(edge, fill * .8) * .55), ry: rand(0, 6.283) }); continue; }
       if (kind === 'creep') { pick()({ bed: bi, u, z: rand(-.3, .2), k: rand(.4, .95), ry: rand(0, 6.283), wait: rand(0, 1), g: 0 }); continue; }
       if (kind === 'cover') { const word = u < .66;
         if (u < .16) continue;   // nothing in front of the first tile, so the j stays clear   // keep it low under the letters of 'jamie'
@@ -356,13 +359,16 @@ function planBeds(beds) {
         for (let j = 0; j <= n; j++) picks.push({ model: BANK, variant: 0, plant: { bed: bi, u: j / n + rand(-.03, .03), z: rand(.16, .22), k: rand(1.25, 1.45), ry: (j & 1 ? Math.PI : 0) + rand(-.12, .12) } });
       }
     }
-    // Two or three blue hydrangea sprigs in every bed; in December, poinsettias in their place
-    // (on the ground only).
-    const blues = forest && kind === 'ceiling' ? 0 : 2 + (rand() < .5 ? 1 : 0);
+    // Two or three blue hydrangea sprigs in every bed; in December, four or five poinsettias in
+    // their place (two in the hero's ceiling, one in the greenery at either end).
+    const blues = forest ? (kind === 'ceiling' ? (hero ? 2 : 0) : 4 + (rand() < .5 ? 1 : 0)) : 2 + (rand() < .5 ? 1 : 0);
     for (let j = 0; j < blues; j++) {
       // Out at the bed's ends with the other plants, low and in the focal plane so they stay sharp.
-      let u = j === 2 ? (rand() < .5 ? rand(.12, .2) : rand(.8, .88)) : j ? rand(.9, 1.02) : rand(-.02, .1);
+      let u = j === 4 ? (rand() < .5 ? rand(.22, .3) : rand(.7, .78))
+        : j === 3 ? rand(.8, .88) : j === 2 ? (forest ? rand(.12, .2) : rand() < .5 ? rand(.12, .2) : rand(.8, .88))
+        : j ? rand(.9, 1.02) : rand(-.02, .1);
       if (kind === 'cover') u = .9 + rand(0, .1);   // past the letters
+      if (kind === 'ceiling') u = j & 1 ? rand(.78, .92) : rand(.08, .22);   // tucked into the holly at either end; the middle of the ceiling stays bare
       const plant = { bed: bi, u, z: rand(-.05, .1), k: rand(.45, .6), ry: rand(0, 6.283) };
       if (kind === 'creep') Object.assign(plant, { wait: rand(0, 1), g: 0 });
       if (forest) plant.k = rand(.55, .75);
@@ -390,8 +396,11 @@ async function grow(beds, front, assets) {
   // A pixel budget per layer. Low: ~2.4 MP at up to 1.25× (soft foliage and its blur don't need
   // every pixel, and both layers render the whole viewport). Full: the screen's own density.
   // GPU: rendered half again past the screen's density and scaled down, for the cleanest edges.
+  // The front layer (the garlands, the card holly, the beds over the page) holds the sharp, close
+  // things, so on Low it gets a bigger budget: up to the screen's own density, ~6.5 MP.
   const ratio = () => gpuQuality ? Math.min(devicePixelRatio * 1.5, 3)
     : fullQuality ? devicePixelRatio
+    : front ? Math.max(.6, Math.min(devicePixelRatio, 2, Math.sqrt(6.5e6 / (innerWidth * innerHeight))))
     : Math.max(.6, Math.min(devicePixelRatio, 1.25, Math.sqrt(2.4e6 / (innerWidth * innerHeight))));
   renderer.setPixelRatio(ratio());
   renderer.setClearColor(0x000000, 0);
@@ -532,7 +541,7 @@ async function grow(beds, front, assets) {
   }
   const lightsU = uniform(1.4);
   if (garlandEls.length || sprigEls.length) {
-    const load = name => new GLTFLoader().loadAsync('/assets/xmas/' + name + '.glb').then(g => g.scene);
+    const load = name => new GLTFLoader().loadAsync('/assets/xmas/' + name + '.glb?v=2').then(g => g.scene);
     Promise.all(['garland', 'bow', 'holly_sprig', 'ball'].map(load)).then(([swag, bow, holly, ball]) => {
       if (disposedLayer) return;
       // Snow settles on whatever faces up (needles, the tops of the bows and leaves), like the
@@ -758,6 +767,7 @@ async function grow(beds, front, assets) {
       for (const v of byModel[index]) {
         v.size = MODELS[index].size || 1;
         v.front = !!MODELS[index].front;
+        v.back = !!MODELS[index].back;
         v.snowy = !!MODELS[index].snowy;
         v.facing = /^snow_(bank|pile)$/.test(MODELS[index].id);
       }
@@ -775,6 +785,9 @@ async function grow(beds, front, assets) {
     for (const v of variants) for (const p of v.plants) {
       p.k *= v.size;
       if (v.front) p.z = .2 + rand(0, .15);
+      // Backdrops (the fir boughs) hang behind everything else in the bed, turned to face the
+      // camera, since their sprig cards seen edge-on are thin pale smears.
+      if (v.back) { p.z = rand(-.55, -.38); p.ry = rand(-.4, .4); p.k *= 1.15; }
     }
     for (const v of variants) {
       if (!v.plants.length) continue;
@@ -831,7 +844,7 @@ async function grow(beds, front, assets) {
     const k = float(instanceIndex).add(stepU), slot = k.sub(k.div(3).floor().mul(3));   // 0, 1 or 2
     const red = float(1).sub(step(.5, slot)), green = step(.5, slot).mul(float(1).sub(step(1.5, slot))), white = step(1.5, slot);
     const hue = vec3(...XMAS[0]).mul(red).add(vec3(...XMAS[1]).mul(green)).add(vec3(...XMAS[2]).mul(white));
-    bulbMat.colorNode = hue.mul(glowU).mul(dipU).mul(sin(time.mul(.37).add(float(instanceIndex).mul(5.1))).mul(.08).add(1));
+    bulbMat.colorNode = hue.mul(glowU.mul(.5)).mul(dipU)   // at half the usual glow: saturated bulbs bloom much harder than the warm ones.mul(sin(time.mul(.37).add(float(instanceIndex).mul(5.1))).mul(.08).add(1));
   }
   function xmasStep() {
     if (!window.december || reduced) return;

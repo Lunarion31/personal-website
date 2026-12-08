@@ -9,7 +9,7 @@ const CREDITS = [
     ['Glitter balls, from "Christmas Glitter Ball"', 'kons127', 'CC BY 4.0', 'https://sketchfab.com/3d-models/a383eac7ff8149acb335cce771740740'],
     ['Snow piles and banks, two "Snow Pile" scans and "Snow Embankment"', 'Quixel Megascans', 'Fab Standard', 'https://www.fab.com/sellers/Quixel'],
     ['Poinsettias, "Poinsettia"', 'Lassi Kaukonen', 'CC BY 4.0', 'https://sketchfab.com/3d-models/poinsettia-fda7545725734682b119b3e29e948437'],
-    ['Firs, from "Fir trees pack"', 'LOLIPOP', 'Fab licence', 'https://www.fab.com/listings/0015d682-64e8-4d70-9ea6-d5f6faaa22be'],
+    ['Firs and fir boughs, from "Fir trees pack"', 'LOLIPOP', 'Fab licence', 'https://www.fab.com/listings/0015d682-64e8-4d70-9ea6-d5f6faaa22be'],
   ]],
   ['Plants', [
     ['Fern, calathea, anthurium, wood sorrel, periwinkle, celandine, wildflowers and moss', 'Poly Haven', 'CC0', 'https://polyhaven.com/models/nature'],
