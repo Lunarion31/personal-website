@@ -45,7 +45,7 @@
       for (const [p, f] of seed) n += Math.sin(x * 6.283 * f * 3 + p) / seed.length;
       let m = 0;
       for (const [c, w, h] of mounds) { const d = (x - c) * W / w; m += h * Math.exp(-d * d); }
-      return Math.max(.2, .62 + n * .3 + m);
+      return Math.min(1.5, Math.max(.2, .62 + n * .3 + m));   // capped, so stacked mounds never hit the canvas top
     };
     function size() {
       dpr = Math.min(2, devicePixelRatio || 1);
@@ -73,7 +73,7 @@
       if (dark) { fill.addColorStop(0, '#b9c4d0'); fill.addColorStop(.5, '#7f8c9b'); fill.addColorStop(1, '#4a5461'); }
       else { fill.addColorStop(0, '#ffffff'); fill.addColorStop(.6, '#e6edf4'); fill.addColorStop(1, '#c9d5e1'); }
       pen.filter = 'blur(1.4px)';   // a soft top, no hard edge
-      pen.globalAlpha = dark ? .82 : 1;
+      pen.globalAlpha = dark && !bank ? .82 : 1;   // banks stay solid, so the plants behind don't show through
       pen.fillStyle = fill;
       pen.fill();
       pen.filter = 'none';
@@ -84,6 +84,14 @@
       pen.globalCompositeOperation = 'destination-out';
       pen.fillStyle = base;
       pen.fillRect(0, TALL - 18, W, 18);
+      if (bank) {
+        // And a bank thins away at both ends instead of stopping square.
+        const ends = pen.createLinearGradient(0, 0, W, 0), f = Math.min(.25, 90 / W);
+        ends.addColorStop(0, 'rgba(0,0,0,1)'); ends.addColorStop(f, 'rgba(0,0,0,0)');
+        ends.addColorStop(1 - f, 'rgba(0,0,0,0)'); ends.addColorStop(1, 'rgba(0,0,0,1)');
+        pen.fillStyle = ends;
+        pen.fillRect(0, 0, W, TALL);
+      }
       pen.globalCompositeOperation = 'source-over';
     }
     document.addEventListener('visibilitychange', () => {
@@ -96,10 +104,11 @@
     setInterval(draw, 1500);
   }
   function banks() {
-    for (const el of document.querySelectorAll('[data-plants="band"]')) if (!el.closest('footer, [data-drift]')) drift(el, 24);
+    for (const el of document.querySelectorAll('[data-plants="band"]')) if (!el.closest('footer, [data-drift]')) drift(el, 16);
   }
 
-  const start = () => { drift(); banks(); };
+  // The bands' banks are 3D now (plants.js lays a snow embankment along them); banks() stays for reference.
+  const start = () => { drift(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();

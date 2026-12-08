@@ -23,7 +23,7 @@
 // to finish before it appears. Soft finish: depth of field, a gentle glow, a warm grade
 // and film grain.
 import * as THREE from 'three/webgpu';
-import { positionLocal, positionView, vertexColor, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, materialMetalness, positionWorld, normalWorld, smoothstep, mrt, output, diffuseColor, normalView, vec2, abs, min, length, screenCoordinate, step } from 'three/tsl';
+import { positionLocal, positionView, vertexColor, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, materialMetalness, positionWorld, normalWorld, smoothstep, mrt, output, diffuseColor, normalView, vec2, abs, min, length, screenCoordinate, step, uv, texture } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadPlantSky } from './plant-sky.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
@@ -45,23 +45,29 @@ const MODELS = [                       // weight = how often it's picked; hang =
   { id: 'celandine_01', weight: 3, hang: 0, size: 1.5, front: true },        // small yellow star flowers (trial)
   { id: 'flower_ursinia', weight: 6, hang: 0 },
   { id: 'flower_empodium', weight: 6, hang: 0 },
-  { id: 'tree_pine', weight: 0, hang: 0, maps: [], frost: false },
-  { id: 'moss_01', weight: 0, hang: 0, size: 2.4, front: true },   // December only: moss cushions (Poly Haven CC0 strands, scattered by the old scripts/build-moss.py)   // December only: a snowy pine (CGTrader "Pine tree" by Soibnazar, royalty free), snow and bark baked into vertex colours
+  { id: 'tree_fir', weight: 0, hang: 0, snowy: true },   // December only: nine firs (LOLIPOP's "Fir trees pack" on Fab), needles and a flat bark strip baked into one atlas
+  { id: 'snow_pile', weight: 0, hang: 0, maps: [], frost: false, tone: .78 },   // December only: two snow piles (Quixel Megascans scans on Fab), dimmed to stay out of the glow pass
+  { id: 'snow_bank', weight: 0, hang: 0, maps: [], frost: false, tone: .78 },   // December only: a long snow embankment with rocks (Quixel Megascans scan on Fab), laid end to end along the bands
+  { id: 'poinsettia', weight: 0, hang: 0 },   // December only: red poinsettias ("Poinsettia" by Lassi Kaukonen, CC BY, Sketchfab) at the ends of the beds, where the hydrangeas go the rest of the year
+  { id: 'moss_01', weight: 0, hang: 0, size: 2.4, front: true },   // December only: moss cushions (Poly Haven CC0 strands, scattered by the old scripts/build-moss.py)
 ];
 // The bed under the split-flap board is packed dense, so it only draws from the cheapest models
 // (each 3k-6k triangles; periwinkle is 34k and anthurium 67k), with its own weights. Under the
 // letters it skips the fern, which grows tall enough to cover them.
 const LIGHT = { fern_02: 5, shrub_sorrel_01: 2, flower_empodium: 10 };
 const LOW = { shrub_sorrel_01: 2, flower_empodium: 10 };   // sorrel is ~5 cm: ground cover only
-const CUTOUT = new Set(['moss_01', 'celandine_01', 'flower_gazania']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
+const CUTOUT = new Set(['moss_01', 'celandine_01', 'flower_gazania', 'tree_fir']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
 const HYDRANGEAS = ['flower_hydrangea', 'flower_hydrangea_big'].map(id => MODELS.findIndex(m => m.id === id));
-const PINE = MODELS.findIndex(m => m.id === 'tree_pine');
+const PINE = MODELS.findIndex(m => m.id === 'tree_fir');
+const SNOW = MODELS.findIndex(m => m.id === 'snow_pile');
+const BANK = MODELS.findIndex(m => m.id === 'snow_bank');
+const POINSETTIA = MODELS.findIndex(m => m.id === 'poinsettia');
 // December swaps the tropical mix for a snowy forest floor: ferns, moss, wood sorrel and celandine
 // under the pines; ferns and trailing moss from the ceilings. [ground weight, hanging weight].
 // The bed under the board gets its own low and light sets, as usual.
-const FOREST = { fern_02: [4, 8], moss_01: [12, 6], shrub_sorrel_01: [4, 0], celandine_01: [2, 0] };
-const FOREST_LIGHT = { fern_02: 4, moss_01: 8, shrub_sorrel_01: 4 };
-const FOREST_LOW = { moss_01: 8, shrub_sorrel_01: 4 };
+const FOREST = { fern_02: [1, 8], moss_01: [0, 6], shrub_sorrel_01: [5, 0], celandine_01: [3, 0] };   // no ground moss: the snow covers the floor, and the room goes to trees
+const FOREST_LIGHT = { fern_02: 4, shrub_sorrel_01: 6 };
+const FOREST_LOW = { shrub_sorrel_01: 4 };
 const REF = .4;                        // a 0.4 m plant fills the bed's full height
 
 const root = document.documentElement;
@@ -300,9 +306,9 @@ function planBeds(beds) {
   beds.forEach((el, bi) => {
     const kind = el.dataset.plants, box = el.getBoundingClientRect(), w = box.width;
     const fill = Number(el.dataset.plantsFill) || 0;   // data-plants-fill: how full a band's middle is, 0..1
-    // December turns the ground beds into a snowy pine wood: a few pines each (66k triangles
+    // December turns the ground beds into a snowy fir wood: a few firs each (1-13k triangles
     // apiece), over a forest floor a little sparser than the usual beds to pay for them.
-    const wood = window.december && (kind === 'band' || kind === 'corners');
+    const wood = window.december && (kind === 'band' || kind === 'corners' || kind === 'creep');
     const count = Math.round((wood ? .7 : 1) * (gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 15 : kind === 'creep' ? 22 : kind === 'ceiling' ? 16 : 20));
     for (let k = 0; k < count; k++) {
       let u = rand();
@@ -328,24 +334,39 @@ function planBeds(beds) {
       // Filled beds (the footers) get a full wood of tall pines across their width. The hero's
       // corners keep theirs short and out at the ends, clear of the text they frame; the bands
       // between sections, thicker toward the ends and short enough to stay under the content.
-      const pines = fill ? Math.round(w / 85) : kind === 'corners' ? 5 + (rand() < .5 ? 1 : 0) : Math.max(2, Math.round(w / 170));
+      const pines = kind === 'creep' ? Math.round(w / 75) : fill ? Math.round(w / 60) : kind === 'corners' ? 7 + (rand() < .5 ? 1 : 0) : Math.max(3, Math.round(w / 110));
       for (let j = 0; j < pines; j++) {
         let u = rand(), k = rand(.45, .82);
         if (fill) { u = -.03 + u * 1.06; k = rand(.5, .85); }
         else if (kind === 'corners') { u = j & 1 ? rand(.985, 1.06) : rand(-.05, .14); k = rand(.45, .78); }
+        else if (kind === 'creep') { u = -.03 + u * 1.06; k = rand(.35, .7); }
         else u = u < .5 ? Math.pow(u * 2, 1.6) * .5 : 1 - Math.pow((1 - u) * 2, 1.6) * .5;
-        picks.push({ model: PINE, variant: 0, plant: { bed: bi, u, z: rand(-.14, .04), k, ry: rand(0, 6.283) } });
+        picks.push({ model: PINE, variant: rand(), plant: { bed: bi, u, z: rand(-.14, .04), k, ry: rand(0, 6.283) } });
+      }
+      // Snow drifted against the wood: about a pile per tree and a half, in front of them.
+      const piles = Math.max(2, Math.round(pines / 1.6));
+      for (let j = 0; j < piles; j++) {
+        const u = kind === 'corners' ? (j & 1 ? rand(.9, 1.04) : rand(-.04, .1)) : rand(-.02, 1.02);
+        picks.push({ model: SNOW, variant: rand(), plant: { bed: bi, u, z: rand(.02, .14), k: rand(.75, 1.15), ry: rand(0, 6.283) } });
+      }
+      // The bands between sections lie on a snow embankment: copies end to end along the front,
+      // overlapping a little, each turned a touch so the joins don't line up.
+      if (kind === 'band' || kind === 'creep') {
+        const n = Math.max(2, Math.ceil(w / 230));
+        for (let j = 0; j <= n; j++) picks.push({ model: BANK, variant: 0, plant: { bed: bi, u: j / n + rand(-.03, .03), z: rand(.16, .22), k: rand(1.25, 1.45), ry: (j & 1 ? Math.PI : 0) + rand(-.12, .12) } });
       }
     }
-    // Two or three blue hydrangea sprigs in every bed (not in the December forest).
-    const blues = forest ? 0 : 2 + (rand() < .5 ? 1 : 0);
+    // Two or three blue hydrangea sprigs in every bed; in December, poinsettias in their place
+    // (on the ground only).
+    const blues = forest && kind === 'ceiling' ? 0 : 2 + (rand() < .5 ? 1 : 0);
     for (let j = 0; j < blues; j++) {
       // Out at the bed's ends with the other plants, low and in the focal plane so they stay sharp.
       let u = j === 2 ? (rand() < .5 ? rand(.12, .2) : rand(.8, .88)) : j ? rand(.9, 1.02) : rand(-.02, .1);
       if (kind === 'cover') u = .9 + rand(0, .1);   // past the letters
       const plant = { bed: bi, u, z: rand(-.05, .1), k: rand(.45, .6), ry: rand(0, 6.283) };
       if (kind === 'creep') Object.assign(plant, { wait: rand(0, 1), g: 0 });
-      picks.push({ model: HYDRANGEAS[(j + bi) % 2], variant: rand(), plant });
+      if (forest) plant.k = rand(.55, .75);
+      picks.push({ model: forest ? POINSETTIA : HYDRANGEAS[(j + bi) % 2], variant: rand(), plant });
     }
   });
   return { picks, rand };
@@ -405,8 +426,8 @@ async function grow(beds, front, assets) {
   Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 1.2, bottom: -1.2, near: .1, far: 6 });
   scene.add(sun);
 
-  // December, back layer: a pine wood in the distance behind the whole page. Three ranks of a
-  // light pine (13k triangles) stand along the bottom of the window, each further back, smaller
+  // December, back layer: a fir wood in the distance behind the whole page. Three ranks of a
+  // light fir (3k triangles, the pack's LOD2) stand along the bottom of the window, each further back, smaller
   // and lost deeper in cold fog (the depth of field blurs them too). The fog starts behind the
   // beds, so it never touches them. They drift a little as you scroll, the near rank most.
   let treeline = null;
@@ -420,23 +441,28 @@ async function grow(beds, front, assets) {
       const n = Math.round(rank.n * share);
       for (let i = 0; i < n; i++) woodTrees.push({ ri, u: (i + rr(.1, .9)) / n * 1.1 - .05, f: rr(...rank.f), ry: rr(0, 6.283), dz: rr(-.3, .3) });
     });
-    new GLTFLoader().loadAsync(modelPath('tree_pine_far') + '.gltf').then(gltf => {
+    const farManager = new THREE.LoadingManager();
+    farManager.setURLModifier(siteTexture);
+    new GLTFLoader(farManager).loadAsync(modelPath('tree_fir_far') + '.gltf').then(gltf => {
       let src = null; gltf.scene.traverse(o => { if (o.isMesh && !src) src = o; });
       if (!src || disposedLayer) return;
       // Unlit silhouettes: the tree's own colours, dimmed, sinking into the haze with distance.
-      const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
+      const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, map: src.material.map, alphaTest: .5 });
       // Near rank: dark, its snow catching a little light. Far rank: almost all haze.
       const far = smoothstep(2.8, 8.6, positionView.z.negate());
       const up = normalWorld.y.mul(.25).add(.75);   // a touch of shape: tops a little lighter
-      mat.colorNode = mix(vertexColor().rgb.mul(hazeU.w).mul(up), hazeU.xyz, far.mul(.72).add(.12));
+      // Snow on the up-facing needles, then the haze.
+      const snowed = mix(materialColor.rgb, vec3(.62, .66, .72), smoothstep(.7, .98, normalWorld.y).mul(.35));
+      mat.colorNode = vec4(mix(snowed.mul(hazeU.w).mul(up), hazeU.xyz, far.mul(.72).add(.12)), materialColor.a);
       treeline = new THREE.InstancedMesh(src.geometry, mat, woodTrees.length);
       treeline.frustumCulled = false;
       treeline.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(treeline);
-      wake(true);
+      // The tree can arrive before the render loop is set up below; that first frame draws it anyway.
+      if (loopReady) wake(true);
     }).catch(error => console.warn('plants: no treeline', error));
   }
-  let disposedLayer = false;
+  let disposedLayer = false, loopReady = false;
   const hazeU = uniform(new THREE.Vector4(.1, .13, .17, .45));   // haze colour (rgb) and how bright the trees are (w)
   function standWood() {
     if (!treeline) return;
@@ -457,8 +483,10 @@ async function grow(beds, front, assets) {
 
   // December, front layer (over the page, so nothing covers them): garlands swagged across the top
   // of the sections marked data-garland.
-  // Each swag is the bottom of a wreath (Jerovdl, CC BY) pinned at both ends with a red bow
-  // (from the same wreath) over a holly sprig (Kade.Wolfe, CC BY); a glitter ball (kons127, CC BY)
+  // Each swag is a strand of fir sprigs with fairy lights (norvedem's garland, bent into the curve)
+  // pinned at both ends with a red bow
+  // (cut from Jerovdl's wreath, CC BY) over two holly sprigs fanned out behind it (floraZia's scanned
+  // Ilex twigs and berries, CC0, wearing Zacxophone's scanned holly leaf); a glitter ball (kons127, CC BY)
   // hangs from each dip on a thread. data-garland="kiss" hangs mistletoe from the middle dip
   // instead. All of it sits in the plants' scene, so it gets the same moonlight, fog and blur.
   const garlandEls = front && window.december ? [...document.querySelectorAll('[data-garland]')] : [];
@@ -476,6 +504,10 @@ async function grow(beds, front, assets) {
   const garlandUnit = () => Math.min(1, Math.max(.55, innerWidth / 1400));
   const garlandCount = el => Math.max(2, Math.round(el.getBoundingClientRect().width / (400 * garlandUnit())));
   const garlandOn = el => { const t = garlandTop(el); return t < H + 40 && t + 300 > 0; };
+  // December: a pair of holly sprigs tucked over the top-left corner of each project card (data-sprig).
+  const sprigEls = front && window.december ? [...document.querySelectorAll('[data-sprig]')] : [];
+  const sprigOn = el => { const r = el.getBoundingClientRect(); return r.bottom > -150 && r.top < H + 150; };
+  const sprigs = [];
   const garlands = [];   // { el, kiss, n, swags: [], pins: [], balls: [], threads: [], mistletoe }
   let garlandParts = null;
   // Late sun through a window, low from the upper left: the faces turned toward it warm up, most of
@@ -495,12 +527,13 @@ async function grow(beds, front, assets) {
   function toNode(s) {
     return new THREE.MeshStandardNodeMaterial({
       map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap,
-      color: s.color, roughness: s.roughness, metalness: s.metalness, side: THREE.DoubleSide, alphaTest: s.alphaTest,
+      color: s.color, roughness: s.roughness, metalness: s.metalness, side: THREE.DoubleSide, alphaTest: s.transparent ? .5 : s.alphaTest,
     });
   }
-  if (garlandEls.length) {
+  const lightsU = uniform(1.4);
+  if (garlandEls.length || sprigEls.length) {
     const load = name => new GLTFLoader().loadAsync('/assets/xmas/' + name + '.glb').then(g => g.scene);
-    Promise.all(['swag', 'bow', 'holly', 'ball'].map(load)).then(([swag, bow, holly, ball]) => {
+    Promise.all(['garland', 'bow', 'holly_sprig', 'ball'].map(load)).then(([swag, bow, holly, ball]) => {
       if (disposedLayer) return;
       // Snow settles on whatever faces up (needles, the tops of the bows and leaves), like the
       // plants' own frost, with a little always lying there in December.
@@ -512,6 +545,8 @@ async function grow(beds, front, assets) {
         mat.roughnessNode = mix(materialRoughness, float(.9), frost);
         mat.metalnessNode = mix(materialMetalness, float(0), frost);
         sunlit(mat, mat.colorNode.rgb);
+        // The garland's fairy lights glow on their own (its emissive map), on top of the sun.
+        if (o.material.emissiveMap) mat.emissiveNode = mat.emissiveNode.add(texture(o.material.emissiveMap).rgb.mul(lightsU));
         o.material = mat;
         o.frustumCulled = false;
       });
@@ -528,7 +563,8 @@ async function grow(beds, front, assets) {
       const ribbon = new THREE.MeshStandardMaterial({ color: 0x8e1219, roughness: .55, side: THREE.DoubleSide });
       const tackGeo = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2);   // a domed head, facing out
       const strapGeo = new THREE.BoxGeometry(1, 1, .2).translate(0, -.5, 0);
-      garlandParts = { swag, bow, holly, tints, thread, threadGeo, brass: sunlit(toNode(brass)), ribbon: sunlit(toNode(ribbon)), tackGeo, strapGeo };
+      // Three pairs of sprigs, taken in turn along each garland.
+      garlandParts = { swag, bow, hollies: [...holly.children], tints, thread, threadGeo, brass: sunlit(toNode(brass)), ribbon: sunlit(toNode(ribbon)), tackGeo, strapGeo };
       hangGarlands(true);
       wake(true);
     }).catch(error => console.warn('plants: no garlands', error));
@@ -578,7 +614,7 @@ async function grow(beds, front, assets) {
           g.swags.push(P.swag.clone());
         }
         for (let i = 0; i <= n; i++) {
-          const pin = new THREE.Group(), holly = P.holly.clone(), bow = P.bow.clone();
+          const pin = new THREE.Group(), holly = P.hollies[(i + garlands.length) % P.hollies.length].clone(), bow = P.bow.clone();
           holly.name = 'holly'; bow.name = 'bow';
           // Pinned to the wall: a brass tack, and the bow tied on below it by a short loop of ribbon.
           const tack = new THREE.Mesh(P.tackGeo, P.brass), loop = new THREE.Group();
@@ -641,9 +677,12 @@ async function grow(beds, front, assets) {
         loop.visible = !pinned;
         loop.position.set(0, 30 * px, .045);
         loop.children.forEach(strap => strap.scale.set(5 * px, 28 * px, 5 * px));
-        holly.scale.setScalar(78 * u * px / 6.09);
-        holly.rotation.set(1.05, (i % 2 ? .4 : -.4), i % 2 ? .15 : -.15);
-        holly.position.set(0, -6 * px, -.02);
+        // The sprigs fan up and out from behind the knot (turned half round), clear of the swags' needles.
+        holly.scale.setScalar(190 * u * px / 6.09);
+        holly.rotation.set(1.45, Math.PI + (i % 2 ? .15 : -.15), i % 2 ? .08 : -.08);
+        // On the planter, the sprigs (which tip back as they fan up) stay in front of its depth stand-in at
+        // z .5, or it cuts them off along its edge; still behind the bow's knot.
+        holly.position.set(0, -6 * px, pinned ? .002 : -.02);
         bow.scale.setScalar(58 * u * px / .279);
         bow.position.set(0, pinned ? 0 : 2 * px, .02);
       });
@@ -664,6 +703,30 @@ async function grow(beds, front, assets) {
         swing(th, ball, x, dip - 4, drop + 4, i);
       }
     }
+    hangSprigs(P);
+  }
+  // The card sprigs: the pair's fork points down and in across the card, so one sprig runs along the
+  // top edge and the other down the side, both a little past the corner. They rock in the wind.
+  function hangSprigs(P) {
+    if (sprigs.length !== sprigEls.length) {
+      sprigEls.forEach((el, i) => {
+        const holly = P.hollies[(i + 1) % P.hollies.length].clone();
+        // Close the pair from its 120-odd degrees to about 65, so each sprig runs just inside an edge.
+        holly.children.forEach(c => { c.rotation.y -= .45; });
+        sprigs.push({ el, holly });
+        scene.add(holly);
+      });
+    }
+    const z = .52, halfH = (camera.position.z - z) * tan, halfW = halfH * camera.aspect, px = 2 * halfH / H;
+    const t = reduced ? 0 : performance.now() / 1000, gust = reduced ? 0 : Math.min(2, windU.value), u = garlandUnit();
+    sprigs.forEach(({ el, holly }, i) => {
+      holly.visible = sprigOn(el);
+      if (!holly.visible) return;
+      const r = el.getBoundingClientRect(), x = r.left + 10 * u, y = r.top + 10 * u;
+      holly.position.set((x / W * 2 - 1) * halfW, -(y / H * 2 - 1) * halfH, z);
+      holly.scale.setScalar(210 * u * px / 6.09);
+      holly.rotation.set(1.45, Math.PI * .25 + (i % 2 ? .06 : -.06), Math.sin(t * .8 + i * 1.7) * .03 * gust);
+    });
   }
 
   // Every variant of every model, stood on the origin, with a cut-out leaf material and wind.
@@ -671,15 +734,17 @@ async function grow(beds, front, assets) {
   const makeVariants = (list, model) => list.map(({ geo, height, material: s }) => {
     const mat = new THREE.MeshStandardNodeMaterial({
       map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap,
-      aoMap: s.aoMap, vertexColors: !s.map && s.vertexColors, side: THREE.DoubleSide, alphaTest: .5, transparent: false,
+      aoMap: s.aoMap, vertexColors: !s.map && s.vertexColors, side: s.side === THREE.FrontSide ? THREE.FrontSide : THREE.DoubleSide,   // one-sided scans (the snow bank) stay one-sided, so their open underside shows nothing
+      alphaTest: .5, transparent: false,
     });
     mat.envMapIntensity = .9;
     // Wet leaves darken and turn glossy; snow settles on the faces that look up.
-    // (The pine has its snow baked in, so it skips this.)
-    const settled = model.frost === false ? float(0) : snowU.mul(smoothstep(.6, .95, normalWorld.y)).mul(.55);
+    // The firs always carry some snow on their up-facing needles; more while it snows.
+    const settled = model.snowy ? snowU.max(.35).mul(smoothstep(.75, .98, normalWorld.y)).mul(.5)
+      : model.frost === false ? float(0) : snowU.mul(smoothstep(.6, .95, normalWorld.y)).mul(.55);
     // The hydrangea scans (ffish.asia, materials named QS1411-…) are pale enough to trip the glow
     // pass. Three-quarters brightness leaves about half the glow.
-    const tone = /^QS1411/.test(s.name) ? .75 : 1;
+    const tone = model.tone || (/^QS1411/.test(s.name) ? .75 : 1);
     mat.colorNode = vec4(mix(materialColor.rgb.mul(float(1).sub(wetU.mul(.32))).mul(tone), vec3(.5, .53, .57), settled), materialColor.a);
     mat.roughnessNode = mix(mix(materialRoughness, float(.14), wetU), float(.85), settled);
     return { geo, height, mat, mesh: null, wind: null, plants: [] };
@@ -693,6 +758,8 @@ async function grow(beds, front, assets) {
       for (const v of byModel[index]) {
         v.size = MODELS[index].size || 1;
         v.front = !!MODELS[index].front;
+        v.snowy = !!MODELS[index].snowy;
+        v.facing = /^snow_(bank|pile)$/.test(MODELS[index].id);
       }
     }
     // Keep the original variant order, since the front offsets and light placement use it.
@@ -728,7 +795,17 @@ async function grow(beds, front, assets) {
         const reach = h.mul(h).mul(f);
         const folded = vec3(positionLocal.x.mul(float(1).sub(reach.mul(.62))), positionLocal.y.mul(float(1).sub(reach.mul(.42))), positionLocal.z.mul(float(1).sub(reach.mul(.62))));
         const sway = sin(time.mul(.9).add(phase)).mul(.6).add(sin(time.mul(2.1).add(phase.mul(.5))).mul(.15));
-        v.mat.positionNode = folded.add(vec3(sway.mul(windU).mul(h.mul(h)).mul(height.mul(.08)), 0, sway.mul(windU).mul(h).mul(height.mul(.03))));
+        if (v.snowy) {
+          // Firs: the trunk stands still and the needles move. The bark sits in the atlas's bottom
+          // strip (uv.y > .97), so only needle cards move, the branch tips (far from the trunk) most,
+          // each patch on its own phase so the tree ripples rather than swings.
+          const needles = step(uv().y, .968);
+          const reach = length(positionLocal.xz).div(height.mul(.3)).clamp(0, 1);
+          const local = positionLocal.x.add(positionLocal.z).mul(60).add(positionLocal.y.mul(25));
+          const flutter = sin(time.mul(2.4).add(phase).add(local)).mul(.55).add(sin(time.mul(.8).add(phase).add(local.mul(.3))));
+          const amt = needles.mul(reach).mul(windU.add(.25)).mul(height.mul(.012));
+          v.mat.positionNode = positionLocal.add(vec3(flutter.mul(amt), flutter.mul(amt).mul(.4), sin(time.mul(1.9).add(phase).add(local.mul(1.3))).mul(amt)));
+        } else v.mat.positionNode = folded.add(vec3(sway.mul(windU).mul(h.mul(h)).mul(height.mul(.08)), 0, sway.mul(windU).mul(h).mul(height.mul(.03))));
         v.mat.needsUpdate = true;
       }
       scene.add(v.mesh);
@@ -961,6 +1038,10 @@ async function grow(beds, front, assets) {
         + garlandEls.map(el => {
           const t = garlandTop(el);
           return `M-20 ${t - 60}H${W + 20}V${t + 320}H-20Z`;
+        }).join('')
+        + sprigEls.map(el => {   // and a square around each card's sprig-dressed corner
+          const c = el.getBoundingClientRect();
+          return `M${c.left - 160} ${c.top - 160}H${c.left + 260}V${c.top + 260}H${c.left - 160}Z`;
         }).join('');
       if (d !== clip) canvas.style.clipPath = `path('${clip = d}')`;
     }
@@ -974,7 +1055,10 @@ async function grow(beds, front, assets) {
         const sx = b.r.left + p.u * b.r.width;
         dummy.position.set((sx / W * 2 - 1) * halfW, -(b.base / H * 2 - 1) * halfH, p.z);
         const rz = b.hang ? Math.PI : 0;   // hanging plants grow down
-        dummy.rotation.set(0, p.ry, rz);
+        // Snow on the ground (banks, piles) tips toward the camera, so it's always seen a little from
+        // above; a band high on the screen would otherwise show the scans' open undersides.
+        const tip = v.facing ? Math.atan2(dummy.position.y, d) + .18 : 0;
+        dummy.rotation.set(tip, p.ry, rz);
         let k = p.k;
         if (p.wait !== undefined) {
           // Grows in as the bed comes into view, each plant a little after the last; stays grown.
@@ -1145,6 +1229,7 @@ async function grow(beds, front, assets) {
     renderer._animation.stop();
   }
 
+  loopReady = true;
   function wake(moving = false) {
     dirty = true;
     if (moving) moved = performance.now();
@@ -1203,7 +1288,7 @@ async function grow(beds, front, assets) {
 
   function visibleRects() {
     const rects = bedRects();
-    stats.visible = rects.some(bed => bed.on) || !!treeline || garlandEls.some(garlandOn);   // the distant wood is always in view
+    stats.visible = rects.some(bed => bed.on) || !!treeline || garlandEls.some(garlandOn) || sprigEls.some(sprigOn);   // the distant wood is always in view
     if (stats.visible) return rects;
     layer.style.visibility = 'hidden'; // hide the old frame without drawing a blank one
     return null;

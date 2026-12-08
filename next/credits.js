@@ -2,10 +2,14 @@
 // authors and licences. Shares the changelog's look (palette.css, .log-day).
 const CREDITS = [
   ['December decorations', [
-    ['Garland swags and bows, cut from "Christmas Wreath"', 'Jerovdl', 'CC BY 4.0', 'https://sketchfab.com/3d-models/b4f80bd5266342ea8588557b0ca79dc0'],
-    ['Holly sprigs, from "Mistletoe"', 'Kade.Wolfe', 'CC BY 4.0', 'https://sketchfab.com/3d-models/837c73d6abf74e09bc24b51535bd2ff0'],
+    ['Garland swags, from norvedem\'s garland', 'norvedem', 'Fab Personal', 'https://www.fab.com/listings/33bf668c-44dc-47e3-9171-d1f4d8daba2f'],
+    ['Bows, cut from "Christmas Wreath"', 'Jerovdl', 'CC BY 4.0', 'https://sketchfab.com/3d-models/b4f80bd5266342ea8588557b0ca79dc0'],
+    ['Holly twigs and berries, from "Mochi Tree, Ilex integra"', 'ffish.asia', 'CC0', 'https://sketchfab.com/3d-models/f9cc9836395b4f24b34a0e3e61de372f'],
+    ['Holly leaves, "Holly leaf"', 'Zacxophone', 'Sketchfab Free Standard', 'https://sketchfab.com/3d-models/bff2b335542e410a97a8c3c034710684'],
     ['Glitter balls, from "Christmas Glitter Ball"', 'kons127', 'CC BY 4.0', 'https://sketchfab.com/3d-models/a383eac7ff8149acb335cce771740740'],
-    ['Snowy pines, "Pine tree"', 'Soibnazar', 'Royalty free', 'https://www.cgtrader.com/'],
+    ['Snow piles and banks, two "Snow Pile" scans and "Snow Embankment"', 'Quixel Megascans', 'Fab Standard', 'https://www.fab.com/sellers/Quixel'],
+    ['Poinsettias, "Poinsettia"', 'Lassi Kaukonen', 'CC BY 4.0', 'https://sketchfab.com/3d-models/poinsettia-fda7545725734682b119b3e29e948437'],
+    ['Firs, from "Fir trees pack"', 'LOLIPOP', 'Fab licence', 'https://www.fab.com/listings/0015d682-64e8-4d70-9ea6-d5f6faaa22be'],
   ]],
   ['Plants', [
     ['Fern, calathea, anthurium, wood sorrel, periwinkle, celandine, wildflowers and moss', 'Poly Haven', 'CC0', 'https://polyhaven.com/models/nature'],
