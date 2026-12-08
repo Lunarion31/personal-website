@@ -49,22 +49,35 @@ export async function readTiming(env, artist, name) {
 }
 
 // Lay LRCLIB's lines onto Apple's timing. Same number of sung lines: pair them in order. Otherwise
-// pair each LRCLIB line with the nearest unused Apple line within 5 seconds, keeping order. Words
-// get Apple's word times when both sides split the line into the same number of words.
+// find the in-order pairing that fits best overall: each pair costs how far apart the two start
+// times are (5 s at most), and each line left unpaired on either side costs a fixed amount. A
+// first-come, nearest-line match went wrong when LRCLIB has a line Apple doesn't (an intro
+// ad-lib): it took the next Apple line, and every line after it slid onto the wrong time.
+// Words get Apple's word times when both sides split the line into the same number of words.
+const MAX_GAP = 5, SKIP = 2;
 export function align(lrc, apple) {
   const sung = lrc.filter(l => l.text);
   const pairs = new Map();
   if (sung.length === apple.length) sung.forEach((l, i) => pairs.set(l, apple[i]));
   else {
-    let from = 0;
-    for (const l of sung) {
-      let best = -1, gap = 5;
-      for (let i = from; i < apple.length; i++) {
-        const d = Math.abs(apple[i].t - l.t);
-        if (d < gap) { gap = d; best = i; }
-        if (apple[i].t - l.t > 5) break;
+    const n = sung.length, m = apple.length, W = m + 1;
+    const cost = new Float64Array((n + 1) * W), move = new Uint8Array((n + 1) * W);   // 1 pair, 2 skip LRCLIB, 3 skip Apple
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+      if (!i && !j) continue;
+      let best = Infinity, how = 0;
+      if (i && j) {
+        const d = Math.abs(apple[j - 1].t - sung[i - 1].t);
+        if (d <= MAX_GAP && cost[(i - 1) * W + j - 1] + d < best) { best = cost[(i - 1) * W + j - 1] + d; how = 1; }
       }
-      if (best >= 0) { pairs.set(l, apple[best]); from = best + 1; }
+      if (i && cost[(i - 1) * W + j] + SKIP < best) { best = cost[(i - 1) * W + j] + SKIP; how = 2; }
+      if (j && cost[i * W + j - 1] + SKIP < best) { best = cost[i * W + j - 1] + SKIP; how = 3; }
+      cost[i * W + j] = best; move[i * W + j] = how;
+    }
+    for (let i = n, j = m; i || j;) {
+      const how = move[i * W + j];
+      if (how === 1) pairs.set(sung[--i], apple[--j]);
+      else if (how === 2) i--;
+      else j--;
     }
   }
   const out = [];
