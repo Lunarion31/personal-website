@@ -24,7 +24,9 @@
     if (!pinned && auto === 'jolly' && localStorage.getItem('jamie-jolly') === 'off') pinned = 'usual';
   } catch {}
   if (!THEMES.includes(pinned)) pinned = null;
-  const theme = pinned || auto;
+  // A theme forced from the admin console (settings.js) stands in for Auto; a visitor's own pick still wins.
+  const forced = THEMES.includes(window.siteSettings?.theme) ? window.siteSettings.theme : null;
+  const theme = pinned || forced || auto;
   window.themeAuto = auto; window.themePinned = pinned; window.theme = theme;
   const season = theme === 'spring' || theme === 'summer' ? theme : null;
   window.season = season;

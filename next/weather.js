@@ -40,7 +40,8 @@
 
   let live = null;       // the last real reading
   let mode = 'live';
-  try { mode = localStorage.getItem(KEY) || 'live'; } catch {}
+  // A visitor's own pick, else a weather forced from the admin console (settings.js), else live.
+  try { mode = localStorage.getItem(KEY) || window.siteSettings?.weather || 'live'; } catch {}
 
   const state = window.siteWeather = {
     kind: 'clear', amount: 0, night: false, wind: 10, temp: null, text: '', mode,

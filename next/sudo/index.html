@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>sudo · Jamie</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=1">
+  <link rel="stylesheet" href="/next/sudo/sudo.css?v=2">
+</head>
+<body>
+  <main class="sudo">
+    <header class="top">
+      <a class="home" href="/">jamie</a>
+      <span class="mono where">sudo</span>
+      <button class="mono out" id="out" type="button" hidden>lock</button>
+    </header>
+
+    <!-- A real form, so a password manager offers to save and fill the key. -->
+    <form class="login" id="login" method="post" action="#" autocomplete="on">
+      <h1>Admin console</h1>
+      <label class="mono" for="user">user</label>
+      <input id="user" name="username" type="text" autocomplete="username" value="jamie" spellcheck="false">
+      <label class="mono" for="key">admin key</label>
+      <input id="key" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Unlock</button>
+      <p class="mono note" id="login-note" role="status"></p>
+    </form>
+
+    <div class="console" id="console" hidden>
+      <section class="panel" aria-labelledby="h-stats">
+        <h2 class="mono" id="h-stats">stats</h2>
+        <div class="tiles" id="tiles"></div>
+        <figure class="chart">
+          <figcaption class="mono">views, last 30 days</figcaption>
+          <div class="bars" id="bars"></div>
+        </figure>
+        <div class="lists">
+          <div><h3 class="mono">themes picked</h3><ol id="themes"></ol></div>
+          <div><h3 class="mono">palette searches</h3><ol id="searches"></ol></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-controls">
+        <h2 class="mono" id="h-controls">controls</h2>
+        <form id="controls" class="controls">
+          <label class="mono" for="notice">notice</label>
+          <div class="row">
+            <input id="notice" maxlength="160" placeholder="Nothing posted: the usual announcement shows">
+            <span class="mono count" id="notice-count"></span>
+          </div>
+          <label class="mono" for="theme">theme for visitors on Auto</label>
+          <select id="theme">
+            <option value="">By date</option><option value="usual">Default</option><option value="jolly">Jolly</option>
+            <option value="spring">Spring</option><option value="summer">Summer</option>
+          </select>
+          <label class="mono" for="weather">weather for visitors on Live</label>
+          <select id="weather">
+            <option value="">Live</option><option value="clear">Clear</option><option value="cloudy">Cloudy</option>
+            <option value="rain">Rain</option><option value="snow">Snow</option><option value="fog">Fog</option>
+            <option value="storm">Storm</option><option value="off">Off</option>
+          </select>
+          <label class="check"><input id="locked" type="checkbox"> Lock the guestbook (no new signatures)</label>
+          <div class="row">
+            <button type="submit">Save</button>
+            <span class="mono note" id="controls-note" role="status"></span>
+          </div>
+          <p class="mono hint">Visitors pick up changes on their next page load. Their own theme and weather picks still win.</p>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="h-book">
+        <h2 class="mono" id="h-book">guestbook</h2>
+        <ol class="book" id="book"></ol>
+      </section>
+    </div>
+  </main>
+  <script src="/widget-config.js"></script>
+  <script src="/next/sudo/sudo.js?v=1"></script>
+</body>
+</html>

@@ -6,6 +6,7 @@ import {changelogLines} from './changelog.mjs';
 import {lyrics} from './lyrics.mjs';
 import {openLive, broadcast} from './live.mjs';
 import {publishTiming} from './timing.mjs';
+import {admin, publicSettings, publicTally, tally} from './admin.mjs';
 export {NowPlaying} from './live.mjs';
 
 async function listening({env}) {
@@ -86,6 +87,7 @@ async function views({request, env}) {
       ? await env.VISITORS.prepare("UPDATE counters SET n = n + 1 WHERE name = 'views' RETURNING n").first()
       : await env.VISITORS.prepare("SELECT n FROM counters WHERE name = 'views'").first();
     if (!Number.isSafeInteger(row?.n)) throw new Error('Invalid counter');
+    if (request.method === 'POST') await tally(env, 'view', '').catch(() => {});   // per-day count for the console
     return Response.json({views: row.n}, {headers});
   } catch {
     return Response.json({error: 'unavailable'}, {status: 503, headers});
@@ -127,7 +129,7 @@ export default {
     const headers = {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'X-Visitor-ID, Content-Type',
+      'Access-Control-Allow-Headers': 'X-Visitor-ID, Content-Type, Authorization',
       'Vary': 'Origin'
     };
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers});
@@ -141,6 +143,9 @@ export default {
     else if (path === '/api/lyrics' && request.method === 'GET') response = await lyrics({request, env, ctx});
     else if (path === '/api/changelog' && request.method === 'POST') response = await changelogLines({request, env, ctx});
     else if (path === '/api/views' && (request.method === 'GET' || request.method === 'POST')) response = await views({request, env});
+    else if (path === '/api/settings' && request.method === 'GET') response = await publicSettings({env});
+    else if (path === '/api/tally' && request.method === 'POST') response = await publicTally({request, env});
+    else if (path.startsWith('/api/admin/')) response = await admin({request, env, path});
     else if (path === '/api/guestbook' && request.method === 'GET') response = await readGuestbook({env});
     else if (path === '/api/guestbook' && request.method === 'POST') response = await signGuestbook({request, env});
     else response = new Response('Not found', {status: 404});

@@ -8,8 +8,15 @@
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
   const tlsNote = document.getElementById('tls-note');
+  // A notice posted from the admin console takes the announcement's place; each new one shows
+  // again even if an older one was dismissed.
+  const posted = window.siteSettings?.notice;
+  if (tlsNote && posted) {
+    tlsNote.querySelector('p').textContent = posted;
+    tlsNote.querySelector('button').setAttribute('aria-label', 'Dismiss announcement');
+  }
   if (tlsNote) {
-    const key = 'jamie-tls-note-dismissed';
+    const key = posted ? 'jamie-note-' + [...posted].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7) : 'jamie-tls-note-dismissed';
     let dismissed = false;
     try { dismissed = localStorage.getItem(key) === '1'; } catch {}
     if (!dismissed) {

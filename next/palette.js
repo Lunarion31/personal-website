@@ -315,6 +315,7 @@
           },
           apply: () => {
             if (!themePick || themePick === themeNow()) return false;
+            tally('theme', themePick);
             try { sessionStorage.removeItem('jamie-season'); } catch {}
             save('jamie-season', themePick === 'auto' ? null : themePick);
             save('jamie-jolly', null);   // the old jolly-mode switch; the theme covers it now
@@ -548,7 +549,20 @@
     status.textContent = '';
     render();
   });
+  // Counts for the admin console: what was typed before running a command, and theme picks.
+  // Plain text, so the request needs no preflight; failures are ignored.
+  const tally = (kind, value) => {
+    const api = window.LUNARION_API_BASE;
+    if (api) fetch(api + '/api/tally', { method: 'POST', body: JSON.stringify({ kind, value }), keepalive: true }).catch(() => {});
+  };
+  const tallySearch = () => { const q = input.value.trim(); if (q.length >= 2) tally('search', q); };
   input.addEventListener('keydown', event => {
+    // The hidden way in: type sudo and press Enter. Listed nowhere; the console has its own lock.
+    if (event.key === 'Enter' && !event.isComposing && input.value.trim().toLowerCase() === 'sudo') {
+      event.preventDefault();
+      location.href = '/next/sudo/';
+      return;
+    }
     if (event.isComposing || !matches.length) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -559,6 +573,7 @@
       step(matches[active], event.key === 'ArrowRight' ? 1 : -1);
     } else if (event.key === 'Enter') {
       event.preventDefault();
+      tallySearch();
       matches[active].run();
     }
   });
@@ -584,7 +599,7 @@
     const item = matches[Number(option.dataset.index)];
     const chevron = event.target.closest('[data-step]');
     if (chevron && item.cycle) step(item, Number(chevron.dataset.step));
-    else item.run();
+    else { tallySearch(); item.run(); }
   });
 
   let pressedOutside = false;

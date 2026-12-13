@@ -1,4 +1,5 @@
 import {authorized} from './cider.mjs';
+import {guestbookLocked} from './admin.mjs';
 
 const NAME_MAX = 32, MESSAGE_MAX = 280, PAGE = 40;
 const PER_SENDER = {count: 3, seconds: 600};   // three signatures per visitor every ten minutes
@@ -52,6 +53,7 @@ export async function signGuestbook({request, env}) {
   } catch {
     return json({error: 'invalid'}, 400);
   }
+  if (await guestbookLocked(env)) return json({error: 'closed'}, 503);   // locked from the admin console
   const now = Math.floor(Date.now() / 1000);
   const name = clean(body?.name, NAME_MAX), message = clean(body?.message, MESSAGE_MAX);
   // A hidden field only bots fill in: pretend it worked and keep nothing.
