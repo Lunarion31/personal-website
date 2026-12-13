@@ -51,19 +51,34 @@ const MODELS = [                       // weight = how often it's picked; hang =
   { id: 'poinsettia', weight: 0, hang: 0 },   // December only: red poinsettias ("Poinsettia" by Lassi Kaukonen, CC BY, Sketchfab) at the ends of the beds, where the hydrangeas go the rest of the year
   { id: 'moss_01', weight: 0, hang: 0, size: 2.4, front: true },   // moss cushions (Poly Haven CC0 strands, scattered by the old scripts/build-moss.py); unused in December now
   { id: 'fir_bough', weight: 0, hang: 0, back: true },   // December only: three clumps of fir sprigs hanging from the hero's ceiling, cards cut from LOLIPOP's 4K branch atlas (the firs' own)
-  { id: 'holly_hang', weight: 0, hang: 0 },   // December only: three holly sprigs hanging from the ceilings (floraZia's CC0 Ilex twigs wearing Zacxophone's scanned holly leaf), one atlas
+  { id: 'holly_hang', weight: 0, hang: 0 },
+  { id: 'flower_daffodil', weight: 0, hang: 0 },      // spring only: rush daffodils (Quixel Megascans on Fab)
+  { id: 'flower_poppy', weight: 0, hang: 0, size: .8 },   // spring only: field poppies (Quixel Megascans on Fab)
+  { id: 'flower_lily_valley', weight: 0, hang: 0 },   // spring only: lily of the valley (Quixel Megascans on Fab)
+  { id: 'flower_azalea', weight: 0, hang: 0, maps: [] },        // spring only: an azalea sprig hanging from the ceilings (Fab)
+  { id: 'snail_vine', weight: 0, hang: 0, maps: [] },           // spring only: snail vine trailing from the ceilings (Fab)
+  { id: 'cherry_branch', weight: 0, hang: 0, size: 1.2, maps: ['diff'] },   // spring only: Yoshino cherry branches in blossom (Fab; untextured, so a two-tone swatch), stood upright at 0.45 m
+  { id: 'palm_tree', weight: 0, hang: 0, size: 1.05 },     // summer only: a fan palm (Fab), bark and fronds packed into one atlas
+  { id: 'beach_rocks', weight: 0, hang: 0, size: .32, maps: [], frost: false, tone: .8 },   // summer only: a scanned cluster of shore rocks (Fab)
+  { id: 'beach_sand', weight: 0, hang: 0, size: .22, maps: [], frost: false, tone: .4 },    // summer only: a scanned sand drift (Fab), laid along the bands like December's snow bank   // December only: three holly sprigs hanging from the ceilings (floraZia's CC0 Ilex twigs wearing Zacxophone's scanned holly leaf), one atlas
 ];
 // The bed under the split-flap board is packed dense, so it only draws from the cheapest models
 // (each 3k-6k triangles; periwinkle is 34k and anthurium 67k), with its own weights. Under the
 // letters it skips the fern, which grows tall enough to cover them.
 const LIGHT = { fern_02: 5, shrub_sorrel_01: 2, flower_empodium: 10 };
 const LOW = { shrub_sorrel_01: 2, flower_empodium: 10 };   // sorrel is ~5 cm: ground cover only
-const CUTOUT = new Set(['moss_01', 'celandine_01', 'flower_gazania', 'tree_fir', 'fir_bough']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
+const CUTOUT = new Set(['moss_01', 'celandine_01', 'flower_gazania', 'tree_fir', 'fir_bough', 'palm_tree', 'flower_daffodil', 'flower_poppy', 'flower_lily_valley', 'snail_vine']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
 const HYDRANGEAS = ['flower_hydrangea', 'flower_hydrangea_big'].map(id => MODELS.findIndex(m => m.id === id));
 const PINE = MODELS.findIndex(m => m.id === 'tree_fir');
 const SNOW = MODELS.findIndex(m => m.id === 'snow_pile');
 const BANK = MODELS.findIndex(m => m.id === 'snow_bank');
 const POINSETTIA = MODELS.findIndex(m => m.id === 'poinsettia');
+// Summer (?season=summer, experimental): the same wood as December's, but palms on sand among shore rocks.
+const coast = window.season === 'summer';
+const PALM = MODELS.findIndex(m => m.id === 'palm_tree');
+const CHERRY = MODELS.findIndex(m => m.id === 'cherry_branch');
+const ROCKS = MODELS.findIndex(m => m.id === 'beach_rocks');
+const SAND = MODELS.findIndex(m => m.id === 'beach_sand');
 // December swaps the tropical mix for a snowy forest floor: ferns, wood sorrel and celandine under
 // the firs; holly and fir boughs (a poinsettia tucked in each end) from the hero's ceiling. [ground weight, hanging weight].
 // The bed under the board gets its own low and light sets, as usual.
@@ -71,6 +86,13 @@ const FOREST = { fern_02: [1, 0], holly_hang: [0, 6], fir_bough: [0, 6], shrub_s
 const FOREST_CEILING = { fern_02: 8, moss_01: 6 };   // every ceiling but the hero's keeps its ferns and trailing moss
 const FOREST_LIGHT = { fern_02: 4, shrub_sorrel_01: 6 };
 const FOREST_LOW = { shrub_sorrel_01: 4 };
+// Spring (?season=spring, experimental): a meadow after the rain. Daffodils, poppies and lily of the
+// valley on the ground; cherry blossom, azalea and snail vine from the ceilings. [ground, hanging].
+const meadow = window.season === 'spring';
+const MEADOW = { flower_daffodil: [6, 0], flower_poppy: [5, 0], flower_lily_valley: [4, 0], celandine_01: [3, 0], fern_02: [2, 2], shrub_sorrel_01: [2, 0],
+  cherry_branch: [0, 10], flower_azalea: [0, 3], snail_vine: [0, 3], flower_gazania: [0, 1] };
+const MEADOW_LIGHT = { flower_lily_valley: 4, flower_daffodil: 3, shrub_sorrel_01: 3 };
+const MEADOW_LOW = { shrub_sorrel_01: 4, flower_lily_valley: 1 };
 const REF = .4;                        // a 0.4 m plant fills the bed's full height
 
 const root = document.documentElement;
@@ -292,6 +314,7 @@ function planBeds(beds) {
   const forest = !!window.december;
   const weightOf = (m, hang, light) => light ? light[m.id] || 0
     : forest ? FOREST[m.id]?.[hang ? 1 : 0] || 0
+    : meadow ? MEADOW[m.id]?.[hang ? 1 : 0] || 0
     : hang ? m.hang : m.weight;
 
   let seed = 7;
@@ -311,7 +334,7 @@ function planBeds(beds) {
     const fill = Number(el.dataset.plantsFill) || 0;   // data-plants-fill: how full a band's middle is, 0..1
     // December turns the ground beds into a snowy fir wood: a few firs each (1-13k triangles
     // apiece), over a forest floor a little sparser than the usual beds to pay for them.
-    const wood = window.december && (kind === 'band' || kind === 'corners' || kind === 'creep');
+    const wood = (window.december || coast) && (kind === 'band' || kind === 'corners' || kind === 'creep');
     const count = Math.round((wood ? .7 : 1) * (gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 15 : kind === 'creep' ? 22 : kind === 'ceiling' ? (forest && hero ? 23 : 16) : 20));   // December's hero ceiling: fewer, so the holly reads in front of the fir
     for (let k = 0; k < count; k++) {
       let u = rand();
@@ -330,8 +353,17 @@ function planBeds(beds) {
       if (kind === 'creep') { pick()({ bed: bi, u, z: rand(-.3, .2), k: rand(.4, .95), ry: rand(0, 6.283), wait: rand(0, 1), g: 0 }); continue; }
       if (kind === 'cover') { const word = u < .66;
         if (u < .16) continue;   // nothing in front of the first tile, so the j stays clear   // keep it low under the letters of 'jamie'
-        pick(false, word ? (forest ? FOREST_LOW : LOW) : (forest ? FOREST_LIGHT : LIGHT))({ bed: bi, u, z: rand(-.3, .2), k: word ? rand(.32, .55) : rand(.55, 1), ry: rand(0, 6.283) }); continue; }
+        pick(false, word ? (forest ? FOREST_LOW : meadow ? MEADOW_LOW : LOW) : (forest ? FOREST_LIGHT : meadow ? MEADOW_LIGHT : LIGHT))({ bed: bi, u, z: rand(-.3, .2), k: word ? rand(.32, .55) : rand(.55, 1), ry: rand(0, 6.283) }); continue; }
       pick()({ bed: bi, u, z: rand(-.4, .25), k: rand(.55, 1) * (kind === 'corners' ? 1 : .55 + edge * .45), ry: rand(0, 6.283) });
+    }
+    // Summer: a row of palms behind the split-flap board, crowns just above the board
+    // (the corner bed is the hero's full height, so they're scaled well under the corner palms). They go in the hero's corner bed (behind the page), spaced across the board's span.
+    const board = (coast || meadow) && kind === 'corners' && hero && document.querySelector('.hero [data-plants="cover"]');
+    if (board) {
+      const b = board.getBoundingClientRect(), from = (b.left - box.left) / w, to = (b.right - box.left) / w;
+      // Spring stands cherry branches there instead, a few more of them, blossom showing over the board.
+      const n = Math.max(3, Math.round(b.width / (meadow ? 140 : 220)));
+      for (let j = 0; j < n; j++) picks.push({ model: meadow ? CHERRY : PALM, variant: rand(), plant: { bed: bi, u: from + (to - from) * (j + .5) / n + rand(-.03, .03), z: rand(-.45, -.3), k: meadow ? rand(1.05, 1.35) : rand(.26, .36), ry: rand(0, 6.283) } });
     }
     if (wood) {
       // Filled beds (the footers) get a full wood of tall pines across their width. The hero's
@@ -341,22 +373,22 @@ function planBeds(beds) {
       for (let j = 0; j < pines; j++) {
         let u = rand(), k = rand(.45, .82);
         if (fill) { u = -.03 + u * 1.06; k = rand(.5, .85); }
-        else if (kind === 'corners') { u = j & 1 ? rand(.985, 1.06) : rand(-.05, .14); k = rand(.45, .78); }
+        else if (kind === 'corners') { u = j & 1 ? rand(.985, 1.06) : rand(-.05, .14); k = coast ? rand(.5, .72) : rand(.45, .78); }   // summer's palms stand tall at the hero's edges
         else if (kind === 'creep') { u = -.03 + u * 1.06; k = rand(.35, .7); }
         else u = u < .5 ? Math.pow(u * 2, 1.6) * .5 : 1 - Math.pow((1 - u) * 2, 1.6) * .5;
-        picks.push({ model: PINE, variant: rand(), plant: { bed: bi, u, z: rand(-.14, .04), k, ry: rand(0, 6.283) } });
+        picks.push({ model: coast ? PALM : PINE, variant: rand(), plant: { bed: bi, u, z: rand(-.14, .04), k, ry: rand(0, 6.283) } });
       }
       // Snow drifted against the wood: about a pile per tree and a half, in front of them.
       const piles = Math.max(2, Math.round(pines / 1.6));
       for (let j = 0; j < piles; j++) {
         const u = kind === 'corners' ? (j & 1 ? rand(.9, 1.04) : rand(-.04, .1)) : rand(-.02, 1.02);
-        picks.push({ model: SNOW, variant: rand(), plant: { bed: bi, u, z: rand(.02, .14), k: rand(.75, 1.15), ry: rand(0, 6.283) } });
+        picks.push({ model: coast ? ROCKS : SNOW, variant: rand(), plant: { bed: bi, u, z: rand(.02, .14), k: rand(.75, 1.15), ry: rand(0, 6.283) } });
       }
       // The bands between sections lie on a snow embankment: copies end to end along the front,
       // overlapping a little, each turned a touch so the joins don't line up.
-      if (kind === 'band' || kind === 'creep') {
+      if (kind === 'band' || kind === 'creep' || (coast && kind === 'corners')) {
         const n = Math.max(2, Math.ceil(w / 230));
-        for (let j = 0; j <= n; j++) picks.push({ model: BANK, variant: 0, plant: { bed: bi, u: j / n + rand(-.03, .03), z: rand(.16, .22), k: rand(1.25, 1.45), ry: (j & 1 ? Math.PI : 0) + rand(-.12, .12) } });
+        for (let j = 0; j <= n; j++) picks.push({ model: coast ? SAND : BANK, variant: 0, plant: { bed: bi, u: j / n + rand(-.03, .03), z: rand(.16, .22), k: rand(1.25, 1.45), ry: (j & 1 ? Math.PI : 0) + rand(-.12, .12) } });
       }
     }
     // Two or three blue hydrangea sprigs in every bed; in December, four or five poinsettias in
@@ -425,7 +457,7 @@ async function grow(beds, front, assets) {
   scene.environment.mapping = THREE.EquirectangularReflectionMapping;
 
   // December: cold moonlight instead of warm sun, so the fairy lights do the warm work.
-  const sun = new THREE.DirectionalLight(window.december ? 0xc9d7f2 : 0xfff1dc, 2.4);
+  const sun = new THREE.DirectionalLight(window.december ? 0xc9d7f2 : coast ? 0xffc47e : 0xfff1dc, 2.4);   // summer: a low golden-hour sun
   sun.position.set(-1.2, 1.6, 1.4);
   sun.castShadow = true;
   const shadowSize = gpuQuality ? 4096 : fullQuality ? 2048 : 1024;
@@ -577,6 +609,84 @@ async function grow(beds, front, assets) {
       hangGarlands(true);
       wake(true);
     }).catch(error => console.warn('plants: no garlands', error));
+  }
+  // Summer (?season=summer): a low sun in the hero's sky, and on the footer's beach a beach chair
+  // (silla de playa, Fab) and a beach ball (Fab) you can kick.
+  const coastEl = !front && coast ? document.querySelector('[data-coast]') : null;
+  let coastParts = null;
+  if (coastEl) {
+    const load = name => new GLTFLoader().loadAsync('/assets/summer/' + name + '.glb?v=1');
+    Promise.all(['chair', 'ball'].map(load)).then(([chair, ball]) => {
+      if (disposedLayer) return;
+      const fit = (o, size, axis = 'x') => {   // scale to a unit size along one axis, resting on y = 0
+        const box = new THREE.Box3().setFromObject(o), dim = box.getSize(new THREE.Vector3());
+        const k = size / dim[axis]; o.scale.multiplyScalar(k);
+        o.position.y = -box.min.y * k; const g = new THREE.Group(); g.add(o); return g;
+      };
+      for (const part of [chair.scene, ball.scene]) part.traverse(o => { if (o.isMesh) o.material = sunlit(toNode(o.material)); });
+      // The sun: a hot disc low on the horizon with a soft halo, both glowing on their own.
+      const sunDisc = new THREE.Group();
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(1.6, .52, .16) }));
+      const r = uv().sub(.5).length().mul(2);
+      const haloMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+      haloMat.colorNode = vec3(1, .42, .14); haloMat.opacityNode = float(1).sub(r).max(0).pow(2.6).mul(.4);
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), haloMat); halo.scale.setScalar(5.5); halo.position.z = -.01;
+      sunDisc.add(halo, disc);
+      // The ball spins about its own centre (its group's origin), so rolling turns it in place.
+      const spin = ball.scene, box = new THREE.Box3().setFromObject(spin), k = 1 / box.getSize(new THREE.Vector3()).x;
+      spin.scale.multiplyScalar(k); spin.position.copy(box.getCenter(new THREE.Vector3()).multiplyScalar(-k));
+      const ballGroup = new THREE.Group(), roller = new THREE.Group(); roller.add(spin); ballGroup.add(roller);
+      coastParts = { sun: sunDisc, chair: fit(chair.scene, 1, 'x'), ball: ballGroup, roller, vx: 0, vy: 0, x: .26, y: 0, last: performance.now() };   // x: across the footer, 0..1; y: height off the sand, px
+      for (const o of [sunDisc, coastParts.chair, coastParts.ball]) scene.add(o);
+      wake(true);
+    }).catch(error => console.warn('plants: no coast', error));
+    // The ball can be kicked: press on it and it hops away from the pointer, bounces on the sand
+    // and off the footer's ends, and rolls to a stop.
+    addEventListener('pointerdown', e => {
+      const P = coastParts; if (!P || !P.ballAt) return;
+      const [bx, by, br] = P.ballAt;
+      if (Math.hypot(e.clientX - bx, e.clientY - by) > br * 1.3) return;
+      const dir = e.clientX < bx ? 1 : -1;
+      P.vx = dir * (420 + Math.random() * 160);   // px/s, replacing whatever it had: a kick, not a push
+      P.vy = 380 + Math.random() * 100;   // a proper hop
+      wake(true);
+    });
+  }
+  function placeCoast() {
+    const P = coastParts; if (!P) return;
+    // The sun hangs low in the hero's sky, top right, behind the ceiling's leaves.
+    const hero = document.querySelector('.hero')?.getBoundingClientRect();
+    P.sun.visible = !!hero && hero.bottom > 0;
+    const r = coastEl.getBoundingClientRect(), on = r.top > -40 && r.top - 300 < H;
+    for (const o of [P.chair, P.ball]) o.visible = on;
+    const now = performance.now(), dt = Math.min(.15, (now - P.last) / 1000); P.last = now;   // real time (fixed steps below), so a slow frame doesn't put it in slow motion
+    // Screen pixels to the scene on a plane at depth z.
+    const plane = z => { const hh = (camera.position.z - z) * tan; return { z, hw: hh * camera.aspect, hh, px: 2 * hh / H }; };
+    const at = (x, y, o, q) => o.position.set((x / W * 2 - 1) * q.hw, -(y / H * 2 - 1) * q.hh, q.z);
+    if (P.sun.visible) { const q = plane(-1.6); at(hero.left + hero.width * .74, hero.top + hero.height * .3, P.sun, q); P.sun.scale.setScalar(34 * q.px); }
+    if (!on) return;
+    const near = plane(.2), u = Math.min(1, Math.max(.55, innerWidth / 1400));
+    at(r.left + r.width * .16, r.top - 14, P.chair, near);
+    P.chair.scale.setScalar(150 * u * near.px); P.chair.rotation.set(.05, .6 - Math.PI, 0);   // turned half round (clockwise seen from above)
+    // The ball rolls: friction, a bounce off each end, and spin to match the distance it travels.
+    // Fixed small steps, so a slow frame can't throw it through a wall.
+    const size = 38 * u, rad = size / 2, minX = rad / r.width, maxX = 1 - rad / r.width;
+    for (let left = dt; left > 0; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      P.vy -= 900 * h; P.y += P.vy * h;
+      // It bounces on the sand, each bounce about 40% as high as the last, and loses a little
+      // speed each time it lands; once the bounces are tiny it settles into a roll.
+      if (P.y <= 0) { P.y = 0; if (Math.abs(P.vy) > 40) { P.vy = -P.vy * .64; P.vx *= .85; } else P.vy = 0; }
+      if (P.y === 0) P.vx *= Math.pow(.35, h);   // rolling on sand slows it; in the air it keeps its speed
+      if (Math.abs(P.vx) < 4) P.vx = 0;
+      P.x += P.vx * h / r.width;
+      if (P.x < minX) { P.x = minX; P.vx = Math.abs(P.vx) * .6; }
+      if (P.x > maxX) { P.x = maxX; P.vx = -Math.abs(P.vx) * .6; }
+      P.roller.rotation.z -= P.vx * h / rad;   // rolls exactly as far as it travels
+    }
+    const bx = r.left + r.width * P.x, by = r.top - 10 - P.y - rad;   // the group sits at the ball's centre
+    at(bx, by, P.ball, near); P.ball.scale.setScalar(size * near.px);
+    P.ballAt = [bx, by, rad];
   }
   // Mistletoe, built here: forked green stems, pairs of blunt leaves at the tips, pearly berries.
   function makeMistletoe() {
@@ -769,7 +879,7 @@ async function grow(beds, front, assets) {
         v.front = !!MODELS[index].front;
         v.back = !!MODELS[index].back;
         v.snowy = !!MODELS[index].snowy;
-        v.facing = /^snow_(bank|pile)$/.test(MODELS[index].id);
+        v.facing = /^(snow_(bank|pile)|beach_(sand|rocks))$/.test(MODELS[index].id);
       }
     }
     // Keep the original variant order, since the front offsets and light placement use it.
@@ -1290,6 +1400,7 @@ async function grow(beds, front, assets) {
     scene.environmentIntensity = (1 - .8 * nightEase) * (window.december ? .75 : 1);
     standWood();
     hangGarlands();
+    placeCoast();
     if (gi) gi.giIntensity.value = 1.2 + 2 * nightEase;
     renderer.toneMappingExposure = dark ? .75 : 1;
     post.render();

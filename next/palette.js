@@ -100,7 +100,7 @@
     monitorHead.focus({ preventScroll: true });
     animateView(before, monitorHead, 1);
     try {
-      const { mountMonitor } = await import(credits ? '/next/credits.js?v=10' : log ? '/next/changelog.js?v=3' : '/next/performance-monitor.js?v=3');
+      const { mountMonitor } = await import(credits ? '/next/credits.js?v=11' : log ? '/next/changelog.js?v=3' : '/next/performance-monitor.js?v=3');
       if (monitorOpen && dialog.open && !stopMonitor) stopMonitor = mountMonitor(results, status);
     } catch {
       if (monitorOpen && dialog.open) results.textContent = credits ? 'The credits could not load.' : log ? 'The changelog could not load.' : 'Performance metrics could not load.';
@@ -303,15 +303,25 @@
             return window.siteWeather?.text || 'Weather off.';
           },
         }] : []),
-        ...(window.decemberSeason ? [{
-          // December mode (december.js): snow, forest, garlands, frosty lyrics. Off sticks until turned back on.
-          label: window.december ? 'Turn off jolly mode' : 'Turn on jolly mode',
-          detail: 'Reloads page', keywords: 'december christmas holiday festive jolly snow garland forest pine tropical',
-          run: () => {
-            save('jamie-jolly', window.december ? 'off' : null);
-            location.reload();
+        {
+          // Seasonal themes (december.js): one row, ‹ SPRING ›, like Plants. The arrows pick, Enter
+          // applies (reloads), and the pick is kept until changed.
+          label: 'Theme', keywords: 'theme season seasonal jolly christmas december holiday festive snow spring summer default cherry blossom palms beach',
+          cycle: THEMES, value: () => themePick ?? themeNow(), names: THEME_NAMES,
+          step: dir => {
+            const i = THEMES.indexOf(themePick ?? themeNow());
+            themePick = THEMES[(i + dir + THEMES.length) % THEMES.length];
+            return themePick === themeNow() ? 'Current theme.' : `Press Enter to reload in “${THEME_NAMES[themePick] ?? themePick}”.`;
           },
-        }] : []),
+          apply: () => {
+            if (!themePick || themePick === themeNow()) return false;
+            try { sessionStorage.removeItem('jamie-season'); } catch {}
+            save('jamie-season', themePick === 'auto' ? null : themePick);
+            save('jamie-jolly', null);   // the old jolly-mode switch; the theme covers it now
+            location.reload();
+            return true;
+          },
+        },
         {
           label: root.classList.contains('calm-motion') ? 'Turn off calm motion' : 'Turn on calm motion',
           detail: 'Reloads page', keywords: 'calm motion reduce animation still dust wind performance slow',
@@ -339,6 +349,13 @@
   const plantNight = () => { try { return localStorage.getItem('jamie-plant-night') === '1'; } catch { return false; } };
   const GPU_WARNING = 'Only pick this on a device you are absolutely sure can handle a heavy graphical load. It renders the plants far past your screen’s resolution and can make slower machines stutter, heat up or drain the battery.';
   let plantPick = null;   // a level picked in the palette but not applied yet
+  // Themes: the usual plants (December's in December), or spring or summer.
+  // Jolly is December's dress (on by default in December; picking it turns it on in any month).
+  // Auto follows the calendar (december.js); the others pin a theme.
+  const THEMES = ['auto', 'usual', 'jolly', 'spring', 'summer'];
+  const THEME_NAMES = { auto: 'Auto', usual: 'Default', jolly: 'Jolly', spring: 'Spring', summer: 'Summer' };
+  const themeNow = () => window.themePinned || 'auto';
+  let themePick = null;
   const socials = [
     ['X', 'https://x.com/Lunarion31', 'twitter x social'],
     ['Bluesky', 'https://bsky.app/profile/lunarion31.bsky.social', 'bluesky bsky social'],
@@ -502,6 +519,7 @@
     input.value = '';
     status.textContent = '';
     plantPick = null;
+    themePick = null;
     render();
     dialog.showModal();
     mountGlass();

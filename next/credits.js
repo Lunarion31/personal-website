@@ -11,6 +11,21 @@ const CREDITS = [
     ['Poinsettias, "Poinsettia"', 'Lassi Kaukonen', 'CC BY 4.0', 'https://sketchfab.com/3d-models/poinsettia-fda7545725734682b119b3e29e948437'],
     ['Firs and fir boughs, from "Fir trees pack"', 'LOLIPOP', 'Fab licence', 'https://www.fab.com/listings/0015d682-64e8-4d70-9ea6-d5f6faaa22be'],
   ]],
+  ['Spring', [
+    ['Cherry blossom branches, from "Megaplants: Yoshino Cherry"', 'Quixel Megaplants', 'Fab Standard', 'https://www.fab.com/listings/97f6cdb0-810d-470d-9e3a-3c9f059e6763'],
+    ['Poppies, "Field Poppy"', 'Quixel Megascans', 'Fab Standard', 'https://www.fab.com/listings/66cb2706-bc30-4f26-92ec-cad48723bd4a'],
+    ['Daffodils, "Rush Daffodil"', 'Quixel Megascans', 'Fab Standard', 'https://www.fab.com/listings/dc7775d0-4839-4fbd-9357-806218064850'],
+    ['Lily of the valley, "Lily of the Valley"', 'Quixel Megascans', 'Fab Standard', 'https://www.fab.com/listings/404f4e4e-6823-4420-89af-7c3f60a8e27d'],
+    ['Azalea sprigs, "Rhododendron - Azalea"', 'Nestaeric', 'Fab licence', 'https://www.fab.com/listings/869f66ab-8589-445d-89d7-dc22d5a26265'],
+    ['Snail vine, "Snail Vine"', 'Unreality3D', 'Fab licence', 'https://www.fab.com/listings/047429ef-af21-4768-bd3a-f8391dfffa40'],
+  ]],
+  ['Summer', [
+    ['Palms, "Plant Series – Palm Tree" (designed by Spazio Silvestre)', 'UPWARD', 'Fab licence', 'https://www.fab.com/listings/0f9f40f9-e23b-4057-8525-f8651976f252'],
+    ['Shore rocks, "Beach Stone Rocks Scan"', 'PersScans', 'Fab licence', 'https://www.fab.com/listings/d34f589f-71b5-4ca9-883e-fd9d6e66f1f7'],
+    ['Sand, "Beach Sand Photoscan"', 'sixonetwo', 'Fab licence', 'https://www.fab.com/listings/a8764458-15b0-4944-8db8-77e55c493754'],
+    ['Beach chair, "Beach chair"', 'Cmoncayo23', 'Fab licence', 'https://www.fab.com/listings/844d1abc-df9b-4738-9656-9abe55a89370'],
+    ['Beach ball, "Beach Ball Low-poly PBR"', 'Max3d', 'Fab licence', 'https://www.fab.com/listings/b1ada934-5e81-47a3-8eb2-b4f0c74eda6e'],
+  ]],
   ['Plants', [
     ['Fern, calathea, anthurium, wood sorrel, periwinkle, celandine, wildflowers and moss', 'Poly Haven', 'CC0', 'https://polyhaven.com/models/nature'],
     ['Hydrangeas', 'ffish.asia', 'CC0', 'https://ffish.asia/'],

@@ -1,20 +1,35 @@
-// December. Loaded in <head>, before anything draws, so html.december is set from the first frame.
-// weather.js snows when the sky is otherwise dry, plants.js frosts the leaves and turns the fairy
-// lights red, green and white, and media.css frosts the record sleeve and the lyrics. Off again
-// in January. Testing: ?december turns it on for the rest of the tab's visit, ?december=off off.
-// Visitors can switch it off in the command palette ("Turn off jolly mode"), kept in localStorage.
+// Seasonal themes. Loaded in <head>, before anything draws, so the html class is set from the first frame.
+// Jolly (html.december): weather.js snows when the sky is otherwise dry, plants.js grows a fir wood and
+// turns the fairy lights red, green and white, and media.css frosts the record sleeve and the lyrics.
+// Spring and summer (html.season-spring / -summer, window.season) swap the plants in plants.js.
+// The theme follows the calendar (Auto):
+//   Jolly   Dec 1 – Jan 6 (through Twelfth Night)
+//   Spring  Mar 20 – Jun 20
+//   Summer  Jun 21 – Sep 22
+//   the usual plants the rest of the year.
+// Visitors can pin one in the command palette's Theme row (kept in localStorage as jamie-season:
+// usual, jolly, spring or summer; none means Auto). Testing: ?season=jolly / spring / summer / usual,
+// or ?season=auto, wins for the rest of the tab's visit.
 (() => {
   const root = document.documentElement;
-  let on = new Date().getMonth() === 11;
+  const THEMES = ['usual', 'jolly', 'spring', 'summer'];
+  const now = new Date(), md = (now.getMonth() + 1) * 100 + now.getDate();
+  const auto = md >= 1201 || md <= 106 ? 'jolly' : md >= 320 && md <= 620 ? 'spring' : md >= 621 && md <= 922 ? 'summer' : 'usual';
+  let pinned = null;
   try {
-    const ask = new URLSearchParams(location.search).get('december');
-    if (ask !== null) sessionStorage.setItem('jamie-december', ask === 'off' ? '0' : '1');
-    const kept = sessionStorage.getItem('jamie-december');
-    if (kept) on = kept === '1';
+    const ask = new URLSearchParams(location.search).get('season');
+    if (ask !== null) sessionStorage.setItem('jamie-season', ask === 'off' ? 'usual' : ask);
+    pinned = sessionStorage.getItem('jamie-season') || localStorage.getItem('jamie-season');
+    // Older visitors who switched jolly mode off: keep it off while it would be on.
+    if (!pinned && auto === 'jolly' && localStorage.getItem('jamie-jolly') === 'off') pinned = 'usual';
   } catch {}
-  // The palette offers the switch whenever it's December here (or the test flag is on).
-  window.decemberSeason = on;
-  try { if (on && localStorage.getItem('jamie-jolly') === 'off') on = false; } catch {}
+  if (!THEMES.includes(pinned)) pinned = null;
+  const theme = pinned || auto;
+  window.themeAuto = auto; window.themePinned = pinned; window.theme = theme;
+  const season = theme === 'spring' || theme === 'summer' ? theme : null;
+  window.season = season;
+  if (season) root.classList.add('season-' + season);
+  const on = theme === 'jolly';
   window.december = on;
   if (!on) return;
   root.classList.add('december');

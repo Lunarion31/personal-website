@@ -13,7 +13,9 @@
   // December (december.js): a light snowfall whenever the sky is otherwise dry. Real rain, snow
   // and storms win, and turning the weather off in the palette turns this off too.
   const festive = () => !!window.december && ['clear', 'cloudy', 'fog'].includes(state.kind);
-  const snowing = () => state.kind === 'snow' || festive();
+  // Spring (?season=spring): cherry petals drift down instead, the same way, whenever it's dry.
+  const petals = () => window.season === 'spring' && ['clear', 'cloudy', 'fog'].includes(state.kind);
+  const snowing = () => state.kind === 'snow' || festive() || petals();
 
   // WMO weather code → what the site shows, and how much of it (0..1).
   function read(code) {
@@ -171,12 +173,29 @@
     }
     return tinted.get(ink);
   }
+  // A cherry petal: a rounded oval with a little notch at the tip, drawn once per colour and stamped.
+  const petalSprites = new Map();
+  function petalIn(ink) {
+    if (!petalSprites.has(ink)) {
+      const c = document.createElement('canvas'); c.width = c.height = 32;
+      const g = c.getContext('2d');
+      g.fillStyle = `rgb(${ink})`;
+      g.beginPath(); g.moveTo(16, 30);
+      g.bezierCurveTo(4, 22, 5, 6, 13, 3); g.lineTo(16, 7); g.lineTo(19, 3);
+      g.bezierCurveTo(27, 6, 28, 22, 16, 30); g.fill();
+      const shade = g.createLinearGradient(0, 30, 0, 2); shade.addColorStop(0, 'rgb(255 255 255 / .35)'); shade.addColorStop(1, 'rgb(0 0 0 / 0)');
+      g.globalCompositeOperation = 'source-atop'; g.fillStyle = shade; g.fillRect(0, 0, 32, 32);
+      petalSprites.set(ink, c);
+    }
+    return petalSprites.get(ink);
+  }
   function count() {
     const k = state.kind, a = state.amount;
     if (k === 'rain') return Math.round(70 + a * 150);
     if (k === 'storm') return 240;
     if (k === 'snow') return Math.round(45 + a * 70);
     if (festive()) return 38;
+    if (petals()) return 30;
     return 0;
   }
   function paint() {
@@ -237,8 +256,9 @@
     const rects = beds.map(b => b.getBoundingClientRect()).filter(r => r.bottom > -100 && r.top < H + 100 && r.width);
     const list = edges(now);
     const dark = root.dataset.theme === 'dark';
-    const ink = snow ? (dark ? '236 240 246' : '150 165 182') : (dark ? '206 220 236' : '92 108 126');
-    const sprite = snow ? flakeIn(ink) : null, rainSprite = snow ? null : streakIn(ink);
+    const petal = snow && state.kind !== 'snow' && petals();
+    const ink = petal ? (dark ? '244 196 210' : '222 140 164') : snow ? (dark ? '236 240 246' : '150 165 182') : (dark ? '206 220 236' : '92 108 126');
+    const sprite = petal ? petalIn(ink) : snow ? flakeIn(ink) : null, rainSprite = snow ? null : streakIn(ink);
 
     pen.setTransform(dpr, 0, 0, dpr, 0, 0);
     pen.clearRect(0, 0, W, H);
@@ -265,7 +285,14 @@
         // Closer flakes are bigger and softer, like they're out of focus.
         const size = 3.5 + d.z * d.z * 10;
         pen.globalAlpha = (near ? .85 : .45) * (d.z > .85 ? .55 : .9);
-        pen.drawImage(sprite, d.x - size / 2, d.y - size / 2, size, size);
+        if (petal) {
+          // Petals tumble as they fall: turning, and flipping edge-on and back.
+          const s = (size + 3) * .9;
+          pen.setTransform(dpr, 0, 0, dpr, d.x * dpr, d.y * dpr);
+          pen.rotate(d.p * 1.7); pen.scale(Math.cos(d.p * 2.3) * .8 + .2 * Math.sign(Math.cos(d.p * 2.3)), 1);
+          pen.drawImage(sprite, -s / 2, -s / 2, s, s);
+          pen.setTransform(dpr, 0, 0, dpr, 0, 0);
+        } else pen.drawImage(sprite, d.x - size / 2, d.y - size / 2, size, size);
       } else {
         // Three depths: far drops are hairlines, the middle ones crisp, and the nearest few wide,
         // long and faint, as if they're out of focus right in front of you.
@@ -281,9 +308,10 @@
     }
     pen.globalAlpha = 1;
     // Snow that landed sits on the edge a moment, then melts.
-    rests = rests.filter(f => (f.t += dt) < 2.4);
+    const stay = petal ? 4.5 : 2.4;   // petals lie where they land a little longer than snow does
+    rests = rests.filter(f => (f.t += dt) < stay);
     for (const f of rests) {
-      pen.globalAlpha = .8 * (1 - f.t / 2.4);
+      pen.globalAlpha = .8 * (1 - f.t / stay);
       pen.drawImage(sprite || flakeIn(ink), f.x - f.s, f.y - f.s * 1.4, f.s * 2, f.s * 2);
     }
     pen.globalAlpha = 1;
