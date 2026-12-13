@@ -1220,3 +1220,8 @@ footer .mono:not(.foot-line) .views::before { content: '·'; margin: 0 .7em; }
 html.december .mist { --haze: 222 230 240; --mist: 1.35; }
 :root[data-theme="dark"].december .mist { --haze: 150 172 200; }
 
+
+/* Text browsers (Lynx) skip CSS: .lx is text for them (and screen readers) only, and
+   data-wait is decoration or a placeholder only a styled page shows, until a script fills it. */
+.lx { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+[data-wait]:empty::before { content: attr(data-wait); }

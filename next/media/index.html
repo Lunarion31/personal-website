@@ -10,10 +10,10 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=1">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=1">
   <link rel="preload" href="/assets/fonts/geist-bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/next/home.css?v=167">
+  <link rel="stylesheet" href="/next/home.css?v=170">
   <script src="/next/settings.js?v=1"></script>
   <script src="/next/december.js?v=17"></script>
-  <link rel="stylesheet" href="/next/media/media.css?v=37">
+  <link rel="stylesheet" href="/next/media/media.css?v=49">
   <link rel="stylesheet" href="/next/media/plays.css?v=7">
   <link rel="stylesheet" href="/next/palette.css?v=14">
   <script>
@@ -48,10 +48,10 @@
       <a href="/next/hardware/"><span data-roll="hardware">hardware</span></a>
       <a href="/#guestbook"><span data-roll="guestbook">guestbook</span></a>
       <a href="/#contact"><span data-roll="contact">contact</span></a>
-      <button class="palette-trigger" type="button" aria-label="Open command palette" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /" hidden><kbd aria-hidden="true"></kbd></button>
+      <button class="palette-trigger" type="button" aria-label="Open command palette" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /" hidden><kbd aria-hidden="true"></kbd><span class="lx">Command palette</span></button>
     </nav>
-    <button class="cord" id="cord" type="button" aria-label="Switch to dark mode" aria-pressed="false"><i class="cord-line"></i><b class="cord-bead"></b></button>
-    <p class="chrome-where mono" aria-hidden="true"><span id="where">Media</span><i class="chrome-bar"><b id="progress"></b></i></p>
+    <button class="cord" id="cord" type="button" aria-label="Switch to dark mode" aria-pressed="false"><i class="cord-line"></i><b class="cord-bead"></b><span class="lx">Dark mode</span></button>
+    <p class="chrome-where mono" aria-hidden="true"><span id="where" data-wait="Media"></span><i class="chrome-bar"><b id="progress"></b></i></p>
   </header>
 
   <main>
@@ -64,46 +64,47 @@
     </section>
 
     <section class="section media-now" id="now" data-where="Listening" aria-labelledby="now-title">
-      <h2 class="mono media-label" id="now-title" data-plants="band">Listening</h2>
+      <h2 class="mono media-label" id="now-title" data-plants="band" data-wellp="crown" data-wellp-at=".34" data-wellp-size="30">Listening</h2>
       <div class="np" id="np">
         <div class="np-visual">
           <div class="np-disc" aria-hidden="true"><div class="np-grooves"><span class="np-label" id="np-label"></span></div><i class="np-sheen"></i></div>
           <div class="np-arm" aria-hidden="true"><i class="arm-weight"></i><i class="arm-rod"><b class="arm-head"></b></i><i class="arm-base"></i></div>
           <a class="np-cover" id="np-cover" href="https://www.last.fm/user/LunaClient" target="_blank" rel="noopener" aria-label="LunaClient on Last.fm">
-            <span class="np-blank mono" aria-hidden="true">No cover</span>
+            <span class="np-blank mono" aria-hidden="true" data-wait="No cover"></span>
             <img id="np-art" alt="" hidden>
           </a>
         </div>
         <div class="np-text">
-          <p class="np-state mono" id="np-state" role="status"><span class="np-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="np-state-text">Checking what’s on…</span></p>
+          <noscript><p class="mono">What I’m listening to right now, and my Last.fm numbers, need JavaScript.</p></noscript>
+          <p class="np-state mono" id="np-state" role="status"><span class="np-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="np-state-text" data-wait="Checking what’s on…"></span></p>
           <p class="np-track" id="np-track">&nbsp;</p>
           <p class="np-artist" id="np-artist"></p>
           <p class="np-album mono" id="np-album"></p>
           <div class="np-time" id="np-time" hidden>
-            <span class="mono" id="np-pos">0:00</span>
+            <span class="mono" id="np-pos" data-wait="0:00"></span>
             <span class="np-bar"><b id="np-fill"></b></span>
-            <span class="mono" id="np-dur">0:00</span>
+            <span class="mono" id="np-dur" data-wait="0:00"></span>
           </div>
           <a class="pill ghost np-link" id="np-link" href="https://www.last.fm/user/LunaClient" target="_blank" rel="noopener"><span data-roll="LunaClient on Last.fm">LunaClient on Last.fm</span></a>
         </div>
       </div>
       <dl class="np-stats" id="np-stats" hidden>
-        <div><dt class="mono">Plays, all time</dt><dd id="st-total">—</dd></div>
-        <div><dt class="mono">Listening since</dt><dd id="st-since">—</dd></div>
-        <div><dt class="mono">Top artist, 7 days</dt><dd><a id="st-artist" target="_blank" rel="noopener">—</a><small class="mono" id="st-artist-n"></small></dd></div>
-        <div><dt class="mono">Top track, 7 days</dt><dd><a id="st-track" target="_blank" rel="noopener">—</a><small class="mono" id="st-track-n"></small></dd></div>
+        <div><dt class="mono">Plays, all time</dt><dd id="st-total" data-wait="—"></dd></div>
+        <div><dt class="mono">Listening since</dt><dd id="st-since" data-wait="—"></dd></div>
+        <div><dt class="mono">Top artist, 7 days</dt><dd><a id="st-artist" target="_blank" rel="noopener" data-wait="—"></a><small class="mono" id="st-artist-n"></small></dd></div>
+        <div><dt class="mono">Top track, 7 days</dt><dd><a id="st-track" target="_blank" rel="noopener" data-wait="—"></a><small class="mono" id="st-track-n"></small></dd></div>
       </dl>
     </section>
 
     <section class="section playlist" id="playlist" data-where="Playlist" aria-labelledby="playlist-title">
-      <h2 class="mono media-label" id="playlist-title" data-plants="band">Playlist</h2>
+      <h2 class="mono media-label" id="playlist-title" data-plants="band" data-wellp="sign" data-wellp-at=".86" data-wellp-size="200">Playlist</h2>
       <div class="pl" id="pl">
         <button class="pl-stack" id="pl-pull" type="button" aria-label="Pull a random song from the playlist">
-          <i class="pl-sleeve s1"></i><i class="pl-sleeve s2"></i><i class="pl-sleeve s3"></i><i class="pl-sleeve s4"></i><i class="pl-sleeve s5" id="pl-top"></i>
+          <i class="pl-sleeve s1"></i><i class="pl-sleeve s2"></i><i class="pl-sleeve s3"></i><i class="pl-sleeve s4"></i><i class="pl-sleeve s5" id="pl-top"></i><span class="lx">Pull a random song</span>
           <span class="pl-sleeve pl-pick" id="pl-pick" aria-hidden="true"><b id="pl-pick-name"></b><small class="mono" id="pl-pick-by"></small></span>
         </button>
         <div class="pl-text">
-          <p class="pl-count"><b id="pl-n" data-n="1725">1,725</b><small class="mono">songs</small></p>
+          <p class="pl-count"><b id="pl-n" data-n="1725">1,725</b> <small class="mono">songs</small></p>
           <p class="pl-name">i am music</p>
           <p class="mono">My Apple Music playlist!</p>
           <dl class="pl-stats">
@@ -122,8 +123,8 @@
     </section>
 
     <section class="section most" id="most" data-where="Most played" aria-labelledby="most-title">
-      <h2 class="mono media-label" id="most-title" data-plants="band">Most played</h2>
-      <p class="most-total"><b id="most-total">—</b><small class="mono">plays across the playlist</small></p>
+      <h2 class="mono media-label" id="most-title" data-plants="band" data-wellp="bust" data-wellp-at=".14" data-wellp-size="98" data-wellp-turn=".5">Most played</h2>
+      <p class="most-total"><b id="most-total" data-wait="—"></b><small class="mono" data-wait="plays across the playlist"></small></p>
       <div class="most-grid">
         <figure class="most-bars">
           <figcaption class="mono">Fig. C, Top artists by plays</figcaption>
@@ -140,23 +141,39 @@
     <section class="section games" id="games" data-where="Games" aria-labelledby="games-title">
       <h2 class="mono media-label" id="games-title" data-plants="band">Games I’ve played</h2>
       <ol class="game-list" id="game-list">
-        <li data-app="553850" data-hours=""><span class="mono">01</span><span class="game-name">Helldivers 2</span><span class="game-hrs mono"></span></li>
-        <li data-app="3065800" data-hours=""><span class="mono">02</span><span class="game-name">Marathon</span><span class="game-hrs mono"></span></li>
-        <li data-app="548430" data-hours=""><span class="mono">03</span><span class="game-name">Deep Rock Galactic</span><span class="game-hrs mono"></span></li>
-        <li data-app="1091500" data-hours=""><span class="mono">04</span><span class="game-name">Cyberpunk 2077</span><span class="game-hrs mono"></span></li>
-        <li data-app="1144200" data-hours=""><span class="mono">05</span><span class="game-name">Ready or Not</span><span class="game-hrs mono"></span></li>
-        <li data-app="2406770" data-hours=""><span class="mono">06</span><span class="game-name">Bodycam</span><span class="game-hrs mono"></span></li>
-        <li data-app="2950790" data-art="e6c9e990560078611472e5dab98e79a405ed33f4/header" data-hours=""><span class="mono">07</span><span class="game-name">IRON NEST: Heavy Turret Simulator</span><span class="game-hrs mono"></span></li>
-        <li data-app="2778610" data-hours=""><span class="mono">08</span><span class="game-name">Over The Top: WWI</span><span class="game-hrs mono"></span></li>
-        <li data-app="292000" data-hours=""><span class="mono">09</span><span class="game-name">No More Room in Hell 2</span><span class="game-hrs mono"></span></li>
-        <li data-app="1127500" data-hours=""><span class="mono">10</span><span class="game-name">Mini Motorways</span><span class="game-hrs mono"></span></li>
+        <li data-app="553850" data-hours=""><span class="mono" data-wait="01"></span><span class="game-name">Helldivers 2</span><span class="game-hrs mono"></span></li>
+        <li data-app="3065800" data-hours=""><span class="mono" data-wait="02"></span><span class="game-name">Marathon</span><span class="game-hrs mono"></span></li>
+        <li data-app="548430" data-hours=""><span class="mono" data-wait="03"></span><span class="game-name">Deep Rock Galactic</span><span class="game-hrs mono"></span></li>
+        <li data-app="1091500" data-hours=""><span class="mono" data-wait="04"></span><span class="game-name">Cyberpunk 2077</span><span class="game-hrs mono"></span></li>
+        <li data-app="1144200" data-hours=""><span class="mono" data-wait="05"></span><span class="game-name">Ready or Not</span><span class="game-hrs mono"></span></li>
+        <li data-app="2406770" data-hours=""><span class="mono" data-wait="06"></span><span class="game-name">Bodycam</span><span class="game-hrs mono"></span></li>
+        <li data-app="2950790" data-art="e6c9e990560078611472e5dab98e79a405ed33f4/header" data-hours=""><span class="mono" data-wait="07"></span><span class="game-name">IRON NEST: Heavy Turret Simulator</span><span class="game-hrs mono"></span></li>
+        <li data-app="2778610" data-hours=""><span class="mono" data-wait="08"></span><span class="game-name">Over The Top: WWI</span><span class="game-hrs mono"></span></li>
+        <li data-app="292000" data-hours=""><span class="mono" data-wait="09"></span><span class="game-name">No More Room in Hell 2</span><span class="game-hrs mono"></span></li>
+        <li data-app="1127500" data-hours=""><span class="mono" data-wait="10"></span><span class="game-name">Mini Motorways</span><span class="game-hrs mono"></span></li>
       </ol>
+    </section>
+
+    <!-- Wellp, by Princess HYPE, shared by her for this site. The game (next/wellp/, a Unity web
+         build) only downloads when someone presses play. -->
+    <section class="section wellp" id="wellp" data-where="Wellp" aria-labelledby="wellp-title">
+      <h2 class="mono media-label" id="wellp-title" data-plants="band" data-wellp="sword" data-wellp-at=".93" data-wellp-size="220">A game I love</h2>
+      <div class="wellp-body">
+        <div class="wellp-about">
+          <h3 class="wellp-title">Wellp</h3>
+          <p class="wellp-by">by <a href="https://princess-hype.itch.io/" target="_blank" rel="noopener">Princess HYPE</a></p>
+          <p>Princess HYPE made Wellp for the Nordic Game Jam, and she let me put it on my site! I rebuilt it to run right here, but the island, the props, the skies and the whole idea are hers.</p>
+          <p>Drag the island to spin it. The orbs at the bottom of the page change its sky, and you can throw them around too. Her props are scattered around the site: click one or drag it onto the island to add it. Once it’s there, drag it around or click it to send it back. Your island will look the same next time you visit :3</p>
+          <p class="wellp-links"><a class="mono" href="https://princess-hype.itch.io/nordic-jam-hype-project" target="_blank" rel="noopener">Wellp on itch.io →</a> <a class="mono" href="https://princess-hype.itch.io/" target="_blank" rel="noopener">More of her games →</a></p>
+        </div>
+        <div class="wellp-island" id="wellp-stage" aria-label="Wellp, Princess HYPE's island. Drag it to spin it."></div>
+      </div>
     </section>
 
     <section class="section banana" id="banana" data-where="Do not press" hidden aria-labelledby="banana-title">
       <h2 class="mono media-label" id="banana-title">Do not press</h2>
       <div class="banana-mount">
-        <button type="button" class="banana-button" id="banana-button" aria-label="Do not press"><span class="banana-cap"></span></button>
+        <button type="button" class="banana-button" id="banana-button" aria-label="Do not press"><span class="banana-cap"></span><span class="lx">Do not press</span></button>
       </div>
     </section>
   </main>
@@ -166,7 +183,7 @@
   <footer class="media-foot section" data-drift="bottom" data-plants="corners" data-plants-fill=".6" data-plants-lights data-plants-avoid=".media-foot .pill, .media-foot p">
     <a class="pill ghost" href="/"><span data-roll="Back">Back</span></a>
     <p class="mono">Made with ♥️ © 2026 Jamie</p>
-    <div class="media-foot-bed" data-plants="band" data-plants-h="170" data-plants-fill=".55" data-plants-sink="20" aria-hidden="true"></div>
+    <div class="media-foot-bed" data-wellp-orbs="80" data-wellp="egg" data-wellp-at=".8" data-wellp-size="34" data-plants="band" data-plants-h="170" data-plants-fill=".55" data-plants-sink="20" aria-hidden="true"></div>
   </footer>
 
   <div class="cursor" id="cursor" aria-hidden="true"><span id="cursor-label"></span></div>
@@ -185,10 +202,11 @@
   <script src="/next/dims.js?v=3" defer></script>
   <script src="/next/sign.js?v=2" defer></script>
   <script src="/next/eggs.js?v=4" defer></script>
-  <script src="/next/palette.js?v=45" defer></script>
+  <script src="/next/palette.js?v=48" defer></script>
   <script src="/next/weather.js?v=12" defer></script>
-  <script type="module" src="/next/plants.js?v=202"></script>
+  <script type="module" src="/next/plants.js?v=222"></script>
   <script src="/next/media/media.js?v=34" defer></script>
+  <script type="module" src="/next/wellp/game.js?v=51"></script>
   <script src="/next/media/plays.js?v=2" defer></script>
   <script src="/next/media/string.js?v=4" defer></script>
   <script type="module" src="/next/media/banana.js?v=6"></script>

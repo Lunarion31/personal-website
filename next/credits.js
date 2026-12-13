@@ -1,6 +1,13 @@
 // Credits in the command palette: the models, scans and sky the site borrows, with their
 // authors and licences. Shares the changelog's look (palette.css, .log-day).
 const CREDITS = [
+  ['Wellp', [
+    ['Wellp, rebuilt here from the game she shared: the island, skies and rules', 'Princess HYPE', 'With permission', 'https://princess-hype.itch.io/nordic-jam-hype-project'],
+    ['The sword, egg, crown and sign around the site, from Wellp', 'Princess HYPE', 'With permission', 'https://princess-hype.itch.io/nordic-jam-hype-project'],
+    ['The island\'s grass, ported from "Brute Force – Grass Shader" as used in Wellp', 'Brute Force Studio', 'Unity Asset Store', 'https://assetstore.unity.com/packages/vfx/shaders/brute-force-grass-shader-192388'],
+    ['The island\'s pines, "Low Poly Tree Pack"', 'Broken Vector', 'Unity Asset Store', 'https://assetstore.unity.com/packages/3d/vegetation/trees/low-poly-tree-pack-57866'],
+    ['The statue bust in Wellp and on the about page, "Helios Vaporwave Bust"', 'fil0s0v', 'CC BY 4.0', 'https://sketchfab.com/3d-models/f7a0fdfc6bef44b497e33257658764c8'],
+  ]],
   ['December decorations', [
     ['Garland swags, from norvedem\'s garland', 'norvedem', 'Fab Personal', 'https://www.fab.com/listings/33bf668c-44dc-47e3-9171-d1f4d8daba2f'],
     ['Bows, cut from "Christmas Wreath"', 'Jerovdl', 'CC BY 4.0', 'https://sketchfab.com/3d-models/b4f80bd5266342ea8588557b0ca79dc0'],

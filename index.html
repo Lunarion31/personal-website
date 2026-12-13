@@ -25,7 +25,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=1">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=1">
   <link rel="preload" href="/assets/fonts/geist-bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/next/home.css?v=169">
+  <link rel="stylesheet" href="/next/home.css?v=170">
   <script src="/next/settings.js?v=1"></script>
   <script src="/next/december.js?v=17"></script>
   <link rel="stylesheet" href="/next/palette.css?v=14">
@@ -69,14 +69,14 @@
       <a href="/next/hardware/"><span data-roll="hardware">hardware</span></a>
       <a href="#guestbook"><span data-roll="guestbook">guestbook</span></a>
       <a href="#contact"><span data-roll="contact">contact</span></a>
-      <button class="palette-trigger" type="button" aria-label="Open command palette" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /" hidden><kbd aria-hidden="true"></kbd></button>
+      <button class="palette-trigger" type="button" aria-label="Open command palette" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /" hidden><kbd aria-hidden="true"></kbd><span class="lx">Command palette</span></button>
     </nav>
-    <button class="cord" id="cord" type="button" data-form aria-label="Switch to dark mode" aria-pressed="false"><i class="cord-line"></i><b class="cord-bead"></b></button>
-    <p class="chrome-where mono" aria-hidden="true" data-form><span id="where">Index</span><i class="chrome-bar"><b id="progress"></b></i></p>
+    <button class="cord" id="cord" type="button" data-form aria-label="Switch to dark mode" aria-pressed="false"><i class="cord-line"></i><b class="cord-bead"></b><span class="lx">Dark mode</span></button>
+    <p class="chrome-where mono" aria-hidden="true" data-form><span id="where" data-wait="Index"></span><i class="chrome-bar"><b id="progress"></b></i></p>
   </header>
 
   <aside class="eggs-note tls-note" id="tls-note" aria-label="Site announcement" inert>
-    <span class="tls-note-mark" aria-hidden="true"><span>→</span><span>←</span></span>
+    <span class="tls-note-mark" aria-hidden="true"><span data-wait="→"></span><span data-wait="←"></span></span>
     <p>This site now supports post-quantum TLS key exchange!</p>
     <button type="button" aria-label="Dismiss TLS announcement">×</button>
   </aside>
@@ -86,14 +86,14 @@
     <section class="hero" aria-label="Introduction" data-plants="corners" data-plants-avoid=".hero-hint">
       <div class="hero-ceiling" data-plants="ceiling" data-plants-h="200" data-plants-avoid=".chrome-home, .chrome-nav, .cord" aria-hidden="true"></div>
       <!-- The name on a split-flap board: hover (or focus) flips it to "lunarion" (flap.js). -->
-      <h1 class="hero-name" id="flap-board" data-plants="cover" data-plants-layer="front" data-plants-root=".hero" data-plants-avoid=".hero-hint, .turbo" data-form tabindex="0" aria-label="jamie, also known as lunarion"><span class="board" aria-hidden="true"><span class="flap-tile" data-char="j"><b class="half top"><i>j</i></b><b class="half bottom"><i>j</i></b></span><span class="flap-tile" data-char="a"><b class="half top"><i>a</i></b><b class="half bottom"><i>a</i></b></span><span class="flap-tile" data-char="m"><b class="half top"><i>m</i></b><b class="half bottom"><i>m</i></b></span><span class="flap-tile" data-char="i"><b class="half top"><i>i</i></b><b class="half bottom"><i>i</i></b></span><span class="flap-tile" data-char="e"><b class="half top"><i>e</i></b><b class="half bottom"><i>e</i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span></span></h1>
+      <h1 class="hero-name" id="flap-board" data-plants="cover" data-plants-layer="front" data-plants-root=".hero" data-plants-avoid=".hero-hint, .turbo" data-form tabindex="0" aria-label="jamie, also known as lunarion"><span class="board" aria-hidden="true"><span class="flap-tile" data-char="j"><b class="half top"><i>j</i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char="a"><b class="half top"><i>a</i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char="m"><b class="half top"><i>m</i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char="i"><b class="half top"><i>i</i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char="e"><b class="half top"><i>e</i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span><span class="flap-tile" data-char=""><b class="half top"><i></i></b><b class="half bottom"><i></i></b></span></span></h1>
 
       <div class="hero-controls" id="hero-controls">
         <button class="plants-quality" id="plants-quality" type="button" aria-pressed="false" title="Reloads the page to apply plant quality" hidden>full-res plants</button>
       </div>
 
       <div class="hands" id="hands">
-        <button class="spark" id="spark" type="button" aria-label="Enter the site"><span class="boost" aria-hidden="true"><span class="glint"><i class="ray ray-h"></i><i class="ray ray-v"></i><i class="ray ray-d1"></i><i class="ray ray-d2"></i><i class="core"></i></span></span></button>
+        <button class="spark" id="spark" type="button" aria-label="Enter the site"><span class="boost" aria-hidden="true"><span class="glint"><i class="ray ray-h"></i><i class="ray ray-v"></i><i class="ray ray-d1"></i><i class="ray ray-d2"></i><i class="core"></i></span></span><span class="lx">Enter the site</span></button>
         <img class="hand-adam" draggable="false" src="/assets/hands/adam-engraved.webp" width="815" height="340" alt="Adam's outstretched hand, drawn as a fine engraving.">
         <img class="hand-god" draggable="false" id="god-src" src="/assets/hands/god-engraved.webp" width="527" height="228" alt="God's reaching hand, crumbling into dust and gathering itself again.">
       </div>
@@ -101,7 +101,7 @@
       <div class="hero-intro" data-form>
         <p>Software engineering student building browser tools, iOS experiments and small things for the web.</p>
         <a class="pill" href="#work"><span data-roll="See the work">See the work</span></a>
-        <p class="hero-hint mono">After Michelangelo, <i>The Creation of Adam</i>, c. 1512. <span class="hint-fine">Move the pointer across the dust hand to blow some of it away.</span><span class="hint-touch">Drag a finger across the dust hand to blow some of it away.</span></p>
+        <p class="hero-hint mono">After Michelangelo, <i>The Creation of Adam</i>, c. 1512. <span class="hint-fine">Move the pointer across the dust hand to blow some of it away.</span> <span class="hint-touch">Drag a finger across the dust hand to blow some of it away.</span></p>
       </div>
     </section>
     <!-- A planter ledge in front of where the hero plants are rooted, so they don't end in a hard cut. -->
@@ -164,7 +164,7 @@
 
     <section class="section about" id="about" data-where="About" aria-labelledby="about-title">
       <h2 class="mono about-label" id="about-title" data-plants="band" data-plants-fill=".85">03/05, About</h2>
-      <p class="about-statement" id="about-statement">I’m Jamie, a software engineering student working across full-stack development, systems administration and <span class="chip" data-ico="lock"><span class="chip-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.6"/><path class="shackle" d="M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7"/></svg></span><span class="chip-text">security</span></span>. I build <span class="chip has-card" data-ico="puzzle"><button class="chip-btn" type="button" aria-expanded="false" aria-controls="chip-ext"><span class="chip-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path class="piece" d="M3 5h2.4a1.6 1.6 0 1 1 3.2 0H11v2.4a1.6 1.6 0 1 1 0 3.2V13H3z"/></svg></span><span class="chip-text">browser extensions</span></button><span class="chip-card" id="chip-ext" role="group" aria-label="browser extensions"><a href="https://github.com/Lunarion31/Terms-Meter" target="_blank" rel="noopener"><b>Terms Meter</b><span>ToS;DR ratings on the page you’re reading</span></a><a href="https://github.com/Lunarion31/i-hate-logins" target="_blank" rel="noopener"><b>I hate logins</b><span>Clears login nags and restores scrolling</span></a></span></span>, <span class="chip has-card" data-ico="term"><button class="chip-btn" type="button" aria-expanded="false" aria-controls="chip-cli"><span class="chip-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="1.8" y="3" width="12.4" height="10" rx="1.6"/><path class="prompt" d="M4.6 6.6l2.1 1.6-2.1 1.6"/><path class="cursor" d="M8.4 10.4h3"/></svg></span><span class="chip-text">command-line tools</span></button><span class="chip-card" id="chip-cli" role="group" aria-label="command-line tools"><a href="https://github.com/Lunarion31/deletemystuff" target="_blank" rel="noopener"><b>deletemystuff</b><span>Sends privacy and data-deletion requests from your terminal</span></a></span></span> and <span class="chip" data-ico="phone"><span class="chip-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="4.4" y="1.6" width="7.2" height="12.8" rx="1.8"/><path d="M7.1 12.3h1.8"/><circle class="ping" cx="11.4" cy="2.6" r="1.7"/></svg></span><span class="chip-text">iOS experiments</span></span>.</p>
+      <p class="about-statement" id="about-statement">I’m Jamie, a software engineering student working across full-stack development, systems administration and <span class="chip" data-ico="lock"><span class="chip-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.6"/><path class="shackle" d="M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7"/></svg></span><span class="chip-text">security</span></span>. I build <span class="chip has-card" data-ico="puzzle"><button class="chip-btn" type="button" aria-expanded="false" aria-controls="chip-ext"><span class="chip-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path class="piece" d="M3 5h2.4a1.6 1.6 0 1 1 3.2 0H11v2.4a1.6 1.6 0 1 1 0 3.2V13H3z"/></svg></span><span class="chip-text">browser extensions</span></button><span class="chip-card" id="chip-ext" role="group" aria-label="browser extensions"><span class="lx"> (</span><a href="https://github.com/Lunarion31/Terms-Meter" target="_blank" rel="noopener"><b>Terms Meter</b><span class="lx">: </span><span>ToS;DR ratings on the page you’re reading</span></a><span class="lx">; </span><a href="https://github.com/Lunarion31/i-hate-logins" target="_blank" rel="noopener"><b>I hate logins</b><span class="lx">: </span><span>Clears login nags and restores scrolling</span></a><span class="lx">)</span></span></span>, <span class="chip has-card" data-ico="term"><button class="chip-btn" type="button" aria-expanded="false" aria-controls="chip-cli"><span class="chip-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="1.8" y="3" width="12.4" height="10" rx="1.6"/><path class="prompt" d="M4.6 6.6l2.1 1.6-2.1 1.6"/><path class="cursor" d="M8.4 10.4h3"/></svg></span><span class="chip-text">command-line tools</span></button><span class="chip-card" id="chip-cli" role="group" aria-label="command-line tools"><span class="lx"> (</span><a href="https://github.com/Lunarion31/deletemystuff" target="_blank" rel="noopener"><b>deletemystuff</b><span class="lx">: </span><span>Sends privacy and data-deletion requests from your terminal</span></a><span class="lx">)</span></span></span> and <span class="chip" data-ico="phone"><span class="chip-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="4.4" y="1.6" width="7.2" height="12.8" rx="1.8"/><path d="M7.1 12.3h1.8"/><circle class="ping" cx="11.4" cy="2.6" r="1.7"/></svg></span><span class="chip-text">iOS experiments</span></span>.</p>
       <div class="about-side">
         <dl class="now">
           <div><dt class="mono">Listening</dt><dd class="listening"><button class="record" id="record" type="button" aria-label="Spin the record"><span class="record-label" id="record-label"></span></button><span id="now-listening"><a href="/next/media/">What I’m listening to</a></span></dd></div>
@@ -181,22 +181,23 @@
     <section class="section media-teaser" aria-label="Media">
       <a class="media-band" href="/next/media/" id="media-band">
         <span class="mb-disc" aria-hidden="true"><i id="mb-art"></i></span>
-        <span class="mb-text"><span class="mono" id="mb-state">Media</span><span class="mb-title" id="mb-title">Music, a playlist and the games I play</span></span>
+        <span class="mb-text"><span class="mono" id="mb-state">Media</span><span class="lx">: </span><span class="mb-title" id="mb-title">Music, a playlist and the games I play</span><span class="lx">.</span></span>
         <span class="mb-go mono">Media page <i aria-hidden="true">→</i></span>
       </a>
     </section>
 
     <section class="section guestbook" id="guestbook" data-where="Guestbook" aria-labelledby="guestbook-title">
-      <div class="section-head" data-plants="band">
+      <div class="section-head" data-plants="band" data-wellp="sign" data-wellp-at=".95" data-wellp-size="200">
         <h2 class="section-title" id="guestbook-title">Guestbook</h2>
         <p class="section-note mono">Say hi! Leave a message :3</p>
       </div>
       <div class="gb">
         <div class="gb-sheet">
-          <p class="gb-count mono" id="gb-count" role="status">Opening the book…</p>
+          <p class="gb-count mono" id="gb-count" role="status" data-wait="Opening the book…"></p>
           <ol class="gb-list" id="gb-list" aria-label="Signatures"></ol>
           <button class="pill ghost gb-more" id="gb-more" type="button" hidden>Show more</button>
         </div>
+        <noscript><p class="mono">Signing the guestbook needs JavaScript.</p></noscript>
         <form class="gb-form" id="gb-form" novalidate hidden>
           <p class="gb-form-title mono">Sign the sheet</p>
           <label class="gb-field"><span class="mono">Name</span><input name="name" maxlength="32" autocomplete="nickname" required></label>
@@ -220,7 +221,7 @@
       <h2 class="mono contact-label" id="contact-title">Say hi</h2>
       <div class="dial">
         <a class="contact-big" id="email" href="mailto:contact@lunarion31.dev" data-copy="contact@lunarion31.dev" data-emails="contact@lunarion31.dev lunarion@horsefucker.org"><span class="drums">contact@lunarion31.dev</span></a>
-        <button class="knob" id="knob" type="button" aria-label="Show my next email address" aria-controls="email"><i aria-hidden="true"></i></button>
+        <button class="knob" id="knob" type="button" aria-label="Show my next email address" aria-controls="email"><i aria-hidden="true"></i><span class="lx">Next email address</span></button>
       </div>
       <p class="contact-help mono"><span id="email-status" role="status">Click to copy</span> or <a id="email-open" href="mailto:contact@lunarion31.dev">open your mail app</a><span class="dial-count" id="dial-count" aria-hidden="true"></span></p>
       <ul class="channels">
@@ -280,13 +281,13 @@
         <li><img src="/assets/buttons/besteyes2.gif" width="88" height="31" alt="Best viewed with eyes" loading="lazy"></li>
         <li><a href="https://modarchive.org/"><img src="/assets/buttons/modarchive.gif" width="88" height="31" alt="The Mod Archive" loading="lazy"></a></li>
       </ul>
-      <p class="foot-line mono"><span>This site does not use PHP.</span><span>Something on this page is loose.</span><span>Made with ♥️ © 2026 Jamie</span></p>
+      <p class="foot-line mono"><span>This site does not use PHP.</span> <span>Something on this page is loose.</span> <span>Made with ♥️ © 2026 Jamie</span></p>
     </div>
 
-    <p class="foot-name" data-plants="creep" data-plants-layer="front" data-plants-root="footer" aria-hidden="true">jamie</p>
+    <p class="foot-name" data-plants="creep" data-plants-layer="front" data-plants-root="footer" aria-hidden="true" data-wait="jamie"></p>
   </footer>
 
-  <div class="cursor" id="cursor" aria-hidden="true"><span id="cursor-label">View</span></div>
+  <div class="cursor" id="cursor" aria-hidden="true"><span id="cursor-label" data-wait="View"></span></div>
 
   <script src="/widget-config.js"></script>
   <script src="/next/views.js?v=4" defer></script>
@@ -309,11 +310,11 @@
   <script src="/next/dims.js?v=3" defer></script>
   <script src="/next/sign.js?v=2" defer></script>
   <script src="/next/eggs.js?v=4" defer></script>
-  <script src="/next/palette.js?v=45" defer></script>
+  <script src="/next/palette.js?v=48" defer></script>
   <script src="/next/dial.js?v=5" defer></script>
   <script src="/next/guestbook.js?v=3" defer></script>
   <script src="/next/weather.js?v=12" defer></script>
-  <script type="module" src="/next/plants.js?v=202"></script>
+  <script type="module" src="/next/plants.js?v=222"></script>
   <script type="module" src="/next/flap3d.js?v=21"></script>
 </body>
 </html>

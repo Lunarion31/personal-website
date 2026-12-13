@@ -23,7 +23,7 @@
 // to finish before it appears. Soft finish: depth of field, a gentle glow, a warm grade
 // and film grain.
 import * as THREE from 'three/webgpu';
-import { positionLocal, positionView, vertexColor, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, materialMetalness, positionWorld, normalWorld, smoothstep, mrt, output, diffuseColor, normalView, vec2, abs, min, length, screenCoordinate, step, uv, texture } from 'three/tsl';
+import { positionLocal, positionView, vertexColor, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, instancedBufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, materialMetalness, positionWorld, normalWorld, smoothstep, mrt, output, diffuseColor, normalView, vec2, abs, min, length, screenCoordinate, step, uv, texture } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadPlantSky } from './plant-sky.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
@@ -688,6 +688,236 @@ async function grow(beds, front, assets) {
     at(bx, by, P.ball, near); P.ball.scale.setScalar(size * near.px);
     P.ballAt = [bx, by, rad];
   }
+  // Wellp's props (Princess HYPE's game; the bust is fil0s0v's Helios, CC BY), left around the site.
+  // Any element with data-wellp="sword|egg|crown|sign|bust" holds one on its top edge:
+  // data-wellp-at (0..1 across it), data-wellp-size (px tall), data-wellp-turn (radians).
+  // Press one and it hops and turns a full circle, like it does when you drop it in the game.
+  const wellpEls = front ? [] : [...document.querySelectorAll('[data-wellp]')];
+  const wellpProps = [];
+  let held = null;   // the prop being dragged
+  if (wellpEls.length) {
+    // Her look: the props wear URP's Simple Lit in her game, lit only by her sun and her scene's
+    // ambient, with each material's emission on top (her bloom picks up the egg's). So they're
+    // shaded here by hand, apart from the plants' lights. Colours from her materials: base colours
+    // are sRGB (her project is linear), emission is HDR and already linear.
+    const EMIT = { egg: [.9734455, .32777813, .03433981], gold: [.509434, .0985226, .11069778], jewel: [.4811321, .070354216, .15285347], outline: [1.0854453, .17668104, .046080206],
+      sword: [.11320752, .11320752, .11320752], sign: [.11320752, .11320752, .11320752] };
+    const srgb = c => new THREE.Color().setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
+    const lin = (r, g, b) => { const c = new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace); return vec3(c.r, c.g, c.b); };
+    const sunDir = vec3(-2, 9, 6).normalize(), sunCol = lin(1, .95686275, .8392157), sky = lin(.212, .227, .259), ground = lin(.047, .043, .035);
+    const hers = src => {
+      const m = new THREE.MeshBasicNodeMaterial();
+      const base = src.map ? texture(src.map).rgb : (c => vec3(c.r, c.g, c.b))(srgb(src.color));
+      const n = normalWorld, lambert = max(n.dot(sunDir), 0);
+      const ambient = mix(ground, sky, n.y.mul(.5).add(.5));
+      const e = EMIT[src.name] || [0, 0, 0];
+      m.colorNode = base.mul(ambient.add(sunCol.mul(lambert))).add(vec3(...e));
+      return m;
+    };
+    const STAND = { sword: [Math.PI + .26, Math.PI / 2], sign: [0, Math.PI / 2] };   // her sword goes in blade first; both show their flat side
+    const names = [...new Set(wellpEls.map(el => el.dataset.wellp))];
+    Promise.all(names.map(n => new GLTFLoader().loadAsync((window.WELLP_ASSETS || '/assets/wellp/') + n + '.glb?v=' + (n === 'crown' ? 2 : 1)).then(g => [n, g.scene]))).then(list => {
+      if (disposedLayer) return;
+      const scenes = Object.fromEntries(list);
+      for (const el of wellpEls) {
+        const src = scenes[el.dataset.wellp]; if (!src) continue;
+        const model = src.clone(true);
+        model.traverse(o => { if (o.isMesh) { o.material = hers(o.material); o.frustumCulled = false; } });
+        const [tip, face] = STAND[el.dataset.wellp] ?? [0, 0];
+        const posed = new THREE.Group(); posed.add(model); model.rotation.set(0, face, tip);
+        const box = new THREE.Box3().setFromObject(posed), dim = box.getSize(new THREE.Vector3()), k = 1 / dim.y;
+        posed.scale.setScalar(k); posed.position.set(-box.getCenter(new THREE.Vector3()).x * k, -box.min.y * k, -box.getCenter(new THREE.Vector3()).z * k);
+        const spin = new THREE.Group(); spin.add(posed);
+        const group = new THREE.Group(); group.add(spin); scene.add(group);
+        wellpProps.push({ el, group, spin, hop: 0, vy: 0, turn: 0, at: null });
+      }
+      wake(true);
+    }).catch(error => console.warn('plants: no wellp props', error));
+    // Grab one to drag it around; let go and it falls back onto its shelf where you dropped it,
+    // with a bounce. Let go over the island (media page) and it gets a copy. A plain click hops
+    // it and gives the island a copy, as before.
+    const propAt = e => wellpProps.find(P => {
+      if (!P.at) return false;
+      const [x, y0, w, h] = P.at;
+      return e.clientX > x - w / 2 && e.clientX < x + w / 2 && e.clientY > y0 - h && e.clientY < y0;
+    });
+    addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      const P = propAt(e); if (!P) return;
+      e.preventDefault();
+      held = { P, t: performance.now(), dx: P.at[0] - e.clientX, dy: P.at[1] - e.clientY, px: e.clientX, py: e.clientY, pt: performance.now(), vx: 0, vy: 0, moved: 0 };
+      document.documentElement.style.cursor = 'grabbing'; wake(true);
+    });
+    addEventListener('pointermove', e => {
+      if (!held) { const on = !!propAt(e); if (on !== !!propAt.hover) document.documentElement.style.cursor = on ? 'grab' : ''; propAt.hover = on; return; }
+      const now = performance.now(), dt = Math.max(.008, (now - held.pt) / 1000);
+      held.vx = held.vx * .5 + (e.clientX - held.px) / dt * .5; held.vy = held.vy * .5 + (e.clientY - held.py) / dt * .5;
+      held.moved += Math.abs(e.clientX - held.px) + Math.abs(e.clientY - held.py);
+      held.px = e.clientX; held.py = e.clientY; held.pt = now;
+      const P = held.P; P.dragX = e.clientX + held.dx; P.dragY = e.clientY + held.dy; P.vy = 0; P.vx = 0; wake(true);
+    });
+    addEventListener('pointerup', e => {
+      if (!held) return;
+      const { P } = held, click = held.moved < 6 && performance.now() - held.t < 400;
+      document.documentElement.style.cursor = '';
+      const gift = () => dispatchEvent(new CustomEvent('wellp-gift', { detail: P.el.dataset.wellp }));   // the island on the media page catches it (wellp/game.js)
+      const island = document.getElementById('wellp-stage')?.getBoundingClientRect();
+      if (click) { if (P.hop <= 0) { P.vy = 420; P.turn = Math.PI * 2; gift(); } }
+      else if (island && e.clientX > island.left && e.clientX < island.right && e.clientY > island.top && e.clientY < island.bottom) {
+        gift(); P.ox = 0; P.hop = 0; P.vx = 0; P.vy = 0; P.turn = Math.PI * 2;   // given away: back home
+      } else {   // thrown: it keeps the pointer's speed (capped) and falls
+        const k = Math.min(1, 1400 / (Math.hypot(held.vx, held.vy) || 1));
+        P.vx = held.vx * k; P.vy = -held.vy * k;
+      }
+      P.dragX = P.dragY = undefined; held = null; wake(true);
+    });
+  }
+  // Wellp's sky orbs (Princess HYPE's game): Unity's sphere with her SimpleUnlitGradient shader,
+  // lerp(_TopColor, _BottomColor, uv.y), unlit. They lie on the bed marked data-wellp-orbs. Grab one
+  // to drag and throw it; they bounce, roll and knock into each other, and the plants lean out of
+  // their way. A plain click makes it hop and gives the island its sky (wellp/game.js listens).
+  // Her skies, [_TopColor, _BottomColor] from her LinearGradient materials (same order as game.js).
+  const WELLP_SKIES = [
+    [[.7490196, .31752107, .14117648], [1, .9296257, .6462264]],          // Sunset
+    [[.74509805, .8157825, .99607843], [.99607843, .68235296, .7372549]],  // Pastel
+    [[.41509432, .17426129, .3348165], [.7411765, .4448194, .34509805]],   // Brown and orange
+    [[.36663404, .7264151, .4317008], [.56181026, .9497269, .9528302]],    // Nature
+    [[.9843137, 0, .99607843], [.31517437, 0, .8666667]],                  // Vaporwave
+    [[.14117648, .77254903, .85882354], [.99607843, .99607843, .99607843]], // White and blue
+    [[.27450985, .35892498, .6901961], [.046279818, .09828247, .1509434]], // Night
+  ];
+  const orbBed = front ? null : document.querySelector('[data-wellp-orbs]');
+  const orbs = [];   // { mesh, n, x (px across the bed), y (px above it), vx, vy, roll }
+  let orbHeld = null, orbStir = false, orbFloor = null;   // orbFloor: the screen y they roll on
+  if (orbBed) {
+    const geo = new THREE.SphereGeometry(.5, 40, 24);
+    const lin = rgb => { const c = new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace); return vec3(c.r, c.g, c.b); };
+    WELLP_SKIES.forEach(([top, bottom], n) => {
+      const m = new THREE.MeshBasicNodeMaterial();
+      m.colorNode = mix(lin(top), lin(bottom), uv().y);   // her shader: top colour at the sphere's foot
+      const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; scene.add(mesh);
+      orbs.push({ mesh, n, x: 0, y: 260 + n * 70, vx: 0, vy: 0, roll: 0, spread: .08 + n * .085 });   // they drop in from above
+    });
+    const ORB = () => 54 * Math.min(1, Math.max(.7, innerWidth / 1400));   // diameter, px
+    const hit = e => { const r = orbBed.getBoundingClientRect(), d = ORB(); return orbs.find(o => o.at && Math.hypot(e.clientX - o.at[0], e.clientY - o.at[1]) < d * .6) && orbs.filter(o => o.at).sort((a, b) => Math.hypot(e.clientX - a.at[0], e.clientY - a.at[1]) - Math.hypot(e.clientX - b.at[0], e.clientY - b.at[1]))[0]; };
+    addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      const o = hit(e); if (!o) return;
+      e.preventDefault();
+      orbHeld = { o, t: performance.now(), sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, pt: performance.now(), vx: 0, vy: 0, moved: 0 };
+      document.documentElement.classList.add('orb-holding'); wake(true);
+    });
+    addEventListener('pointermove', e => {
+      if (!orbHeld) { document.documentElement.classList.toggle('orb-hover', !!hit(e)); return; }
+      const H0 = orbHeld, now = performance.now(), dt = Math.max(.008, (now - H0.pt) / 1000);
+      H0.vx = H0.vx * .5 + (e.clientX - H0.px) / dt * .5; H0.vy = H0.vy * .5 + (e.clientY - H0.py) / dt * .5;
+      H0.moved += Math.abs(e.clientX - H0.px) + Math.abs(e.clientY - H0.py);
+      H0.px = e.clientX; H0.py = e.clientY; H0.pt = now; wake(true);
+    });
+    addEventListener('pointerup', () => {
+      const H0 = orbHeld; if (!H0) return;
+      orbHeld = null; document.documentElement.classList.remove('orb-holding');
+      const o = H0.o;
+      if (H0.moved < 6 && performance.now() - H0.t < 400) {   // a click: a hop, and its sky for the island
+        o.vy = 420 + Math.random() * 120; o.vx = (Math.random() - .5) * 260;
+        dispatchEvent(new CustomEvent('wellp-sky', { detail: o.n }));
+      } else {   // a throw
+        const cap = 1600, k = Math.min(1, cap / (Math.hypot(H0.vx, H0.vy) || 1));
+        o.vx = H0.vx * k; o.vy = -H0.vy * k;
+      }
+      wake(true);
+    });
+  }
+  function placeOrbs() {
+    if (!orbs.length) return;
+    const r = orbBed.getBoundingClientRect(), on = r.width > 0 && r.top > -300 && r.top - 400 < H;
+    for (const o of orbs) o.mesh.visible = on;
+    if (!on) { for (const o of orbs) o.at = null; orbStir = false; orbFloor = null; return; }
+    const d = ORB_D(), rad = d / 2, ground = r.top - 10 - Number(orbBed.dataset.wellpOrbs || 0), now = performance.now();   // data-wellp-orbs: how far above the bed they roll, px
+    orbFloor = r.top - 10;
+    const dt = Math.min(.25, (now - (placeOrbs.last ?? now)) / 1000); placeOrbs.last = now;   // real time, in 1/120 s steps below
+    if (!orbs[0].placed) for (const o of orbs) { o.x = r.width * o.spread; o.placed = true; }
+    let moving = false;
+    for (let left = dt; left > 0; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      for (const o of orbs) {
+        if (orbHeld?.o === o) {   // held: follows the pointer, and holds still against the ground
+          o.x = orbHeld.px - r.left; o.y = Math.max(0, ground - orbHeld.py - rad);
+          o.vx = o.vy = 0; continue;
+        }
+        o.vy -= 1400 * h; o.x += o.vx * h; o.y += o.vy * h;
+        if (o.y <= 0) { o.y = 0; if (Math.abs(o.vy) > 60) { o.vy = -o.vy * .55; o.vx *= .88; } else o.vy = 0; }
+        if (o.y === 0) o.vx *= Math.pow(.4, h);
+        if (Math.abs(o.vx) < 3 && o.y === 0) o.vx = 0;
+        if (o.x < rad) { o.x = rad; o.vx = Math.abs(o.vx) * .6; }
+        if (o.x > r.width - rad) { o.x = r.width - rad; o.vx = -Math.abs(o.vx) * .6; }
+        if (o.y > ground + 400) { o.y = ground + 400; o.vy = Math.min(0, o.vy); }   // not off the top of the screen
+        o.roll -= o.vx * h / rad;
+      }
+      // Knocks: equal masses, so along the line between two centres they swap speeds.
+      for (let i = 0; i < orbs.length; i++) for (let j = i + 1; j < orbs.length; j++) {
+        const a = orbs[i], b = orbs[j], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
+        if (dist >= d || dist < .01) continue;
+        const nx = dx / dist, ny = dy / dist, push = (d - dist) / 2;
+        const aHeld = orbHeld?.o === a, bHeld = orbHeld?.o === b;
+        if (!aHeld) { a.x -= nx * push * (bHeld ? 2 : 1); a.y = Math.max(0, a.y - ny * push * (bHeld ? 2 : 1)); }
+        if (!bHeld) { b.x += nx * push * (aHeld ? 2 : 1); b.y = Math.max(0, b.y + ny * push * (aHeld ? 2 : 1)); }
+        const va = a.vx * nx + a.vy * ny, vb = b.vx * nx + b.vy * ny;
+        if (va - vb > 0) {
+          const ex = (vb - va) * .9;
+          if (!aHeld) { a.vx += ex * nx; a.vy += ex * ny; }
+          if (!bHeld) { b.vx -= ex * nx; b.vy -= ex * ny; }
+          if (aHeld) { b.vx += 300 * nx; b.vy += 300 * ny; }
+          if (bHeld) { a.vx -= 300 * nx; a.vy -= 300 * ny; }
+        }
+      }
+    }
+    const z = .3, hh = (camera.position.z - z) * tan, hw = hh * camera.aspect, px = 2 * hh / H;
+    for (const o of orbs) {
+      if (o.vx || o.vy || o.y > 0 || orbHeld?.o === o) moving = true;
+      const sx = r.left + o.x, sy = ground - o.y - rad;
+      o.mesh.position.set((sx / W * 2 - 1) * hw, -(sy / H * 2 - 1) * hh, z);
+      o.mesh.scale.setScalar(d * px);
+      o.mesh.rotation.set(0, 0, o.roll);
+      o.at = [sx, sy, rad, Math.abs(o.vx) + Math.abs(o.vy)];
+    }
+    orbStir = moving;
+    if (moving) wake(true);
+  }
+  const ORB_D = () => 54 * Math.min(1, Math.max(.7, innerWidth / 1400));
+  function placeWellp() {
+    if (!wellpProps.length) return;
+    const z = .36, hh = (camera.position.z - z) * tan, hw = hh * camera.aspect, px = 2 * hh / H;   // in front of the beds' leaves
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const P of wellpProps) {
+      const r = P.el.getBoundingClientRect(), on = r.width > 0 && r.top > -200 && r.top - 300 < H;
+      P.group.visible = on; if (!on) { P.at = null; continue; }
+      const size = Number(P.el.dataset.wellpSize || 60) * Math.min(1, Math.max(.6, innerWidth / 1400));
+      // A hop: up, down, a small bounce, and the turn eases out over the same time.
+      // Real time in small fixed steps, so a slow frame doesn't put it in slow motion.
+      const now = performance.now(), dt = Math.min(.15, (now - (P.last ?? now)) / 1000); P.last = now;
+      const home = r.left + r.width * Number(P.el.dataset.wellpAt || .9);
+      P.ox ??= 0; P.vx ??= 0;
+      if (P.dragX !== undefined) {   // held: follows the pointer, never below its shelf
+        P.ox = P.dragX - home; P.hop = Math.max(0, r.top - P.dragY);
+      } else for (let left = dt; left > 0 && (P.vy || P.vx || P.hop > 0); left -= 1 / 120) {
+        const h = Math.min(left, 1 / 120);
+        P.vy -= 1500 * h; P.hop += P.vy * h; P.ox += P.vx * h;
+        if (P.hop <= 0) { P.hop = 0; P.vy = Math.abs(P.vy) > 120 ? -P.vy * .3 : 0; P.vx *= Math.pow(.02, h); if (Math.abs(P.vx) < 4) P.vx = 0; }
+        const lo = r.left + size * .35 - home, hi = r.right - size * .35 - home;   // the shelf's ends
+        if (P.ox < lo) { P.ox = lo; P.vx = Math.abs(P.vx) * .4; }
+        if (P.ox > hi) { P.ox = hi; P.vx = -Math.abs(P.vx) * .4; }
+      }
+      if (P.turn > .001) { const step = still ? P.turn : P.turn * (1 - Math.pow(.002, dt)); P.spin.rotation.y += step; P.turn -= step; }
+      if (P.vy || P.vx || P.hop > 0 || P.turn > .001 || P.dragX !== undefined) wake(true);
+      const x = home + P.ox, y = r.top - ((still && P.dragX === undefined) ? 0 : P.hop);
+      P.group.position.set((x / W * 2 - 1) * hw, -(y / H * 2 - 1) * hh, z);
+      P.group.scale.setScalar(size * px);
+      P.group.rotation.z = P.dragX !== undefined ? Math.max(-.5, Math.min(.5, -(held?.vx || 0) / 2500)) : P.hop > 0 ? -P.vx / 3000 : 0;   // swings with the drag
+      P.group.rotation.y = Number(P.el.dataset.wellpTurn || 0);
+      P.at = [x, y, size * .7, size];
+    }
+  }
   // Mistletoe, built here: forked green stems, pairs of blunt leaves at the tips, pearly berries.
   function makeMistletoe() {
     const group = new THREE.Group();
@@ -909,6 +1139,11 @@ async function grow(beds, front, assets) {
         // Keep a plant's wind phase when it moves to a different slot in the visible batch.
         v.wind = new THREE.InstancedBufferAttribute(new Float32Array(v.plants.length), 1).setUsage(THREE.DynamicDrawUsage);
         v.flinch = new THREE.InstancedBufferAttribute(new Float32Array(v.plants.length), 1).setUsage(THREE.DynamicDrawUsage);
+        if (orbBed) {   // Wellp's orbs: the nearest one, in this plant's own space (x, y, z, radius), and a shiver
+          v.orb = new THREE.InstancedBufferAttribute(new Float32Array(v.plants.length * 4).fill(0).map((_, i) => i % 4 === 1 ? -1e4 : i % 4 === 3 ? 1e-3 : 0), 4).setUsage(THREE.DynamicDrawUsage);
+          v.shiver = new THREE.InstancedBufferAttribute(new Float32Array(v.plants.length), 1).setUsage(THREE.DynamicDrawUsage);
+          v.orbAxis = new THREE.InstancedBufferAttribute(new Float32Array(v.plants.length * 3).map((_, i) => i % 3 === 2 ? 1 : 0), 3).setUsage(THREE.DynamicDrawUsage);
+        }
         const height = uniform(v.height);
         const h = positionLocal.y.div(height).clamp(0, 1);
         const phase = bufferAttribute(v.wind, 'float');
@@ -918,6 +1153,24 @@ async function grow(beds, front, assets) {
         const reach = h.mul(h).mul(f);
         const folded = vec3(positionLocal.x.mul(float(1).sub(reach.mul(.62))), positionLocal.y.mul(float(1).sub(reach.mul(.42))), positionLocal.z.mul(float(1).sub(reach.mul(.62))));
         const sway = sin(time.mul(.9).add(phase)).mul(.6).add(sin(time.mul(2.1).add(phase.mul(.5))).mul(.15));
+        // An orb pressing in: each vertex near it is pushed out to its surface and a little down,
+        // so the stems and leaves it touches part around it while the rest of the plant stays put.
+        // Roots don't move (h), so a stem bends rather than slides; give = 0 for parts that stay
+        // rigid (a fir's trunk). After a knock, the touched parts shiver on their own phases and settle.
+        const orbPush = (pos, give) => {
+          // Measured across the screen, not in depth: the camera's axis (in this plant's space) is
+          // taken out, so whatever covers the orb on screen moves out of its circle, whether it
+          // stands in front of the orb or behind it.
+          const o = instancedBufferAttribute(v.orb, 'vec4'), axis = instancedBufferAttribute(v.orbAxis, 'vec3');
+          const raw = pos.sub(o.xyz), rel = raw.sub(axis.mul(raw.dot(axis))), dist = length(rel);
+          const touch = smoothstep(o.w.mul(1.5), o.w.mul(.5), dist).mul(give.clamp(0, 1).pow(.7));
+          const out = rel.div(dist.max(1e-4));
+          pos = pos.add(out.mul(o.w.mul(1.05).sub(dist).max(0).add(o.w.mul(.15))).mul(touch)).sub(vec3(0, o.w.mul(.18).mul(touch), 0));
+          const sh = instancedBufferAttribute(v.shiver, 'float');
+          const near = smoothstep(o.w.mul(3), o.w, dist).mul(give);
+          const jit = sin(time.mul(17).add(positionLocal.x.mul(53)).add(positionLocal.y.mul(31))).mul(sh).mul(near).mul(height.mul(.012));
+          return pos.add(vec3(jit, jit.mul(.3), jit.mul(.7)));
+        };
         if (v.snowy) {
           // Firs: the trunk stands still and the needles move. The bark sits in the atlas's bottom
           // strip (uv.y > .97), so only needle cards move, the branch tips (far from the trunk) most,
@@ -927,8 +1180,13 @@ async function grow(beds, front, assets) {
           const local = positionLocal.x.add(positionLocal.z).mul(60).add(positionLocal.y.mul(25));
           const flutter = sin(time.mul(2.4).add(phase).add(local)).mul(.55).add(sin(time.mul(.8).add(phase).add(local.mul(.3))));
           const amt = needles.mul(reach).mul(windU.add(.25)).mul(height.mul(.012));
-          v.mat.positionNode = positionLocal.add(vec3(flutter.mul(amt), flutter.mul(amt).mul(.4), sin(time.mul(1.9).add(phase).add(local.mul(1.3))).mul(amt)));
-        } else v.mat.positionNode = folded.add(vec3(sway.mul(windU).mul(h.mul(h)).mul(height.mul(.08)), 0, sway.mul(windU).mul(h).mul(height.mul(.03))));
+          const fluttered = positionLocal.add(vec3(flutter.mul(amt), flutter.mul(amt).mul(.4), sin(time.mul(1.9).add(phase).add(local.mul(1.3))).mul(amt)));
+          v.mat.positionNode = v.orb ? orbPush(fluttered, needles.mul(reach.max(h))) : fluttered;   // boughs give, the trunk doesn't
+        } else {
+          let pos = folded.add(vec3(sway.mul(windU).mul(h.mul(h)).mul(height.mul(.08)), 0, sway.mul(windU).mul(h).mul(height.mul(.03))));
+          if (v.orb) pos = orbPush(pos, h);
+          v.mat.positionNode = pos;
+        }
         v.mat.needsUpdate = true;
       }
       scene.add(v.mesh);
@@ -1099,6 +1357,7 @@ async function grow(beds, front, assets) {
 
   // Place every plant on its bed's edge as it sits on screen right now.
   const dummy = new THREE.Object3D(), hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  const orbLocal = new THREE.Vector3(), orbTurn = new THREE.Quaternion();
   const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   let W = 0, H = 0, clip = '';
   // The caption under the hero ("After Michelangelo…") asks you to move the pointer; when you do,
@@ -1147,7 +1406,7 @@ async function grow(beds, front, assets) {
         || bed.r.left !== prev.r.left || bed.r.top !== prev.r.top
         || bed.r.width !== prev.r.width || bed.r.height !== prev.r.height;
     });
-    if (!changed && !flinching && !shyNear && !growing) return;
+    if (!changed && !flinching && !shyNear && !growing && !orbStir) return;
     lastLayout = rects;
     flinching = growing = false;
     if (front) {
@@ -1170,7 +1429,7 @@ async function grow(beds, front, assets) {
     }
     for (const v of variants) {
       if (!v.mesh) continue;
-      let count = 0, windChanged = false, flinchChanged = false;
+      let count = 0, windChanged = false, flinchChanged = false, orbChanged = false;
       v.plants.forEach((p, i) => {
         const b = rects[p.bed];
         if (!b.on) return;
@@ -1211,6 +1470,30 @@ async function grow(beds, front, assets) {
             flinchChanged = true;
           }
         }
+        if (v.orb) {
+          // The nearest orb, moved into this plant's space: same depth as the plant, so on screen it
+          // presses into whatever it overlaps.
+          let best = null, bd = Infinity;
+          if (orbFloor !== null && Math.abs(b.base - orbFloor) < b.h * 1.6) for (const o of orbs) {
+            if (!o.at) continue;
+            const dd = Math.hypot(o.at[0] - sx, o.at[1] - (b.base - b.h * k * .4));
+            if (dd < bd) { bd = dd; best = o; }
+          }
+          let ox = 0, oy = -1e4, oz = 0, orad = 1e-3, shake = (p.sh || 0) * .94;
+          if (best && bd < b.h * 1.5 + best.at[2]) {
+            const pxw = 2 * halfH / H;
+            orbLocal.set((best.at[0] / W * 2 - 1) * halfW, -(best.at[1] / H * 2 - 1) * halfH, p.z).sub(dummy.position)
+              .applyQuaternion(orbTurn.copy(dummy.quaternion).invert()).divideScalar(dummy.scale.x);
+            ox = orbLocal.x; oy = orbLocal.y; oz = orbLocal.z; orad = best.at[2] * pxw / dummy.scale.x;
+            orbLocal.set(0, 0, 1).applyQuaternion(orbTurn);   // the camera's axis, in this plant's space
+            if (v.orbAxis.getX(count) !== Math.fround(orbLocal.x) || v.orbAxis.getZ(count) !== Math.fround(orbLocal.z)) { v.orbAxis.setXYZ(count, orbLocal.x, orbLocal.y, orbLocal.z); orbChanged = true; }
+            if (best.at[3] > 120 && bd < best.at[2] * 2.2) shake = Math.max(shake, Math.min(1, best.at[3] / 700));   // knocked
+          }
+          if (shake < .01) shake = 0; else flinching = true;
+          p.sh = shake;
+          if (v.orb.getW(count) !== Math.fround(orad) || v.orb.getX(count) !== Math.fround(ox) || v.orb.getY(count) !== Math.fround(oy)) { v.orb.setXYZW(count, ox, oy, oz, orad); orbChanged = true; }
+          if (v.shiver.getX(count) !== Math.fround(shake)) { v.shiver.setX(count, shake); orbChanged = true; }
+        }
         v.mesh.setMatrixAt(count++, dummy.matrix);
       });
       v.mesh.count = count;
@@ -1219,10 +1502,10 @@ async function grow(beds, front, assets) {
       v.mesh.instanceMatrix.clearUpdateRanges();
       v.mesh.instanceMatrix.addUpdateRange(0, count * 16);
       v.mesh.instanceMatrix.needsUpdate = true;
-      for (const attr of [windChanged && v.wind, flinchChanged && v.flinch]) {
+      for (const attr of [windChanged && v.wind, flinchChanged && v.flinch, orbChanged && v.orb, orbChanged && v.shiver, orbChanged && v.orbAxis]) {
         if (!attr) continue;
         attr.clearUpdateRanges();
-        attr.addUpdateRange(0, count);
+        attr.addUpdateRange(0, count * attr.itemSize);
         attr.needsUpdate = true;
       }
     }
@@ -1401,6 +1684,8 @@ async function grow(beds, front, assets) {
     standWood();
     hangGarlands();
     placeCoast();
+    placeWellp();
+    placeOrbs();
     if (gi) gi.giIntensity.value = 1.2 + 2 * nightEase;
     renderer.toneMappingExposure = dark ? .75 : 1;
     post.render();
