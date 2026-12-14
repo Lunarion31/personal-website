@@ -623,3 +623,19 @@
     else open();
   });
 })();
+
+// Easter egg: type "whale" anywhere (outside a text field) to boot my old site.
+{
+  let typed = '';
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return;
+    if (e.target.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]')) return;
+    typed = (typed + e.key.toLowerCase()).slice(-5);
+    if (typed !== 'whale') return;
+    const fade = document.createElement('div');
+    fade.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#000;opacity:0;transition:opacity .6s';
+    document.body.append(fade);
+    requestAnimationFrame(() => { fade.style.opacity = '1'; });
+    setTimeout(() => { location.href = '/whale/'; }, 650);
+  });
+}
