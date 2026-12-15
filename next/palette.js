@@ -45,7 +45,6 @@
   const material = dialog.querySelector('.palette-material');
   const solidPanel = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let glassModules;
   let glassRoot;
   let matches = [];
   let options = [];
@@ -136,25 +135,21 @@
   }
 
   function mountGlass() {
-    if (solidPanel.matches) return;
-
-    // Glisse supplies the material. The native dialog owns the search and focus.
-    glassModules ??= Promise.all([
-      import('https://esm.sh/glisse@1.0.2?deps=react@19.3.1&exports=Glass'),
-      import('https://esm.sh/react@19.3.1'),
-      import('https://esm.sh/react-dom@19.3.1/client?deps=react@19.3.1'),
-    ]).catch(() => null);
-    glassModules.then(modules => {
-      if (!modules || !dialog.open || glassRoot || solidPanel.matches) return;
-      const [{ Glass }, { createElement }, { createRoot }] = modules;
-      glassRoot = createRoot(material);
-      glassRoot.render(createElement(Glass, { variant: 'regular' }));
-    });
+    if (solidPanel.matches || glassRoot) return;
+    // Atmosphēr supplies the material (next/atmo.js). The native dialog owns the search and focus.
+    const pending = glassRoot = import('/next/atmo.js?v=13')
+      .then(({ glass }) => glass(dialog))
+      .then(p => {
+        if (glassRoot !== pending || !dialog.open || solidPanel.matches) { p.destroy(); if (glassRoot === pending) glassRoot = null; return null; }
+        return p;
+      })
+      .catch(() => { if (glassRoot === pending) glassRoot = null; return null; });
   }
 
   function unmountGlass() {
-    glassRoot?.unmount();
+    const p = glassRoot;
     glassRoot = null;
+    p?.then(g => g?.destroy());
   }
 
   function navigate(href) {

@@ -37,7 +37,7 @@ html.forming .palette-trigger { visibility: hidden; }
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 16px;
+  border-radius: 24px;
   background: transparent;
   color: var(--ink);
   box-shadow: 0 18px 56px #0004;
@@ -252,3 +252,8 @@ html:has(.command-palette[open]) { overflow: hidden; }
 .palette-monitor .log-day a span { flex: none; font-size: 11px; color: var(--muted); padding-top: 2px; }
 .palette-monitor .log-more { margin: 16px 0 0; font-size: 12px; }
 .palette-monitor .log-more a { color: var(--muted); }
+
+/* Atmosphēr live glass (next/atmo.js) on the dialog itself: the fallback frost steps aside and a
+   light wash keeps the list readable. */
+.command-palette.atmo-live > .palette-material { display: none; }
+.command-palette.atmo-live { background-color: #25252a33; }   /* the library's Smoke card tint, no frost */

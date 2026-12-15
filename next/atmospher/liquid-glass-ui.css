@@ -1,0 +1,252 @@
+.lg-scene { position:relative; isolation:isolate }
+.lg-scene > [data-backdrop] { position:absolute; inset:0; overflow:hidden }
+:is(.lg-button,.lg-tabs,.lg-switch,.lg-slider) {
+  box-sizing:border-box; position:relative; z-index:2;
+  margin:0; border:0; border-radius:999px; appearance:none;
+  color:white; background:#263548dc;
+  box-shadow:inset 0 1px 1px #fff5,inset 0 -1px 1px #ffffff38,0 5px 15px #05142620;
+  font:600 15px/1.2 system-ui,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+:is(.lg-button,.lg-tabs,.lg-switch,.lg-slider)[data-glass=red] {background:#df1424}
+[data-glass-ready] :is(.lg-button,.lg-tabs,.lg-switch,.lg-slider) {background:transparent}
+/* With the renderer running, the edge highlights come from the glass itself. */
+[data-glass-ready] .lg-button {box-shadow:0 5px 15px #05142620}
+:is(.lg-button,.lg-tabs button,.lg-switch,.lg-slider) {cursor:pointer;touch-action:manipulation}
+:is(.lg-button,.lg-tabs button,.lg-switch,.lg-slider):focus-visible {outline:3px solid white;outline-offset:3px;box-shadow:0 0 0 7px #123454}
+:is(.lg-button,.lg-tabs button,.lg-switch,.lg-slider):disabled {cursor:not-allowed;opacity:.48}
+.lg-button,.lg-tabs button {
+  display:inline-flex;justify-content:center;align-items:center;gap:8px;
+  min-height:44px;padding:0 20px;text-shadow:0 1px 4px #0005;white-space:nowrap;
+}
+.lg-button svg {width:19px;height:19px}
+.lg-button.lg-icon {width:44px;padding:0}
+.lg-tabs {display:inline-flex;padding:4px;gap:2px}
+.lg-tabs button {flex:1;border-radius:inherit;border:0;background:none;color:inherit;font:inherit;padding:0 14px}
+.lg-tabs button[aria-selected=true] {background:#fffffff0;color:#17212d;text-shadow:none;box-shadow:0 2px 5px #0014}
+@media (hover:hover) {
+  .lg-tabs button[aria-selected=false]:enabled:hover {box-shadow:inset 0 0 0 40px #ffffff20,0 4px 12px #05142624}
+}
+.lg-tabs button:enabled:active {box-shadow:inset 0 0 0 40px #00132930}
+.lg-switch {width:58px;height:34px;padding:4px;flex:none}
+.lg-switch::before {content:"";position:absolute;inset:0;border-radius:inherit}
+.lg-switch:checked::before {background:var(--lg-accent,#20cb76cc)}
+.lg-switch::after {content:"";display:block;position:relative;width:26px;height:26px;border-radius:50%;background:white;box-shadow:0 2px 5px #0004}
+.lg-switch:checked::after {margin-inline-start:24px}
+.lg-slider {
+  width:100%;min-width:50px;height:46px;padding:0;box-shadow:none;
+  background:transparent;touch-action:pan-y;
+  --lg-direction:to right;
+  --lg-end:calc(var(--lg-progress,50%) + var(--lg-inset,0px));
+  --lg-color:var(--lg-fill,#3291ff);
+  --lg-track:
+    radial-gradient(circle at var(--lg-tip,var(--lg-end)) 50%,var(--lg-color) 5.3px,transparent 6px),
+    linear-gradient(var(--lg-direction),transparent 25px,var(--lg-color) 25px var(--lg-end),transparent var(--lg-end)),
+    radial-gradient(circle at 25px 50%,var(--lg-start) 5.3px,transparent 6px),
+    radial-gradient(circle at calc(100% - 25px) 50%,var(--lg-stop) 5.3px,transparent 6px),
+    linear-gradient(var(--lg-direction),transparent var(--lg-end),var(--lg-rail,#c7c8cd) var(--lg-end) calc(100% - 25px),transparent calc(100% - 25px));
+  --lg-start:var(--lg-color);
+  --lg-stop:var(--lg-rail,#c7c8cd);
+}
+.lg-slider:dir(rtl) {
+  --lg-direction:to left;--lg-tip:calc(100% - var(--lg-end));
+  --lg-stop:var(--lg-color);--lg-start:var(--lg-rail,#c7c8cd);
+}
+.lg-slider.lg-empty {--lg-color:var(--lg-rail,#c7c8cd)}
+.lg-slider::-webkit-slider-thumb {translate:var(--lg-glide,0) 0}
+.lg-slider::-moz-range-thumb {translate:var(--lg-glide,0) 0}
+/* Over the glass rod the colours are see-through, so its edges and bending show. */
+[data-glass-ready] .lg-slider {--lg-track:var(--lg-shape)}
+.lg-slider::-webkit-slider-runnable-track {height:12px;background:var(--lg-track);border-radius:99px}
+.lg-slider::-moz-range-track {height:12px;background:var(--lg-track);border-radius:99px}
+.lg-slider::-webkit-slider-thumb {appearance:none;width:50px;height:26px;margin-top:-7px;border-radius:99px;background:linear-gradient(#f9f9fb,white);box-shadow:inset 0 1px 2px #0001,0 1px 4px #00122a1a}
+.lg-slider::-moz-range-thumb {width:50px;height:26px;border:0;border-radius:99px;background:linear-gradient(#f9f9fb,white);box-shadow:inset 0 1px 2px #0001,0 1px 4px #00122a1a}
+.lg-value {display:inline-block;overflow:hidden;line-height:1.3;font-variant-numeric:tabular-nums;direction:ltr;box-sizing:content-box;min-width:5ch;text-align:right;white-space:nowrap}
+.lg-value span {position:relative;display:inline-block}
+@media(prefers-reduced-motion:no-preference) {
+  .lg-value span[data-old] {animation:lg-roll 0.384s cubic-bezier(.18,.85,.33,1.18)}
+  .lg-value span[data-old]::before {content:attr(data-old);position:absolute;left:0;top:calc(-100% * var(--lg-sign))}
+}
+@keyframes lg-roll {
+  from {transform:translateY(calc(100% * var(--lg-sign)))}
+  28% {filter:blur(.8px)}
+  to {transform:translateY(0)}
+}
+@media(forced-colors:active) {
+  :is(.lg-button,.lg-tabs,.lg-switch,.lg-slider) {outline:1px solid ButtonText}
+  .lg-tabs button[aria-selected=true] {text-decoration:underline}
+  .lg-slider,.lg-switch {appearance:auto}
+  .lg-switch::before,.lg-switch::after {display:none}
+}
+
+/* A single pill moves between tab labels, including unequal widths and RTL. */
+.lg-indicator {
+  position:absolute;pointer-events:none;inset:4px auto 4px 0;
+  width:var(--lg-width,0);transform:translateX(var(--lg-x,0));
+  background:#fffffff0;border-radius:inherit;box-shadow:0 2px 5px #0014;
+}
+.lg-indicator ~ button {position:relative}
+.lg-indicator ~ button[aria-selected=true] {background:none;box-shadow:none}
+.lg-indicator ~ button:focus-visible {outline-offset:1px;outline-color:#3773de}
+@media(prefers-reduced-motion:no-preference) {
+  .lg-indicator {transition:transform 0.456s cubic-bezier(.22,1.25,.32,1),width 0.336s ease}
+  .lg-tabs button {transition:color 0.180s ease 0.054s,box-shadow 0.180s}
+  .lg-button {transition:box-shadow 0.192s}
+  .lg-switch::before {transition:background-color 0.240s}
+  .lg-switch::after {transition:margin-inline-start 0.384s cubic-bezier(.24,1.32,.36,1),scale 0.240s}
+  .lg-switch:active::after {scale:1.15 .92}
+}
+/* Cancel transitions already in flight when the system preference changes. */
+@media(prefers-reduced-motion:reduce) {
+  .lg-indicator,.lg-tabs button,.lg-button,.lg-switch::before,.lg-switch::after {transition-property:none}
+}
+
+/* The browser still owns the controls and their labels. A displacement field
+   bends their pixels, and a separate rim can extend beyond the input box. */
+.lg-tabs,.lg-tabs button,.lg-switch {touch-action:pan-y}
+.lg-lens {position:fixed;left:0;top:0;z-index:2147483646}
+.lg-lens {
+  pointer-events:none;
+  border-radius:999px;box-sizing:border-box;
+  background:linear-gradient(155deg,#fff4,transparent 34%,#fff1 68%,#fff3);
+  box-shadow:inset 0 1.5px 1.5px #fffd,inset 0 -1.5px 2px #fff9,
+    inset 2px 1px 5px #fff6,inset -3px -4px 7px #10203838,0 9px 13px #00153138;
+}
+@media(prefers-reduced-motion:no-preference) {
+  /* Hover: things you can use rise a little toward the pointer. */
+  .lg-switch::after {transition:margin-inline-start 0.384s cubic-bezier(.24,1.32,.36,1),scale 0.240s}
+  .lg-switch:enabled:hover::after {scale:1.1}
+  .lg-switch:enabled:active::after {scale:1.15 .92}
+  .lg-slider::-webkit-slider-thumb {transition:scale .2s ease}
+  .lg-slider::-moz-range-thumb {transition:scale .2s ease}
+  .lg-slider:enabled:hover::-webkit-slider-thumb {scale:1.12}
+  .lg-slider:enabled:hover::-moz-range-thumb {scale:1.12}
+  .lg-button,.lg-checkbox {
+    translate:var(--lg-move,none);
+    scale:var(--lg-size,none);
+  }
+  .lg-open {filter:var(--lg-filter)}
+  [data-glass-ready] .lg-tabs {background:rgb(12 23 38 / 22%)}
+  [data-glass-ready] .lg-tabs.lg-open .lg-indicator {
+    left:var(--lg-x-lens);top:50%;bottom:auto;transform:translate(-50%,-50%);
+    width:var(--lg-w-lens);height:var(--lg-h-lens);transition:none;
+  }
+  [data-glass-ready] .lg-tabs .lg-indicator {transition:none}
+  .lg-tabs.lg-open button:enabled:is(:active,:hover),.lg-tabs.lg-open button {
+    transform:scale(var(--lg-zoom,1));
+    box-shadow:none;
+  }
+  [data-glass-ready] .lg-open .lg-indicator {opacity:var(--lg-solid,0)}
+  [data-glass-ready] .lg-tabs.lg-open button[aria-selected=true] {color:white;text-shadow:0 1px 4px #0005}
+  [data-glass-ready] .lg-tabs.lg-open.lg-sliding button[aria-selected=true] {
+    color:white;text-shadow:0 1px 4px #0008;transition:color .2s ease;
+  }
+  .lg-switch.lg-open::after {opacity:var(--lg-solid,0)}
+  .lg-slider.lg-open::-webkit-slider-thumb {opacity:0}
+  .lg-slider.lg-open::-moz-range-thumb {opacity:0}
+}
+
+.lg-range-lens {
+  background:linear-gradient(180deg,#fff5,transparent 42%,#ffffff14 68%,#fff4),
+    rgb(255 255 255 / calc(1 - var(--lg-open)));
+  box-shadow:inset 0 1px 2px #14234755,inset 0 -2px 2px #fffe,
+    inset 2px 0 2px #ffffffa8,inset -2px 0 2px #fffc,
+    0 1px 4px #00122a1a; /* the resting handle's shadow, so it doesn't darken when held */
+}
+
+:is(.lg-checkbox,.lg-badge,.lg-options,.lg-toast) {
+  box-sizing:border-box;position:relative;z-index:2;color:white;
+  background:#29394de8;border:0;font:600 15px/1.3 system-ui,sans-serif;
+  text-shadow:0 1px 4px #00142870;
+  box-shadow:inset 0 1px 1px #fff6,inset 0 -1px 1px #fff3,0 6px 16px #07132a24;
+}
+[data-glass-ready] :is(.lg-checkbox,.lg-badge,.lg-options,.lg-toast) {background:transparent}
+.lg-checkbox {appearance:none;vertical-align:middle;cursor:pointer;margin:0;width:32px;height:32px;border-radius:11px}
+.lg-checkbox::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:var(--lg-accent,#2186e9a6);opacity:0;
+}
+.lg-checkbox:checked::after,.lg-checkbox:indeterminate::after {opacity:1}
+.lg-checkbox::before {
+  content:"";position:absolute;z-index:1;inset:0;
+  background:center/100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 16.5L13.5 22L24 11' fill='none' stroke='white' stroke-width='3.2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E");
+  opacity:0;
+}
+.lg-checkbox:checked::before {opacity:1}
+/* With the script running, the check is a strip of growth frames: empty, bead, full shape. */
+/* The frame number is a whole number, so a click mid-way can never land between two frames. */
+@property --lg-check-frame {syntax:"<integer>";inherits:false;initial-value:0}
+.lg-checkbox.lg-bead::before {
+  background:calc(var(--lg-check-frame) * 100% / 31) 0/3200% 100% no-repeat var(--lg-check-sheet);opacity:1;
+}
+.lg-checkbox.lg-bead:checked::before {--lg-check-frame:31}
+.lg-checkbox.lg-checkbox:indeterminate::before {
+  background:linear-gradient(white,white) center/14px 3px no-repeat;
+  opacity:1;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .lg-checkbox::after {transition:opacity .32s ease}
+  .lg-checkbox.lg-bead::before {transition:--lg-check-frame .18s linear}
+  .lg-checkbox.lg-bead:checked::before {transition:--lg-check-frame .3s linear}
+}
+.lg-checkbox:disabled {cursor:not-allowed;opacity:.5}
+.lg-checkbox:focus-visible,.lg-toast button:focus-visible {outline:3px solid #268bff;outline-offset:3px}
+.lg-badge {display:inline-flex;align-items:center;gap:6px;min-height:30px;border-radius:99px;padding:5px 13px;font-size:13px;white-space:nowrap}
+.lg-dropdown,.lg-menu,.lg-notice {display:inline-flex;position:relative;z-index:2}
+.lg-expanded {z-index:5}
+.lg-dropdown>.lg-button::after {content:"";width:7px;height:7px;margin:-4px 3px 0 8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.lg-options,.lg-toast {position:absolute;left:50%;translate:-50% 0;top:calc(100% + 9px);border-radius:20px}
+.lg-options {width:max-content;min-width:180px;max-width:min(300px,90vw);overflow:auto;padding:6px;transform-origin:50% 0}
+.lg-options.lg-above {top:auto;bottom:calc(100% + 9px);transform-origin:50% 100%}
+.lg-options button,.lg-toast button {display:flex;align-items:center;justify-content:space-between;border:0;background:none;cursor:pointer;color:inherit;font:inherit;text-shadow:inherit}
+.lg-options button {width:100%;border-radius:14px;padding:10px 13px;gap:18px;text-align:left}
+.lg-options button:enabled:is(:hover,:focus) {background:linear-gradient(130deg,#ffffff24,#ffffff12);box-shadow:inset 0 1px 0 #ffffff25;outline:none}
+.lg-options button:focus-visible {outline:2px solid #ffffffb0;outline-offset:-2px}
+.lg-options button:disabled {opacity:.45;cursor:default}
+.lg-options [aria-checked=true]::after {content:"✓"}
+.lg-toast:not([hidden]) {display:flex}
+.lg-toast {width:max-content;max-width:min(330px,86vw);padding:12px 14px 12px 20px;align-items:center;gap:18px;border-radius:24px}
+.lg-toast button {font-size:20px;padding:0 6px;border-radius:50%}
+@media(forced-colors:active){.lg-checkbox {appearance:auto}.lg-checkbox::after,.lg-checkbox::before{display:none}}
+.lg-morph {position:absolute;pointer-events:none;box-shadow:inset 0 1px 1px #fff6,inset 0 -1px 1px #fff3,0 8px 20px #07132a30}
+.lg-expanded>.lg-button {opacity:var(--lg-label,1);box-shadow:none}
+.lg-showing>.lg-button {pointer-events:none}
+.lg-expanded>.lg-options {top:0;box-shadow:none;z-index:3}
+.lg-expanded>.lg-options.lg-above {top:auto;bottom:0}
+
+/* Rich toast with an optional app badge and a timestamp. */
+.lg-toast.lg-notification {
+  width:min(372px,92vw);max-width:92vw;padding:12px 14px;gap:12px;
+  border-radius:23px;text-align:left;line-height:1.35;
+}
+.lg-notification .lg-avatar {position:relative;flex:none;width:42px;height:42px}
+.lg-avatar img:first-child {display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.lg-avatar img:nth-child(2) {position:absolute;right:-2px;bottom:-1px;width:17px;height:17px;border-radius:5px;background:white;box-shadow:0 1px 3px #0014}
+.lg-notification .lg-message {display:grid;flex:1;min-width:0;gap:1px;font-size:14px;font-weight:450;overflow-wrap:anywhere}
+.lg-message strong {font-size:15px;font-weight:650}
+.lg-notification time {align-self:flex-start;font-size:12px;font-weight:500;white-space:nowrap;opacity:.88;margin-top:2px}
+.lg-notification button[data-dismiss] {position:absolute;bottom:5px;right:9px;width:28px;height:28px;justify-content:center;font-size:17px;font-weight:400}
+[data-glass-ready] .lg-toast.lg-notification[data-glass="smoke"] {background:rgb(9 16 27 / 23%)}
+
+.lg-card {
+  position:relative;z-index:2;box-sizing:border-box;min-width:0;padding:20px;
+  border-radius:28px;background:#263040e6;color:white;overflow-wrap:anywhere;
+  font:500 15px/1.35 system-ui,sans-serif;text-shadow:0 1px 4px #00142850;
+  box-shadow:inset 0 1px 1px #fff6,inset 0 -1px 1px #fff3,0 12px 22px #0002;
+}
+[data-glass-ready] .lg-card {background:transparent}
+[data-glass-ready] .lg-card[data-glass=smoke] {background:#25252a33}
+.lg-widgets {display:flex;gap:20px;flex-wrap:wrap;justify-content:center;align-items:center}
+.lg-widgets .lg-card {display:flex;flex-direction:column;height:176px;font-size:13px;font-weight:600;max-width:100%}
+.lg-widgets strong {font-weight:650}
+.lg-widgets small {display:block;color:#fffc;font-size:12px;font-weight:500}
+.lg-weather {width:176px;padding:17px}
+.lg-weather span {font-size:46px;line-height:1.05;font-weight:350;letter-spacing:-2px;margin-bottom:auto}
+.lg-widgets .lg-weather svg {display:inline;width:12px;height:12px;stroke:none}
+.lg-widgets .lg-weather>svg {width:18px;height:16px;margin-bottom:5px}
+.lg-agenda {width:256px;gap:10px}
+.lg-agenda strong {display:flex;align-items:baseline;justify-content:space-between;font-size:14px;margin-bottom:auto}
+.lg-agenda strong span {font-size:34px;line-height:1;letter-spacing:-1px}
+.lg-agenda>div {position:relative;padding-left:14px}
+.lg-agenda>div::before {content:"";position:absolute;inset:1px auto 1px 0;width:4px;border-radius:4px;background:#168bff}
+.lg-agenda>div:last-child::before {background:#ff7842}

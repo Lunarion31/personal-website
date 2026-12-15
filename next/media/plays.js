@@ -47,26 +47,14 @@
       io.disconnect();
     }, { threshold: .25 }).observe(section);
 
-    // Liquid glass behind each chart: the same Glisse material as the command palette, which
-    // bends what's behind it at the bevel like the lens over the project cards. Loaded when the
+    // Liquid glass on each chart: Atmosphēr's live glass, like the command palette (next/atmo.js). Loaded when the
     // section comes near; the frosted CSS panel stands in until then (and for reduced transparency).
     const solid = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
     new IntersectionObserver(([e], io) => {
       if (!e.isIntersecting || solid.matches) return;
       io.disconnect();
-      Promise.all([
-        import('https://esm.sh/glisse@1.0.2?deps=react@19.3.1&exports=Glass'),
-        import('https://esm.sh/react@19.3.1'),
-        import('https://esm.sh/react-dom@19.3.1/client?deps=react@19.3.1'),
-      ]).then(([{ Glass }, { createElement }, { createRoot }]) => {
-        for (const panel of section.querySelectorAll('.most-bars, .most-heat')) {
-          const material = document.createElement('div');
-          material.className = 'most-material';
-          material.setAttribute('aria-hidden', 'true');
-          panel.prepend(material);
-          createRoot(material).render(createElement(Glass, { variant: 'regular' }));
-          panel.classList.add('glassy');
-        }
+      import('/next/atmo.js?v=13').then(({ glass }) => {
+        for (const panel of section.querySelectorAll('.most-bars, .most-heat')) glass(panel).catch(() => {});
       }).catch(() => {});
     }, { rootMargin: '400px 0px' }).observe(section);
   }).catch(() => { section.hidden = true; });
