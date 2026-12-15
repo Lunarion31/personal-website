@@ -65,5 +65,5 @@ html.calm-motion .bar, html.calm-motion .bar-n, html.calm-motion .cell { transit
 /* Atmosphēr live glass (plays.js, next/atmo.js): the library bends the page and lights the edge,
    so the figures drop their frost and keep only a light wash for the text. */
 .most-bars.atmo-live, .most-heat.atmo-live { -webkit-backdrop-filter: none; backdrop-filter: none;
-  background-color: #25252a33; }   /* the library's Smoke card tint */
+  background-color: transparent; }   /* Clear, like the library's Clear card */
 .most-bars.atmo-live::before, .most-heat.atmo-live::before { display: none; }

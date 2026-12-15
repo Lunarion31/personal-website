@@ -137,7 +137,7 @@
   function mountGlass() {
     if (solidPanel.matches || glassRoot) return;
     // Atmosphēr supplies the material (next/atmo.js). The native dialog owns the search and focus.
-    const pending = glassRoot = import('/next/atmo.js?v=13')
+    const pending = glassRoot = import('/next/atmo.js?v=14')
       .then(({ glass }) => glass(dialog))
       .then(p => {
         if (glassRoot !== pending || !dialog.open || solidPanel.matches) { p.destroy(); if (glassRoot === pending) glassRoot = null; return null; }

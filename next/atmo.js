@@ -19,17 +19,16 @@ function ready() {
   return libs;
 }
 
-const finish = () => 'smoke';   // always Smoke, in both themes
 
-// Puts live glass on `element`, following the theme. Adds .atmo-live while it's on, so CSS can drop
+// Puts live glass on `element` (Smoke unless told otherwise; the media charts are Clear). Adds .atmo-live while it's on, so CSS can drop
 // the element's fallback frost.
-export async function glass(element) {
+export async function glass(element, { finish = 'smoke' } = {}) {
   await ready();
-  let g = AtmospherUI.live(element, { finish: finish(), dispersion: 0 });
+  let g = AtmospherUI.live(element, { finish, dispersion: 0 });
   element.classList.toggle('atmo-live', g.live);
   const theme = new MutationObserver(() => {
     g.destroy();
-    g = AtmospherUI.live(element, { finish: finish(), dispersion: 0 });
+    g = AtmospherUI.live(element, { finish, dispersion: 0 });
   });
   if (g.live) theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   return {
