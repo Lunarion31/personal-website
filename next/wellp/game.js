@@ -14,6 +14,11 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 
 const stage = document.getElementById('wellp-stage');
 const SAVE = 'wellp-island';
+// Props and orbs clicked while the island is still loading wait here until it can take them.
+let waiting = [];
+const hold = e => waiting?.push([e.type, e.detail]);
+for (const type of ['wellp-gift', 'wellp-sky']) addEventListener(type, hold);
+const covered = e => !!e.target.closest?.('a, button, input, textarea, select, label, dialog, [role="dialog"], .chrome');
 
 // Her nine skies (SimpleUnlitGradient materials on the background prefabs), bottom to top.
 const SKIES = [
@@ -49,7 +54,7 @@ async function start() {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 100);
   camera.position.set(10, 8.6, 10); camera.lookAt(0, -.4, 0);
   scene.add(new THREE.HemisphereLight(new THREE.Color().setRGB(.212, .227, .259, THREE.SRGBColorSpace), new THREE.Color().setRGB(.047, .043, .035, THREE.SRGBColorSpace), Math.PI));   // her scene's ambient
-  const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1, .95686275, .8392157, THREE.SRGBColorSpace), Math.PI); sun.position.set(-2, 9, 6);   // her sun: colour, intensity 1 (× π for three's units) sun.castShadow = true;
+  const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1, .95686275, .8392157, THREE.SRGBColorSpace), Math.PI); sun.position.set(-2, 9, 6);   // her sun: colour, intensity 1 (× π for three's units); it casts no shadows, since the grass is unlit and wouldn't show them
   sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); sun.shadow.bias = -.002;
   scene.add(sun);
   // Her camera's post-processing (Camera Profile): bloom, threshold 1, intensity 5, scatter 0.7.
@@ -197,6 +202,7 @@ async function start() {
   // Her sky orbs live at the bottom of the page (plants.js); clicking one sends its sky here.
   addEventListener('wellp-sky', e => { sky = Number(e.detail) % SKIES.length; paint(); save(); });
 
+
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight, half = 4, aspect = w / h;
     renderer.setSize(w, h, false);
@@ -211,7 +217,7 @@ async function start() {
   const propAt = h => { let o = h?.object; while (o && !placed.includes(o)) o = o.parent; return o; };
   let drag = null, spin = 0, tilt = 0, settleAt = 0, moved = 0;
   addEventListener('pointerdown', e => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || covered(e)) return;
     const r = canvas.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
     const h = onIsland(e); if (!h) return;
     e.preventDefault();
@@ -232,10 +238,10 @@ async function start() {
     }
     spin += dx * .008; tilt = Math.max(-.5, Math.min(.5, tilt + dy * .004));
   });
-  addEventListener('pointerup', () => {
+  const release = e => {
     if (!drag) return;
     const g = drag.prop;
-    if (g && moved < 5) { g.userData.leaving = true; save(); }   // a click on a prop sends it off
+    if (g && moved < 5 && e.type === 'pointerup') { g.userData.leaving = true; save(); }   // a click on a prop sends it off
     else if (g?.userData.held) {   // let go: it drops where it is; off the edge or into the well, it's gone
       g.userData.held = false;
       if (g.userData.off || Math.hypot(g.position.x - wc.x * 3, g.position.z - wc.z * 3) < wr * 3) g.userData.leaving = true;
@@ -243,7 +249,9 @@ async function start() {
       save();
     }
     drag = null; settleAt = performance.now() + 2000; document.documentElement.classList.remove('wellp-dragging'); wake();
-  });
+  };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);   // the browser took the touch over for a scroll
 
   // Drawn only while something moves and the island is on screen.
   let running = false, onScreen = true, last = performance.now();
@@ -275,6 +283,9 @@ async function start() {
   }
   stage.classList.add('playing');
   wake();
+  const early = waiting; waiting = null;
+  for (const type of ['wellp-gift', 'wellp-sky']) removeEventListener(type, hold);
+  for (const [type, detail] of early) dispatchEvent(new CustomEvent(type, { detail }));
 }
 
 if (stage) start().catch(error => { console.warn('wellp:', error); stage.classList.add('failed'); });

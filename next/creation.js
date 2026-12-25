@@ -15,10 +15,13 @@
   let done = false, viaKeyboard = false;
 
   window.siteLenis?.stop();
-  scrollTo(0, 0);
+  // A link to a section (/#work) scrolls there on its own; the hands have to stay in view.
+  const toTop = () => { if (!done) { scrollTo(0, 0); document.body.scrollTop = 0; } };
+  toTop();
+  addEventListener('load', toTop, { once: true });
 
   // Let the hand gather itself first, then light the spark.
-  setTimeout(() => root.classList.add('spark-on'), reduced ? 300 : 2700);
+  setTimeout(() => { if (!done) root.classList.add('spark-on'); }, reduced ? 300 : 2700);
 
   // Measure the dust targets ahead of time, while the landing sits idle, so the blast itself
   // never stalls on it. Re-measured if the window changes size.
@@ -118,6 +121,10 @@
       window.siteLenis?.start();
       try { sessionStorage.setItem('jamie-created', '1'); } catch {}
       if (viaKeyboard) document.querySelector('.chrome-home')?.focus();
+      // Arrived on a link to a section (/#guestbook): the landing covered it, so go there now.
+      let there = null;
+      try { there = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch {}
+      if (there) window.siteLenis ? window.siteLenis.scrollTo(there, { duration: 1.4 }) : there.scrollIntoView();
     }, calm ? 900 : 3200);
   }
 

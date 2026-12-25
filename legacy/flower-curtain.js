@@ -97,8 +97,9 @@ function animateCurtain(opening, onSkip = () => {}, onSweep = () => {}, previous
         lastFrame=now;requestAnimationFrame(draw);return;
       }
       if(lastFrame!==undefined && now-lastFrame>150){
-        start+=now-lastFrame;
-        if(blastStart!==null)blastStart+=now-lastFrame;
+        // Skip most of a stall, but always move on a little, or a very slow device never finishes.
+        start+=now-lastFrame-150;
+        if(blastStart!==null)blastStart+=now-lastFrame-150;
       }
       lastFrame=now;
       if(blastStart!==null){
@@ -304,10 +305,13 @@ async function fadeContent(page){
   animations.forEach(animation=>animation.cancel());
 }
 
+// Only the old site's pages can be swapped in place. Anything else, like the new homepage, needs a real page load.
+const gardenPaths=['/legacy/','/hobbies/','/projects/','/media/'];
 async function navigatePage(href,push=true){
   if(moving)return;
-  moving=true;
   const url=new URL(href,location.href);
+  if(!gardenPaths.includes(url.pathname)){location.assign(url.href);return}
+  moving=true;
   let cover,clearing,rebuilding;
   try{
     const preparation=preparePage(url);
@@ -371,7 +375,10 @@ document.addEventListener('click',event=>{
 });
 document.addEventListener('submit',event=>{
   if(!event.target.matches('[data-flower-return]'))return;
-  event.preventDefault();navigatePage(event.target.action);
+  event.preventDefault();
+  // Projects is shared with the new site, so Back goes to whichever homepage you came from.
+  const fromLegacy=pages.has('/legacy/')||history.state?.gardenPage;
+  navigatePage(fromLegacy?'/legacy/#hobbies':event.target.action);
 });
 addEventListener('popstate',()=>{
   if(location.pathname!==currentPath)navigatePage(location.href,false);

@@ -29,7 +29,7 @@
     document.body.append(note);
     note.querySelector('[data-keep]').addEventListener('click', () => {
       const was = get(KEY);
-      if (was && was !== 'gpu') set(BEFORE, was);
+      if (was !== 'gpu') set(BEFORE, was || 'low');
       set(KEY, 'gpu');
       location.reload();
     });

@@ -37,11 +37,13 @@
     await Promise.all([stats(), settings(), book()]);
   }
 
+  // A wrong key locks the console itself (call(), above). Anything else is the connection.
+  const failed = error => { if (error.message !== 'unauthorized') lock('Couldn’t reach the Worker.'); };
   login.addEventListener('submit', event => {
     event.preventDefault();
     key = $('key').value.trim();
     if (!API) { loginNote.textContent = 'No API configured.'; return; }
-    unlock().catch(error => { if (error.message !== 'unauthorized') { loginNote.textContent = 'Couldn’t reach the Worker.'; loginNote.classList.add('bad'); } });
+    unlock().catch(failed);
   });
   $('out').addEventListener('click', () => lock());
 
@@ -110,5 +112,5 @@
     return li;
   }
 
-  if (key && API) unlock().catch(() => lock());
+  if (key && API) unlock().catch(failed);
 })();

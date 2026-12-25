@@ -225,9 +225,13 @@ html:has(.command-palette[open]) { overflow: hidden; }
   .palette-trigger { width: 24px; }
   .palette-trigger::after { content: '⌘'; font: 400 12px/1 system-ui, sans-serif; }
 }
-@media (max-width: 380px) {
+/* Six links don't fit beside the name on a phone: they take their own row, and the palette button
+   stays up on the first one. */
+@media (max-width: 520px) {
   .chrome-nav { left: var(--gutter); top: 58px; gap: 5px; justify-content: space-between; }
+  .palette-trigger { position: absolute; right: 0; top: -36px; }
 }
+@media (max-width: 350px) { .chrome-nav a { font-size: 11px; } }
 @media (forced-colors: active) {
   .palette-option[aria-selected="true"] { outline: 1px solid Highlight; }
 }

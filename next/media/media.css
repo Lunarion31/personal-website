@@ -401,7 +401,7 @@ html.season-summer .np-cover::before {
 
 /* Wellp, by Princess HYPE, rebuilt in three.js (next/wellp/game.js). The island floats beside her
    credit on a glow of her sky that fades into the page; her sky orbs lie in the footer. */
-.wellp-body { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(16px, 4vw, 64px); align-items: center; }
+.wellp-body { touch-action: pan-y pinch-zoom; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(16px, 4vw, 64px); align-items: center; }
 .wellp-island {
   --sky-a: #fff0a5; --sky-b: #bf5124;
   position: relative; width: calc(100% + var(--gutter)); margin-right: calc(var(--gutter) * -1); aspect-ratio: 1.25; pointer-events: none;

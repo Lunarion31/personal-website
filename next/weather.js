@@ -77,13 +77,13 @@
   async function fetchLive() {
     try {
       const cached = JSON.parse(sessionStorage.getItem(CACHE) || 'null');
-      if (cached && Date.now() - cached.at < EVERY) { live = cached; return apply(); }
+      if (cached && Date.now() - cached.at < EVERY - 60000) { live = cached; return apply(); }
     } catch {}
     try {
       const r = await fetch(URL_, { signal: AbortSignal.timeout(8000) });
       if (!r.ok) throw Error();
       const { current: c } = await r.json();
-      live = { at: Date.now(), code: c.weather_code, night: c.is_day === 0, wind: c.wind_speed_10m * 1.609, temp: c.temperature_2m };
+      live = { at: Date.now(), code: c.weather_code, night: c.is_day === 0, wind: c.wind_speed_10m, temp: c.temperature_2m };
       try { sessionStorage.setItem(CACHE, JSON.stringify(live)); } catch {}
     } catch {
       if (!live) live = { at: Date.now(), code: 0, night: false, wind: 10, temp: null };   // can't reach it: fair weather
@@ -114,7 +114,7 @@
   const flash = document.createElement('div');
   flash.className = 'weather-flash';
   flash.setAttribute('aria-hidden', 'true');
-  let W = 0, H = 0, dpr = 1, drops = [], splashes = [], raf = 0, last = 0, nextFlash = 0;
+  let W = 0, H = 0, dpr = 1, drops = [], splashes = [], raf = 0, last = 0, nextFlash = 0, fallingSnow = false;
   const beds = [...document.querySelectorAll('[data-plants]')];
   const frameReady = window.makeFrameGate();
 
@@ -208,6 +208,9 @@
       return;
     }
     if (!canvas.isConnected) { document.body.append(canvas, flash); size(); }
+    // Rain and snow fall at different speeds, so a change of sky starts them over.
+    if (drops.length && fallingSnow !== snowing()) { drops = []; splashes = []; bits = []; rests = []; }
+    fallingSnow = snowing();
     while (drops.length < n) drops.push(spawn({}, false));
     drops.length = n;
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }

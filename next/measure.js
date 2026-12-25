@@ -51,13 +51,17 @@
   }
   addEventListener('pointerdown', start, true);
   addEventListener('pointermove', event => { if (from) draw(event.clientX, event.clientY); }, { passive: true });
-  addEventListener('pointerup', event => {
+  // Starting on a link or picture would begin the browser's own drag, which takes the pointer away.
+  addEventListener('dragstart', event => { if (from) event.preventDefault(); }, true);
+  addEventListener('pointercancel', end);
+  addEventListener('pointerup', end);
+  function end(event) {
     if (!from) return;
-    if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > 24) window.foundEgg?.('measure');
+    if (event.type === 'pointerup' && Math.hypot(event.clientX - from.x, event.clientY - from.y) > 24) window.foundEgg?.('measure');
     from = null;
     root.classList.remove('measuring');
     fade = setTimeout(() => { svg.classList.remove('on'); label.classList.remove('on'); }, 2600);
-  });
+  }
   // Scrolling would leave the drawing stuck to the screen; clear it.
   addEventListener('scroll', () => { if (!from && mounted) { svg.classList.remove('on'); label.classList.remove('on'); } }, { passive: true });
   // While Shift is down, the cursor turns to crosshairs so you know something's there.

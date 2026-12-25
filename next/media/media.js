@@ -167,16 +167,18 @@
   // A new song: the record slides back into its sleeve, the sleeve changes, and the new record
   // slides out. The same song (or the first load) just repaints.
   let shown = null;
-  let last = null;
+  let last = null, swapping = 0;
   function swap(track, force = false) {
     last = track;
     const key = track ? `${track.name}\n${track.artist}` : '';
     const changed = force || (shown !== null && key !== shown);
     shown = key;
+    if (swapping) return;   // mid-shuffle already: it paints whatever is newest when it lands
     if (!changed || matchMedia('(prefers-reduced-motion: reduce)').matches) return paint(track);
     np.classList.add('is-swapping');
-    setTimeout(() => {
-      paint(track);
+    swapping = setTimeout(() => {
+      swapping = 0;
+      paint(last);
       np.classList.remove('is-swapping');
       np.classList.add('is-new');
       setTimeout(() => np.classList.remove('is-new'), 1200);
@@ -185,7 +187,10 @@
 
   function paint(track) {
       np.classList.add('is-loaded');
-      if (!track) { stateText.textContent = 'Nothing played lately.'; np.classList.remove('is-playing'); return; }
+      if (!track) {
+        stateText.textContent = 'Nothing played lately.'; np.classList.remove('is-playing');
+        nowTrack = playback = null; showLyrics(false); paintTime(); return;
+      }
       np.classList.toggle('is-playing', !!track.nowPlaying);
       const when = Number.isSafeInteger(track.scrobbledAt) && track.scrobbledAt > 0 ? ` · ${ago(track.scrobbledAt)}` : '';
       stateText.textContent = track.nowPlaying ? 'Playing now' : `Last listened to${when}`;
@@ -533,19 +538,18 @@
 
   // Live updates: the Worker pushes the moment the Cider plugin reports a change (worker/live.mjs),
   // so skips and pauses show up right away. Polling above keeps running as the fallback.
-  let live = null, liveRetry = 1000, livePing = 0;
+  let live = null, liveRetry = 1000;
   function connectLive() {
     if (!api || live || document.hidden || !('WebSocket' in window)) return;
-    let ws;
+    let ws, ping = 0;
     try { ws = new WebSocket(api.replace(/^http/, 'ws') + '/api/listening/live'); } catch { return; }
     live = ws;
     ws.addEventListener('open', () => {
       liveRetry = 1000;
-      clearInterval(livePing);
-      livePing = setInterval(() => { try { ws.send('ping'); } catch {} }, 45000);
+      ping = setInterval(() => { try { ws.send('ping'); } catch {} }, 45000);
     });
     ws.addEventListener('message', e => {
-      if (e.data === 'pong') return;
+      if (e.data === 'pong' || live !== ws) return;
       try {
         const { track } = JSON.parse(e.data);
         if (track === undefined) return;
@@ -555,8 +559,9 @@
       } catch {}
     });
     ws.addEventListener('close', () => {
-      clearInterval(livePing);
-      if (live === ws) live = null;
+      clearInterval(ping);
+      if (live !== ws) return;   // closed by us, or already replaced
+      live = null;
       if (!document.hidden) setTimeout(connectLive, liveRetry);
       liveRetry = Math.min(60000, liveRetry * 2);
     });

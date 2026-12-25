@@ -209,6 +209,13 @@ async function start() {
     const w = document.createElement('div');
     w.className = 'legacy-wipe';
     document.body.append(w);
+    // Coming back restores the page as it was left: clear the wipe and screw it back in.
+    addEventListener('pageshow', e => {
+      if (!e.persisted) return;
+      w.remove();
+      Object.assign(loose, { turns: 0, anim: null, gone: false });
+      build();
+    }, { once: true });
     window.foundEgg?.('screw');
     const go = () => { location.href = '/legacy/'; };
     if (reduced) return go();

@@ -113,12 +113,16 @@ async function start() {
 
     const midR = (rows - 1) / 2, midC = (cols - 1) / 2;
     const fixed = new Map([[midR * cols + midC - 1, '4'], [midR * cols + midC, '0'], [midR * cols + midC + 1, '4']]);
-    // The exit: away from the centre row, the plant-covered sides and the screen edges.
-    const pool = [];
-    for (let r = 1; r < rows - 1; r++) for (let c = Math.ceil(cols * .3); c <= Math.floor(cols * .7); c++) {
-      if (Math.abs(r - midR) < 1.5) continue;
-      pool.push(r * cols + c);
+    // The exit has to be a tile you can see: in the open band across the middle, clear of the plants
+    // at the sides, the ceiling and the floor. Away from the 404 if there's room, else a row off it,
+    // else (a very short window) beside it.
+    const away = [], near = [];
+    for (let r = 0; r < rows; r++) for (let c = Math.ceil(cols * .3); c <= Math.floor(cols * .7); c++) {
+      const off = Math.abs(r - midR);
+      if (!off || off * rowPitch > H * .25 || off * rowPitch + th / 2 > H / 2) continue;
+      (off > 1 ? away : near).push(r * cols + c);
     }
+    const pool = away.length ? away : near.length ? near : [midR * cols + midC - 2, midR * cols + midC + 2];
     exit = pool[Math.floor(Math.random() * pool.length)];
 
     cells = [];
@@ -173,7 +177,8 @@ async function start() {
   document.body.prepend(canvas);
   build();
   let resizeT = 0;
-  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(build, 150); });
+  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (!leaving) build(); }, 150); });
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });   // Back would show the cleared wall, with no exit
   root.classList.add('wall-on');
 
   const frameReady = window.makeFrameGate();

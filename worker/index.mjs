@@ -99,20 +99,19 @@ export default {
     const path = new URL(request.url).pathname;
     // The publisher is authenticated with a separate secret, never a website API key.
     // Cider runs under different local origins across platforms; CORS grants no write access.
-    if(path==='/api/cider/publish'){
+    if(path==='/api/cider/publish'||path==='/api/cider/timing'){
       const origin=request.headers.get('Origin');
       const headers={'Access-Control-Allow-Origin':origin||'*','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Vary':'Origin','Cache-Control':'no-store'};
       if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
       if(request.method!=='POST')return new Response('Method not allowed',{status:405,headers});
-      const response=await publishCider({request,env});
+      // The plugin's lyric timing: numbers only, with the same publishing key.
+      const timing=path==='/api/cider/timing';
+      let response;
+      try{response=timing?await publishTiming({request,env}):await publishCider({request,env})}
+      catch{response=Response.json({error:'unavailable'},{status:503})}
       // Tell every open media page right away (live.mjs), without holding up the plugin.
-      if(response.ok&&env.MUSIC_SOURCE==='cider')ctx.waitUntil(ciderListening({env}).then(r=>r.ok?r.json():null).then(d=>d&&broadcast(env,d)).catch(()=>{}));
+      if(!timing&&response.ok&&env.MUSIC_SOURCE==='cider')ctx.waitUntil(ciderListening({env}).then(r=>r.ok?r.json():null).then(d=>d&&broadcast(env,d)).catch(()=>{}));
       const result=new Response(response.body,response);for(const [key,value] of Object.entries(headers))result.headers.set(key,value);return result;
-    }
-    // The Cider plugin's lyric timing (numbers only), with the same publishing key.
-    if(path==='/api/cider/timing'){
-      if(request.method!=='POST')return new Response('Method not allowed',{status:405});
-      return publishTiming({request,env});
     }
     // The computers' reporters post from a terminal too: token only, no browser origin.
     if(path==='/api/machines/publish'){
@@ -134,6 +133,9 @@ export default {
     };
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers});
     let response;
+    // Anything that throws still answers with the CORS headers below, so the page sees an error
+    // it can read instead of a blocked request.
+    try {
     if (path === '/api/listening' && request.method === 'GET') response = env.MUSIC_SOURCE==='cider'?await ciderListening({env}):await listening({env});
     else if (path === '/api/music-stats' && request.method === 'GET') response = env.MUSIC_SOURCE==='cider'?await ciderStats({env}):await musicStats({request, env, ctx});
     else if (path === '/api/steam-hours' && request.method === 'GET') response = await steamHours({request, env, ctx});
@@ -149,6 +151,10 @@ export default {
     else if (path === '/api/guestbook' && request.method === 'GET') response = await readGuestbook({env});
     else if (path === '/api/guestbook' && request.method === 'POST') response = await signGuestbook({request, env});
     else response = new Response('Not found', {status: 404});
+    } catch (error) {
+      console.error(path, error);
+      response = Response.json({error: 'unavailable'}, {status: 500, headers: {'Cache-Control': 'no-store'}});
+    }
     const result = new Response(response.body, response);
     for (const [name, value] of Object.entries(headers)) result.headers.set(name, value);
     return result;

@@ -51,6 +51,7 @@
     const kick = () => { if (!raf) raf = requestAnimationFrame(spring); };
     paint();
     cord.addEventListener('pointerdown', e => {
+      if (e.button) return;
       dragging = true; moved = false; sx = e.clientX; sy = e.clientY;
       cord.setPointerCapture(e.pointerId); kick();
     });
@@ -71,8 +72,10 @@
     };
     cord.addEventListener('pointerup', release);
     cord.addEventListener('pointercancel', () => { dragging = false; kick(); });
-    cord.addEventListener('click', () => {
-      if (fromPointer) { fromPointer = false; return; }
+    cord.addEventListener('click', e => {
+      const handled = fromPointer && e.detail;   // detail is 0 from the keyboard and the palette
+      fromPointer = false;
+      if (handled) return;
       setTheme(root.dataset.theme !== 'dark'); vel = 9; swayVel += (Math.random() - .5) * 2.4; kick(); // keyboard
     });
   }
@@ -91,7 +94,7 @@
       if (dragging || Math.abs(spin - base()) > .02 || base()) raf = requestAnimationFrame(step);
     };
     const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
-    record.addEventListener('pointerdown', e => { dragging = true; moved = false; last = angleOf(e); spin = 0; record.setPointerCapture(e.pointerId); kick(); });
+    record.addEventListener('pointerdown', e => { if (e.button) return; dragging = true; moved = false; last = angleOf(e); spin = 0; record.setPointerCapture(e.pointerId); kick(); });
     record.addEventListener('pointermove', e => {
       if (!dragging) return;
       const a = angleOf(e); let d = a - last; last = a;
@@ -102,20 +105,20 @@
     const up = () => { if (!dragging) return; dragging = false; fromPointer = true; if (!moved) spin += 24; kick(); };
     record.addEventListener('pointerup', up);
     record.addEventListener('pointercancel', up);
-    record.addEventListener('click', () => { if (fromPointer) { fromPointer = false; return; } spin += 24; kick(); });
+    record.addEventListener('click', e => { const handled = fromPointer && e.detail; fromPointer = false; if (handled) return; spin += 24; kick(); });
 
     // home.js tells us what's playing.
     addEventListener('listening', e => {
       const t = e.detail;
       playing = !!t?.nowPlaying;
       record.setAttribute('aria-label', playing ? 'Spin the record. Playing now.' : 'Spin the record');
-      if (t?.image) {
-        try {
-          const u = new URL(t.image);
-          if (u.protocol === 'https:' && (['lastfm.freetls.fastly.net', 'lastfm-img.freetls.fastly.net'].includes(u.hostname) || u.hostname.endsWith('.mzstatic.com')))
-            label.style.backgroundImage = `url("${u.href}")`;
-        } catch {}
-      }
+      let image = '';
+      try {
+        const u = new URL(t.image);
+        if (u.protocol === 'https:' && (['lastfm.freetls.fastly.net', 'lastfm-img.freetls.fastly.net'].includes(u.hostname) || u.hostname.endsWith('.mzstatic.com')))
+          image = `url("${u.href}")`;
+      } catch {}
+      label.style.backgroundImage = image;
       kick();
     });
   }

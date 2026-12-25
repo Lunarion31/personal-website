@@ -1,13 +1,13 @@
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 function cleanText(value,max=256){if(typeof value!=='string'||value.length>max)throw Error('Invalid text');return value.trim()}
+// Only Apple's artwork and links are kept. Anything else (a local file's cover, say) is left out,
+// rather than refusing the whole update.
 function publicURL(value,image=false){
-  if(!value)return '';
-  const url=new URL(value);
-  if(url.protocol!=='https:'||url.username||url.password||url.port)throw Error('Invalid URL');
-  if(image?!url.hostname.endsWith('.mzstatic.com'):url.hostname!=='music.apple.com')throw Error('Invalid host');
-  if(url.href.length>2048)throw Error('URL too long');
-  return url.href;
+  let url;try{url=new URL(value)}catch{return ''}
+  if(url.protocol!=='https:'||url.username||url.password||url.port)return '';
+  if(image?!url.hostname.endsWith('.mzstatic.com'):url.hostname!=='music.apple.com')return '';
+  return url.href.length>2048?'':url.href;
 }
 export function cleanTrack(value){
   if(value===null)return null;
@@ -40,11 +40,13 @@ export async function publishCider({request,env}){
   try{
     data=await boundedJSON(request);track=cleanTrack(data.track);
     if(typeof data.playing!=='boolean'||!Number.isFinite(data.position)||data.position<0||data.position>172800||!Array.isArray(data.plays)||data.plays.length>20)throw Error('Invalid update');
-    plays=data.plays.map(play=>{
-      const track=cleanTrack(play.track);
+    // A play that can't be counted is skipped. The plugin sends its waiting plays again until they're
+    // accepted, so refusing the update over one bad play would block every update after it.
+    plays=data.plays.flatMap(play=>{try{
+      const track=cleanTrack(play?.track);
       if(!track||!uuid.test(play.id)||!Number.isSafeInteger(play.startedAt)||play.startedAt>now+60||play.startedAt<now-7*86400||!Number.isFinite(play.listened)||play.listened<Math.min(track.duration/2,240)||play.listened>track.duration+10||track.duration<=30)throw Error('Invalid play');
-      return {...play,track};
-    });
+      return [{...play,track}];
+    }catch(error){console.warn('cider: skipped a play:',error.message);return []}});
   }catch{return json({error:'invalid_update'},400)}
   try{
     await env.VISITORS.batch([

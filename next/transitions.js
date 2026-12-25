@@ -49,7 +49,7 @@
       read.textContent = '→ ' + ({ '/': '01/05, Home', '/next/media/': '04/05, Media', '/next/hardware/': '05/05, Hardware', '/next/about/': '03/05, About' }[to] || 'next sheet');
       line.append(read);
       document.body.append(line);
-      e.viewTransition.finished.finally(() => line.remove());
+      e.viewTransition.finished.then(() => line.remove(), () => line.remove());
     }
     name(page(location.href), page(e.activation?.entry?.url || ''), e.viewTransition);
   });
@@ -57,7 +57,7 @@
   addEventListener('pagereveal', e => {
     if (!e.viewTransition) { settle(); return; }
     e.viewTransition.finished.then(settle, settle);
-    const from = navigation?.activation?.from?.url;
+    const from = window.navigation?.activation?.from?.url || document.referrer;
     name(page(location.href), page(from || ''), e.viewTransition, true);
   });
 })();

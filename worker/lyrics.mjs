@@ -47,8 +47,11 @@ export async function lyrics({request, env, ctx}) {
       const loose = new URL('https://lrclib.net/api/search');
       loose.search = new URLSearchParams({artist_name: artist, track_name: track});
       r = await fetch(loose, {headers: {'User-Agent': 'lunarion-widgets (personal now-playing card)'}, signal: AbortSignal.timeout(8000)});
-      if (r.ok) { const list = await r.json(); r = {ok: true, json: async () => list.find(x => x.syncedLyrics && (!duration || Math.abs(x.duration - duration) < 4)) || {}}; }
+      if (!r.ok) throw Error('LRCLIB unavailable');
+      { const list = await r.json(); r = {ok: true, json: async () => list.find(x => x.syncedLyrics && (!duration || Math.abs(x.duration - duration) < 4)) || {}}; }
     }
+    // Only "no such song" is worth remembering for a week, not LRCLIB being down or busy.
+    if (!r.ok && r.status !== 404) throw Error('LRCLIB unavailable');
     if (r.ok) { const d = await r.json(); if (!d.instrumental) lines = parseLrc(d.syncedLyrics); }
   } catch {
     return Response.json({lines: []}, {headers: {'Cache-Control': 'no-store'}});

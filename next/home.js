@@ -119,11 +119,19 @@
     if (root.classList.contains('pre')) lenis.stop();
     for (const a of document.querySelectorAll('a[href^="#"]')) {
       a.addEventListener('click', e => {
+        if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;   // new tab, new window
         const target = document.querySelector(a.getAttribute('href'));
         if (!target) return;
         e.preventDefault();
+        if (root.matches('.pre, .forming')) return;   // the landing has its own skip (creation.js)
         lenis.scrollTo(target, { offset: 0, duration: 1.4 });
         history.replaceState(null, '', a.getAttribute('href'));
+        // From the keyboard, focus has to follow the jump, or the next Tab goes back to the top.
+        if (e.detail === 0 && !target.contains(document.activeElement)) {
+          const heading = target.querySelector('h1, h2') || target;
+          if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+          heading.focus({ preventScroll: true });
+        }
       });
     }
   }
@@ -220,20 +228,22 @@
     state.textContent = track.nowPlaying ? 'Listening now' : 'Last played';
     title.textContent = `${track.name}, ${track.artist}`;
     el.classList.toggle('is-playing', !!track.nowPlaying);
+    let image = '';   // no artwork: clear the last song's
     try {
       const u = new URL(track.image);
-      if (u.protocol === 'https:' && (u.hostname.endsWith('.mzstatic.com') || u.hostname.endsWith('fastly.net'))) art.style.backgroundImage = `url("${u.href}")`;
+      if (u.protocol === 'https:' && (u.hostname.endsWith('.mzstatic.com') || u.hostname.endsWith('fastly.net'))) image = `url("${u.href}")`;
     } catch {}
+    art.style.backgroundImage = image;
   }
   // Re-checked every 30 s (and when the tab returns) so a page left open follows the music.
-  let shown = null;
+  let shown = null, playing = null;
   const check = () => fetch(api + '/api/listening', { cache: 'no-store', signal: AbortSignal.timeout(8000) })
     .then(r => r.ok ? r.json() : Promise.reject())
     .then(({ track }) => {
       const key = track?.name ? `${track.name}\n${track.artist}` : '';
       const changed = shown !== null && key !== shown;
-      if (shown !== null && !changed) { if (track) document.getElementById('media-band')?.classList.toggle('is-playing', !!track.nowPlaying); return; }
-      shown = key;
+      if (shown !== null && !changed && playing === !!track?.nowPlaying) return;
+      shown = key; playing = !!track?.nowPlaying;
       dispatchEvent(new CustomEvent('listening', { detail: track || null }));
       if (!track?.name) return;
       const el = document.getElementById('media-band');

@@ -30,7 +30,7 @@ async function commitMessage(sha, env) {
   if (!r.ok) return null;
   const message = (await r.json()).commit?.message || '';
   // Strip trailers the model doesn't need (co-authors, sign-offs).
-  return message.replace(/^(Co-Authored-By|Signed-off-by):.*$/gim, '').trim().slice(0, 2000);
+  return message.replace(/^(Co-Authored-By|Signed-off-by):.*$/gim, '').trim();
 }
 
 async function translate(message, env) {
@@ -61,7 +61,9 @@ export async function changelogLines({request, env, ctx}) {
   if (!Array.isArray(shas) || shas.length > 60 || !shas.every(s => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s))) return json({error: 'invalid'}, 400);
   const lines = {};
   if (!shas.length) return json({lines});
-  const stored = await env.VISITORS.prepare(`SELECT sha, line FROM changelog WHERE sha IN (${shas.map(() => '?').join(',')})`).bind(...shas).all();
+  let stored;
+  try { stored = await env.VISITORS.prepare(`SELECT sha, line FROM changelog WHERE sha IN (${shas.map(() => '?').join(',')})`).bind(...shas).all(); }
+  catch { return json({error: 'unavailable'}, 503); }
   for (const row of stored.results) lines[row.sha] = row.line;
   const missing = shas.filter(s => !(s in lines));
   if (missing.length) {
@@ -71,7 +73,7 @@ export async function changelogLines({request, env, ctx}) {
         if (message === null) continue;
         const trailer = message.match(/^Changelog:[ \t]*(.+)$/mi)?.[1].trim();
         if (trailer === undefined && !env.OPENROUTER_KEY) continue;
-        const line = trailer !== undefined ? (/^skip$/i.test(trailer) ? '' : trailer) : await translate(message, env);
+        const line = trailer !== undefined ? (/^skip$/i.test(trailer) ? '' : trailer) : await translate(message.slice(0, 2000), env);
         if (line === null) continue;
         lines[sha] = line;
         await env.VISITORS.prepare('INSERT INTO changelog (sha, line, made_at) VALUES (?, ?, ?) ON CONFLICT(sha) DO NOTHING').bind(sha, line, Math.floor(Date.now() / 1000)).run();

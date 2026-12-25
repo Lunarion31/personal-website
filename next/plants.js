@@ -270,7 +270,9 @@ function usedModels(plans) {
 async function loadModels(plans) {
   const models = new Map();
   await Promise.all([...usedModels(plans)].map(async index => {
-    if (!modelLoads.has(index)) modelLoads.set(index, loadModel(index).catch(error => {
+    // One dropped file would leave the whole page bare, so each model gets a second try.
+    const again = () => new Promise(r => setTimeout(r, 800)).then(() => loadModel(index));
+    if (!modelLoads.has(index)) modelLoads.set(index, loadModel(index).catch(again).catch(error => {
       modelLoads.delete(index);
       throw error;
     }));
@@ -612,6 +614,9 @@ async function grow(beds, front, assets) {
   }
   // Summer (?season=summer): a low sun in the hero's sky, and on the footer's beach a beach chair
   // (silla de playa, Fab) and a beach ball (Fab) you can kick.
+  // The props, orbs and beach ball are drawn on a canvas that lets clicks through, so their presses
+  // are caught on the window. A press on something above them (a link, the header, the palette) isn't theirs.
+  const covered = e => !!e.target.closest?.('a, button, input, textarea, select, label, dialog, [role="dialog"], .chrome');
   const coastEl = !front && coast ? document.querySelector('[data-coast]') : null;
   let coastParts = null;
   if (coastEl) {
@@ -643,14 +648,14 @@ async function grow(beds, front, assets) {
     // The ball can be kicked: press on it and it hops away from the pointer, bounces on the sand
     // and off the footer's ends, and rolls to a stop.
     addEventListener('pointerdown', e => {
-      const P = coastParts; if (!P || !P.ballAt) return;
+      const P = coastParts; if (!P || !P.ballAt || covered(e)) return;
       const [bx, by, br] = P.ballAt;
       if (Math.hypot(e.clientX - bx, e.clientY - by) > br * 1.3) return;
       const dir = e.clientX < bx ? 1 : -1;
       P.vx = dir * (420 + Math.random() * 160);   // px/s, replacing whatever it had: a kick, not a push
       P.vy = 380 + Math.random() * 100;   // a proper hop
       wake(true);
-    });
+    }, { signal });
   }
   function placeCoast() {
     const P = coastParts; if (!P) return;
@@ -742,20 +747,20 @@ async function grow(beds, front, assets) {
       return e.clientX > x - w / 2 && e.clientX < x + w / 2 && e.clientY > y0 - h && e.clientY < y0;
     });
     addEventListener('pointerdown', e => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || covered(e)) return;
       const P = propAt(e); if (!P) return;
       e.preventDefault();
       held = { P, t: performance.now(), dx: P.at[0] - e.clientX, dy: P.at[1] - e.clientY, px: e.clientX, py: e.clientY, pt: performance.now(), vx: 0, vy: 0, moved: 0 };
       document.documentElement.style.cursor = 'grabbing'; wake(true);
-    });
+    }, { signal });
     addEventListener('pointermove', e => {
-      if (!held) { const on = !!propAt(e); if (on !== !!propAt.hover) document.documentElement.style.cursor = on ? 'grab' : ''; propAt.hover = on; return; }
+      if (!held) { const on = !covered(e) && !!propAt(e); if (on !== !!propAt.hover) document.documentElement.style.cursor = on ? 'grab' : ''; propAt.hover = on; return; }
       const now = performance.now(), dt = Math.max(.008, (now - held.pt) / 1000);
       held.vx = held.vx * .5 + (e.clientX - held.px) / dt * .5; held.vy = held.vy * .5 + (e.clientY - held.py) / dt * .5;
       held.moved += Math.abs(e.clientX - held.px) + Math.abs(e.clientY - held.py);
       held.px = e.clientX; held.py = e.clientY; held.pt = now;
       const P = held.P; P.dragX = e.clientX + held.dx; P.dragY = e.clientY + held.dy; P.vy = 0; P.vx = 0; wake(true);
-    });
+    }, { signal });
     addEventListener('pointerup', e => {
       if (!held) return;
       const { P } = held, click = held.moved < 6 && performance.now() - held.t < 400;
@@ -770,7 +775,14 @@ async function grow(beds, front, assets) {
         P.vx = held.vx * k; P.vy = -held.vy * k;
       }
       P.dragX = P.dragY = undefined; held = null; wake(true);
-    });
+    }, { signal });
+    // The browser took the touch over (a scroll, say): it just drops.
+    addEventListener('pointercancel', () => {
+      if (!held) return;
+      document.documentElement.style.cursor = '';
+      held.P.vx = held.P.vy = 0; held.P.dragX = held.P.dragY = undefined; held = null; wake(true);
+    }, { signal });
+    signal.addEventListener('abort', () => { held = null; document.documentElement.style.cursor = ''; });
   }
   // Wellp's sky orbs (Princess HYPE's game): Unity's sphere with her SimpleUnlitGradient shader,
   // lerp(_TopColor, _BottomColor, uv.y), unlit. They lie on the bed marked data-wellp-orbs. Grab one
@@ -801,19 +813,19 @@ async function grow(beds, front, assets) {
     const ORB = () => 54 * Math.min(1, Math.max(.7, innerWidth / 1400));   // diameter, px
     const hit = e => { const r = orbBed.getBoundingClientRect(), d = ORB(); return orbs.find(o => o.at && Math.hypot(e.clientX - o.at[0], e.clientY - o.at[1]) < d * .6) && orbs.filter(o => o.at).sort((a, b) => Math.hypot(e.clientX - a.at[0], e.clientY - a.at[1]) - Math.hypot(e.clientX - b.at[0], e.clientY - b.at[1]))[0]; };
     addEventListener('pointerdown', e => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || covered(e)) return;
       const o = hit(e); if (!o) return;
       e.preventDefault();
       orbHeld = { o, t: performance.now(), sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, pt: performance.now(), vx: 0, vy: 0, moved: 0 };
       document.documentElement.classList.add('orb-holding'); wake(true);
-    });
+    }, { signal });
     addEventListener('pointermove', e => {
-      if (!orbHeld) { document.documentElement.classList.toggle('orb-hover', !!hit(e)); return; }
+      if (!orbHeld) { document.documentElement.classList.toggle('orb-hover', !covered(e) && !!hit(e)); return; }
       const H0 = orbHeld, now = performance.now(), dt = Math.max(.008, (now - H0.pt) / 1000);
       H0.vx = H0.vx * .5 + (e.clientX - H0.px) / dt * .5; H0.vy = H0.vy * .5 + (e.clientY - H0.py) / dt * .5;
       H0.moved += Math.abs(e.clientX - H0.px) + Math.abs(e.clientY - H0.py);
       H0.px = e.clientX; H0.py = e.clientY; H0.pt = now; wake(true);
-    });
+    }, { signal });
     addEventListener('pointerup', () => {
       const H0 = orbHeld; if (!H0) return;
       orbHeld = null; document.documentElement.classList.remove('orb-holding');
@@ -826,7 +838,12 @@ async function grow(beds, front, assets) {
         o.vx = H0.vx * k; o.vy = -H0.vy * k;
       }
       wake(true);
-    });
+    }, { signal });
+    addEventListener('pointercancel', () => {
+      if (!orbHeld) return;
+      orbHeld = null; document.documentElement.classList.remove('orb-holding'); wake(true);
+    }, { signal });
+    signal.addEventListener('abort', () => { orbHeld = null; document.documentElement.classList.remove('orb-holding', 'orb-hover'); });
   }
   function placeOrbs() {
     if (!orbs.length) return;
@@ -1543,16 +1560,21 @@ async function grow(beds, front, assets) {
   const plan = planBeds(beds);
   const missing = [...usedModels([plan])].some(index => !models.has(index));
   plant(plan, missing ? await loadModels([plan]) : models);
-  let resizeT = 0, resizeVersion = 0;
+  const bedWidths = () => innerWidth + ':' + beds.map(el => Math.round(el.getBoundingClientRect().width)).join();
+  let resizeT = 0, resizeVersion = 0, plantedAt = bedWidths();
   function resize() {
     const version = ++resizeVersion;
     clearTimeout(resizeT);
     resizeT = setTimeout(async () => {
+      // Only the height changed (a phone's address bar sliding away): the beds are as wide as they
+      // were, so the same plants stay and only the canvas is refitted.
+      const widths = bedWidths();
+      if (widths === plantedAt) { size(); holes(); wake(true); return; }
       const plan = planBeds(beds);
       try {
         const loaded = await loadModels([plan]);
         if (optedOut || version !== resizeVersion) return;
-        size(); plant(plan, loaded); holes(); wake(true);
+        plantedAt = widths; size(); plant(plan, loaded); holes(); wake(true);
       } catch (error) { console.warn('plants:', error); }
     }, 200);
   }

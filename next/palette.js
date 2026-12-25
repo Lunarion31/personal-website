@@ -160,6 +160,7 @@
     }
 
     const target = document.getElementById(href.slice(1));
+    if (!target) { location.assign('/' + href); return; }   // not on this page: it's on the home page
     const heading = target.querySelector('h1, h2') || target;
     if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
@@ -222,7 +223,7 @@
         {
           label: 'Sign the guestbook', keywords: 'guestbook write note hello',
           run: () => {
-            if (onMedia) return navigate('/#guestbook');
+            if (!document.getElementById('guestbook')) return navigate('/#guestbook');
             navigate('#guestbook');
             setTimeout(() => document.querySelector('#guestbook input[name="name"]')?.focus({ preventScroll: true }), 1500);
           },
@@ -608,7 +609,7 @@
     if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.shiftKey) return;
     if (root.matches('.pre, .forming')) return;
     const modifier = event.metaKey || event.ctrlKey;
-    const shortcutPressed = modifier && event.key.toLowerCase() === 'k';
+    const shortcutPressed = modifier && event.key?.toLowerCase() === 'k';
     if (monitorOpen && !shortcutPressed) return;
     const editable = event.target.isContentEditable || event.target.closest?.('input, textarea, select, [role="textbox"]');
     if (!shortcutPressed && (modifier || event.key !== '/' || editable)) return;
@@ -623,7 +624,7 @@
 {
   let typed = '';
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.key?.length !== 1) return;   // autofill sends keydowns with no key
     if (e.target.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]')) return;
     typed = (typed + e.key.toLowerCase()).slice(-5);
     if (typed !== 'whale') return;
@@ -632,5 +633,7 @@
     document.body.append(fade);
     requestAnimationFrame(() => { fade.style.opacity = '1'; });
     setTimeout(() => { location.href = '/whale/'; }, 650);
+    // Coming back restores this page as it was left, so take the black away again.
+    addEventListener('pageshow', (p) => { if (p.persisted) fade.remove(); }, { once: true });
   });
 }

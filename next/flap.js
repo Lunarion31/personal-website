@@ -205,12 +205,15 @@
   board.addEventListener('blur', () => { clearTimeout(caretTimer); board.classList.remove('takes-typing'); });
 
   // rain, snow, fog, storm: a passing shower of it (weather.js), for half a minute.
+  let shower = null;   // { before, word, timer }: the one passing now
   function weatherFor(word) {
     const w = window.siteWeather;
     if (!w) return false;
-    const before = w.mode;
+    // A second word while the first is still raining: go back to the weather before both.
+    const before = shower && w.mode === shower.word ? shower.before : w.mode;
+    clearTimeout(shower?.timer);
     w.set(word, false);
-    setTimeout(() => { if (w.mode === word) w.set(before, false); }, 30000);
+    shower = { before, word, timer: setTimeout(() => { shower = null; if (w.mode === word) w.set(before, false); }, 30000) };
     return true;
   }
   const SPECIAL = {
