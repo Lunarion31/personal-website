@@ -1,8 +1,8 @@
 // Greenery: Poly Haven CC0 scans (fern, calathea, anthurium, sorrel, a weed, periwinkle vines,
 // celandine and wildflowers) growing in "beds" pinned to
 // page elements. Mark an element with data-plants:
-//   data-plants="band"     a strip of plants growing up from just above its top edge,
-//                          thick at the two ends and thinner across the middle (section headers)
+//   data-plants="band"     a strip of plants growing up from just above its top edge, a big grove
+//                          at one end and smaller ones along it (section headers)
 //   data-plants="corners"  two clumps at its bottom corners (the hero)
 //   data-plants="ceiling"  clumps hanging down from its top edge in the two top corners (the hero)
 //   data-plants-avoid=".a, .b"  fixed elements (the header) the leaves fade out around, so text stays readable
@@ -14,8 +14,9 @@
 //   data-plants-layer="front"  draw this bed on a second canvas above the page content, for
 //                          beds inside opaque areas like the footer
 //   (MODELS: size scales a small species up; front keeps it ahead of the taller leaves so it isn't buried)
-//   data-plants-fill=".85" fill in a band's thin middle (0..1), and plant it closer together;
-//                          on corners and ceiling beds it spreads the clumps across the whole width
+//   planBeds arranges every bed; PLANTING is what grows in each season.
+//   data-plants-fill=".85" plant a band closer together (0..1); on corners and ceiling beds it
+//                          carries the planting across the whole width
 //   data-plants-h="180"    how tall the bed grows, in px (optional)
 //   data-plants-sink="30"  push the roots down past the edge, so an opaque element hides them
 // Fixed WebGPU layers follow their beds as you scroll.
@@ -32,41 +33,36 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { film } from 'three/addons/tsl/display/FilmNode.js';
 
 const BASE = '/assets/plants/';
-const MODELS = [                       // weight = how often it's picked; hang = the same, for beds that hang
-  { id: 'fern_02', weight: 14, hang: 8 },
-  { id: 'calathea_orbifolia_01', weight: 9, hang: 4 },
-  { id: 'anthurium_botany_01', weight: 5, hang: 2 },
-  { id: 'shrub_sorrel_01', weight: 5, hang: 0 },
-  { id: 'weed_plant_02', weight: 3, hang: 1 },
-  { id: 'periwinkle_plant', weight: 2, hang: 0 },
-  { id: 'flower_gazania', weight: 0, hang: 12, size: .3 },   // orange daisies hanging from the ceilings (its models are ~1.5 m tall)
-  { id: 'flower_hydrangea', weight: 0, hang: 5, size: 1.8, maps: ['diff', 'diff2'] },   // blue and purple lacecap hydrangea sprigs among them (ffish.asia CC0 scan, textured)
-  { id: 'flower_hydrangea_big', weight: 0, hang: 4, size: 1.9, maps: ['diff'] },   // and mophead hydrangea, H. macrophylla (ffish.asia CC0 scan, textured)
-  { id: 'celandine_01', weight: 3, hang: 0, size: 1.5, front: true },        // small yellow star flowers (trial)
-  { id: 'flower_ursinia', weight: 6, hang: 0 },
-  { id: 'flower_empodium', weight: 6, hang: 0 },
-  { id: 'tree_fir', weight: 0, hang: 0, snowy: true },   // December only: nine firs (LOLIPOP's "Fir trees pack" on Fab), needles and a flat bark strip baked into one atlas
-  { id: 'snow_pile', weight: 0, hang: 0, maps: [], frost: false, tone: .78 },   // December only: two snow piles (Quixel Megascans scans on Fab), dimmed to stay out of the glow pass
-  { id: 'snow_bank', weight: 0, hang: 0, maps: [], frost: false, tone: .78 },   // December only: a long snow embankment with rocks (Quixel Megascans scan on Fab), laid end to end along the bands
-  { id: 'poinsettia', weight: 0, hang: 0 },   // December only: red poinsettias ("Poinsettia" by Lassi Kaukonen, CC BY, Sketchfab) at the ends of the beds, where the hydrangeas go the rest of the year
-  { id: 'moss_01', weight: 0, hang: 0, size: 2.4, front: true },   // moss cushions (Poly Haven CC0 strands, scattered by the old scripts/build-moss.py); unused in December now
-  { id: 'fir_bough', weight: 0, hang: 0, back: true },   // December only: three clumps of fir sprigs hanging from the hero's ceiling, cards cut from LOLIPOP's 4K branch atlas (the firs' own)
-  { id: 'holly_hang', weight: 0, hang: 0 },
-  { id: 'flower_daffodil', weight: 0, hang: 0 },      // spring only: rush daffodils (Quixel Megascans on Fab)
-  { id: 'flower_poppy', weight: 0, hang: 0, size: .8 },   // spring only: field poppies (Quixel Megascans on Fab)
-  { id: 'flower_lily_valley', weight: 0, hang: 0 },   // spring only: lily of the valley (Quixel Megascans on Fab)
-  { id: 'flower_azalea', weight: 0, hang: 0, maps: [] },        // spring only: an azalea sprig hanging from the ceilings (Fab)
-  { id: 'snail_vine', weight: 0, hang: 0, maps: [] },           // spring only: snail vine trailing from the ceilings (Fab)
-  { id: 'cherry_branch', weight: 0, hang: 0, size: 1.2, maps: ['diff'] },   // spring only: Yoshino cherry branches in blossom (Fab; untextured, so a two-tone swatch), stood upright at 0.45 m
-  { id: 'palm_tree', weight: 0, hang: 0, size: 1.05 },     // summer only: a fan palm (Fab), bark and fronds packed into one atlas
-  { id: 'beach_rocks', weight: 0, hang: 0, size: .32, maps: [], frost: false, tone: .8 },   // summer only: a scanned cluster of shore rocks (Fab)
-  { id: 'beach_sand', weight: 0, hang: 0, size: .22, maps: [], frost: false, tone: .4 },    // summer only: a scanned sand drift (Fab), laid along the bands like December's snow bank   // December only: three holly sprigs hanging from the ceilings (floraZia's CC0 Ilex twigs wearing Zacxophone's scanned holly leaf), one atlas
+const MODELS = [                       // what goes where is in PLANTING, below
+  { id: 'fern_02' },
+  { id: 'calathea_orbifolia_01' },
+  { id: 'anthurium_botany_01' },
+  { id: 'shrub_sorrel_01' },
+  { id: 'weed_plant_02' },
+  { id: 'periwinkle_plant' },
+  { id: 'flower_gazania', size: .3 },   // orange daisies hanging from the ceilings (its models are ~1.5 m tall)
+  { id: 'flower_hydrangea', size: 1.8, maps: ['diff', 'diff2'] },   // blue and purple lacecap hydrangea sprigs among them (ffish.asia CC0 scan, textured)
+  { id: 'flower_hydrangea_big', size: 1.9, maps: ['diff'] },   // and mophead hydrangea, H. macrophylla (ffish.asia CC0 scan, textured)
+  { id: 'celandine_01', size: 1.5, front: true },        // small yellow star flowers (trial)
+  { id: 'flower_ursinia' },
+  { id: 'flower_empodium' },
+  { id: 'tree_fir', snowy: true },   // December only: nine firs (LOLIPOP's "Fir trees pack" on Fab), needles and a flat bark strip baked into one atlas
+  { id: 'snow_pile', maps: [], frost: false, tone: .78 },   // December only: two snow piles (Quixel Megascans scans on Fab), dimmed to stay out of the glow pass
+  { id: 'snow_bank', maps: [], frost: false, tone: .78 },   // December only: a long snow embankment with rocks (Quixel Megascans scan on Fab), laid end to end along the bands
+  { id: 'poinsettia' },   // December only: red poinsettias ("Poinsettia" by Lassi Kaukonen, CC BY, Sketchfab) at the ends of the beds, where the hydrangeas go the rest of the year
+  { id: 'moss_01', size: 2.4, front: true },   // moss cushions (Poly Haven CC0 strands, scattered by the old scripts/build-moss.py); unused in December now
+  { id: 'fir_bough', back: true },   // December only: three clumps of fir sprigs hanging from the hero's ceiling, cards cut from LOLIPOP's 4K branch atlas (the firs' own)
+  { id: 'holly_hang' },
+  { id: 'flower_daffodil' },      // spring only: rush daffodils (Quixel Megascans on Fab)
+  { id: 'flower_poppy', size: .8 },   // spring only: field poppies (Quixel Megascans on Fab)
+  { id: 'flower_lily_valley' },   // spring only: lily of the valley (Quixel Megascans on Fab)
+  { id: 'flower_azalea', maps: [] },        // spring only: an azalea sprig hanging from the ceilings (Fab)
+  { id: 'snail_vine', maps: [] },           // spring only: snail vine trailing from the ceilings (Fab)
+  { id: 'cherry_branch', size: 1.2, maps: ['diff'] },   // spring only: Yoshino cherry branches in blossom (Fab; untextured, so a two-tone swatch), stood upright at 0.45 m
+  { id: 'palm_tree', size: 1.05 },     // summer only: a fan palm (Fab), bark and fronds packed into one atlas
+  { id: 'beach_rocks', size: .32, maps: [], frost: false, tone: .8 },   // summer only: a scanned cluster of shore rocks (Fab)
+  { id: 'beach_sand', size: .22, maps: [], frost: false, tone: .4 },    // summer only: a scanned sand drift (Fab), laid along the bands like December's snow bank   // December only: three holly sprigs hanging from the ceilings (floraZia's CC0 Ilex twigs wearing Zacxophone's scanned holly leaf), one atlas
 ];
-// The bed under the split-flap board is packed dense, so it only draws from the cheapest models
-// (each 3k-6k triangles; periwinkle is 34k and anthurium 67k), with its own weights. Under the
-// letters it skips the fern, which grows tall enough to cover them.
-const LIGHT = { fern_02: 5, shrub_sorrel_01: 2, flower_empodium: 10 };
-const LOW = { shrub_sorrel_01: 2, flower_empodium: 10 };   // sorrel is ~5 cm: ground cover only
 const CUTOUT = new Set(['moss_01', 'celandine_01', 'flower_gazania', 'tree_fir', 'fir_bough', 'palm_tree', 'flower_daffodil', 'flower_poppy', 'flower_lily_valley', 'snail_vine']);   // leaf cards whose diffuse carries an alpha cut-out (PNG)
 const HYDRANGEAS = ['flower_hydrangea', 'flower_hydrangea_big'].map(id => MODELS.findIndex(m => m.id === id));
 const PINE = MODELS.findIndex(m => m.id === 'tree_fir');
@@ -79,20 +75,31 @@ const PALM = MODELS.findIndex(m => m.id === 'palm_tree');
 const CHERRY = MODELS.findIndex(m => m.id === 'cherry_branch');
 const ROCKS = MODELS.findIndex(m => m.id === 'beach_rocks');
 const SAND = MODELS.findIndex(m => m.id === 'beach_sand');
-// December swaps the tropical mix for a snowy forest floor: ferns, wood sorrel and celandine under
-// the firs; holly and fir boughs (a poinsettia tucked in each end) from the hero's ceiling. [ground weight, hanging weight].
-// The bed under the board gets its own low and light sets, as usual.
-const FOREST = { fern_02: [1, 0], holly_hang: [0, 6], fir_bough: [0, 6], shrub_sorrel_01: [5, 0], celandine_01: [3, 0] };   // no ground moss: the snow covers the floor, and the room goes to trees
-const FOREST_CEILING = { fern_02: 8, moss_01: 6 };   // every ceiling but the hero's keeps its ferns and trailing moss
-const FOREST_LIGHT = { fern_02: 4, shrub_sorrel_01: 6 };
-const FOREST_LOW = { shrub_sorrel_01: 4 };
-// Spring (?season=spring, experimental): a meadow after the rain. Daffodils, poppies and lily of the
-// valley on the ground; cherry blossom, azalea and snail vine from the ceilings. [ground, hanging].
 const meadow = window.season === 'spring';
-const MEADOW = { flower_daffodil: [6, 0], flower_poppy: [5, 0], flower_lily_valley: [4, 0], celandine_01: [3, 0], fern_02: [2, 2], shrub_sorrel_01: [2, 0],
-  cherry_branch: [0, 10], flower_azalea: [0, 3], snail_vine: [0, 3], flower_gazania: [0, 1] };
-const MEADOW_LIGHT = { flower_lily_valley: 4, flower_daffodil: 3, shrub_sorrel_01: 3 };
-const MEADOW_LOW = { shrub_sorrel_01: 4, flower_lily_valley: 1 };
+// What each season plants, by its place in the bed. Beds are planted like a border: `back` is the
+// tall row behind (December and summer stand trees there instead), `middle` the ferns and flowers,
+// `front` the low edging. `hang` is for ceilings (`heroHang`, the hero's own). The board's bed is
+// packed dense, so it draws from the cheapest models (3k-6k triangles; anthurium is 67k): `board`
+// beside the letters, `word` under them, where a fern would cover them. Numbers are how often each is picked.
+const PLANTING = window.december ? {
+  middle: { fern_02: 1 },
+  front: { shrub_sorrel_01: 5, celandine_01: 3 },   // no ground moss: the snow covers the floor, and the room goes to trees
+  heroHang: { holly_hang: 1, fir_bough: 1 },
+  hang: { fern_02: 8, moss_01: 6 },
+  board: { fern_02: 4, shrub_sorrel_01: 6 }, word: { shrub_sorrel_01: 4 },
+} : meadow ? {   // a meadow after the rain
+  back: { flower_poppy: 5, flower_daffodil: 3, fern_02: 3 },
+  middle: { flower_daffodil: 5, flower_lily_valley: 4, flower_poppy: 2, fern_02: 1 },
+  front: { celandine_01: 3, shrub_sorrel_01: 3, flower_lily_valley: 1 },
+  hang: { cherry_branch: 10, flower_azalea: 3, snail_vine: 3, flower_gazania: 1, fern_02: 2 },
+  board: { flower_lily_valley: 4, flower_daffodil: 3, shrub_sorrel_01: 3 }, word: { shrub_sorrel_01: 4, flower_lily_valley: 1 },
+} : {
+  back: { fern_02: 6, calathea_orbifolia_01: 5, anthurium_botany_01: 2 },
+  middle: { fern_02: 5, calathea_orbifolia_01: 3, flower_ursinia: 3, flower_empodium: 4, periwinkle_plant: 1 },
+  front: { shrub_sorrel_01: 5, flower_empodium: 3, weed_plant_02: 3, celandine_01: 3, flower_ursinia: 2 },
+  hang: { fern_02: 8, calathea_orbifolia_01: 4, anthurium_botany_01: 2, weed_plant_02: 1, flower_gazania: 12, flower_hydrangea: 5, flower_hydrangea_big: 4 },
+  board: { fern_02: 5, shrub_sorrel_01: 2, flower_empodium: 10 }, word: { shrub_sorrel_01: 2, flower_empodium: 10 },
+};
 const REF = .4;                        // a 0.4 m plant fills the bed's full height
 
 const root = document.documentElement;
@@ -311,102 +318,243 @@ async function loadModel(index) {
   }
 }
 
-function planBeds(beds) {
-  const picks = [];
-  const forest = !!window.december;
-  const weightOf = (m, hang, light) => light ? light[m.id] || 0
-    : forest ? FOREST[m.id]?.[hang ? 1 : 0] || 0
-    : meadow ? MEADOW[m.id]?.[hang ? 1 : 0] || 0
-    : hang ? m.hang : m.weight;
+function bedHeight(el, r = el.getBoundingClientRect()) {
+  const kind = el.dataset.plants;
+  return Number(el.dataset.plantsH) || (kind === 'corners' ? 280 : kind === 'floor' ? r.height * .36 : kind === 'cover' ? r.height * 1.25 : kind === 'creep' ? r.height * .7 : 170);
+}
 
+// Arranges every bed. Nothing is scattered: each bed gets a few groves, one of them clearly the
+// biggest, with the ground falling away between them. A grove is a tall plant with shorter ones at
+// its shoulders and the bed's flowers gathered at its foot. Plants of a kind grow in drifts, the
+// tall ones stay behind the low ones, and the tall ones keep clear of whatever is written above.
+function planBeds(beds) {
+  const picks = [], forest = !!window.december;
   let seed = 7;
   const rand = (a = 0, b = 1) => a + (((seed = (seed * 16807) % 2147483647) - 1) / 2147483646) * (b - a);
-  const pick = (hang = false, light = null) => {
-    let w = rand(0, MODELS.reduce((a, m) => a + weightOf(m, hang, light), 0)), mi = 0;
-    while (w > weightOf(MODELS[mi], hang, light)) w -= weightOf(MODELS[mi++], hang, light);
-    const variant = rand();
-    // In the board's bed, the flowers stand half again as tall, up where the periwinkles were.
-    const grow = light && MODELS[mi].id === 'flower_empodium' ? 1.5 : 1;
-    return plant => picks.push({ model: mi, variant, plant: grow === 1 ? plant : { ...plant, k: plant.k * grow } });
+  const modelOf = id => MODELS.findIndex(m => m.id === id);
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  // The lines of text on the page (and the terminal panels), so a bed can tell how much open room it has above it.
+  let written = null;
+  const roomAbove = (el, bottom) => {
+    if (!written) {
+      written = [];
+      const range = document.createRange();
+      for (const panel of document.querySelectorAll('main figure')) written.push({ el: panel, r: panel.getBoundingClientRect() });
+      for (const part of document.querySelectorAll('main, footer')) {
+        const walk = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          const node = walk.currentNode;
+          if (!node.data.trim() || node.parentElement.closest('[aria-hidden="true"], [hidden], script, style, textarea, dialog')) continue;
+          range.selectNodeContents(node);
+          for (const r of range.getClientRects()) if (r.width > 4) written.push({ el: node.parentElement, r });
+        }
+      }
+    }
+    const avoid = el.dataset.plantsAvoid;
+    const near = written.filter(t => t.r.bottom < bottom - 20 && t.r.bottom > bottom - 420 && !(avoid && t.el.closest(avoid)));
+    return (x, half) => near.reduce((room, { r }) => r.right + 8 > x - half && r.left - 8 < x + half ? Math.min(room, bottom - r.bottom - 14) : room, 420);
   };
 
-  // Plants per bed. u is 0..1 across the element; bands favour the ends.
+  let cards = 0, main = 0;
   beds.forEach((el, bi) => {
-    const kind = el.dataset.plants, box = el.getBoundingClientRect(), w = box.width, hero = !!el.closest('.hero');
-    const fill = Number(el.dataset.plantsFill) || 0;   // data-plants-fill: how full a band's middle is, 0..1
-    // December turns the ground beds into a snowy fir wood: a few firs each (1-13k triangles
-    // apiece), over a forest floor a little sparser than the usual beds to pay for them.
-    const wood = (window.december || coast) && (kind === 'band' || kind === 'corners' || kind === 'creep');
-    const count = Math.round((wood ? .7 : 1) * (gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' ? 30 : kind === 'floor' ? 30 : kind === 'cover' ? 15 : kind === 'creep' ? 22 : kind === 'ceiling' ? (forest && hero ? 23 : 16) : 20));   // December's hero ceiling: fewer, so the holly reads in front of the fir
-    for (let k = 0; k < count; k++) {
-      let u = rand();
-      if ((kind === 'corners' || kind === 'ceiling') && fill) u = rand() < fill ? -.03 + u * 1.06 : u < .5 ? Math.pow(u * 2, 1.4) * .3 : 1 - Math.pow((1 - u) * 2, 1.4) * .3;
-      else if (kind === 'corners') u = u < .5 ? Math.pow(u * 2, 1.7) * .2 : 1 - Math.pow((1 - u) * 2, 1.7) * .2;
-      else if (kind === 'floor') u = .03 + u * .94;
-      else if (kind === 'cover') u = -.06 + u * 1.12;
-      else if (kind === 'creep') u = -.03 + u * 1.06;
-      else if (kind === 'ceiling') u = u < .5 ? u * .56 : 1 - (1 - u) * .56;   // the outer 28% each side
-      else {
-        const edge = 1 - Math.min(u, 1 - u) * 2;
-        if (rand() > Math.max(fill, .3 + .7 * Math.pow(edge, 1.5))) continue;
-      }
-      const edge = 1 - Math.min(u, 1 - u) * 2;
-      if (kind === 'ceiling') { pick(true, forest && !hero ? FOREST_CEILING : null)({ bed: bi, u, z: rand(-.4, .2), k: rand(.55, 1) * (.45 + Math.max(edge, fill * .8) * .55), ry: rand(0, 6.283) }); continue; }
-      if (kind === 'creep') { pick()({ bed: bi, u, z: rand(-.3, .2), k: rand(.4, .95), ry: rand(0, 6.283), wait: rand(0, 1), g: 0 }); continue; }
-      if (kind === 'cover') { const word = u < .66;
-        if (u < .16) continue;   // nothing in front of the first tile, so the j stays clear   // keep it low under the letters of 'jamie'
-        pick(false, word ? (forest ? FOREST_LOW : meadow ? MEADOW_LOW : LOW) : (forest ? FOREST_LIGHT : meadow ? MEADOW_LIGHT : LIGHT))({ bed: bi, u, z: rand(-.3, .2), k: word ? rand(.32, .55) : rand(.55, 1), ry: rand(0, 6.283) }); continue; }
-      pick()({ bed: bi, u, z: rand(-.4, .25), k: rand(.55, 1) * (kind === 'corners' ? 1 : .55 + edge * .45), ry: rand(0, 6.283) });
+    const kind = el.dataset.plants, box = el.getBoundingClientRect(), w = box.width || 1, h = bedHeight(el, box);
+    const hero = !!el.closest('.hero'), fill = Number(el.dataset.plantsFill) || 0;   // data-plants-fill: how full the middle is, 0..1
+    const hang = kind === 'ceiling', creep = kind === 'creep';
+    const foot = kind === 'band' && !!el.closest('[data-plants="corners"]');   // the low edge in front of a footer's wood
+    // December stands firs in its ground beds, summer palms. The floor under them is a little
+    // sparser than the usual beds', to pay for them (1-13k triangles apiece).
+    const wood = (forest || coast) && (kind === 'band' || kind === 'corners' || creep);
+    const small = w < 600 ? .74 : 1;   // the biggest things are a little smaller on a phone
+    const px = n => n / w;   // screen pixels to u, so a grove is the same size on a phone
+    const add = (id, variant, plant) => picks.push({ model: typeof id === 'number' ? id : modelOf(id), variant,
+      plant: { bed: bi, ry: rand(0, 6.283), ...plant, ...(creep && !plant.still ? { wait: rand(0, 1), g: 0 } : {}) } });
+
+    const lit = 'plantsLights' in el.dataset ? .12 : 0;   // a bed with bulbs in it: the snow and the flowers sit back from them, or they bleach
+    // A Wellp prop, or summer's beach chair, gets a clearing to stand in.
+    const gift = el.dataset.wellpAt ? { u: Number(el.dataset.wellpAt), half: px(Math.min(80, 34 + Number(el.dataset.wellpSize || 60) * .3)) }
+      : coast && 'coast' in el.dataset ? { u: .16, half: px(90) } : null;
+    const cleared = u => gift && Math.abs(u - gift.u) < gift.half;
+
+    const room = kind === 'band' || (kind === 'corners' && fill) ? roomAbove(el, kind === 'band' ? box.top : box.bottom) : () => Infinity;
+
+    // How much to shrink something this tall (a share of the bed's height) standing at u, so it stays
+    // under whatever is written there; `least` is as far as it goes.
+    const under = (u, tall, half, least) => Math.max(least, Math.min(1, room(box.left + u * w, half) / (tall * h)));
+
+    // The groves: where, how big (1 is the bed's full height), how far they spread, and which way they lean.
+    let groves = [], floor = .3, from = -.03, to = 1.03;
+    const grove = (u, s, spread = 170, lean = u < .5 ? 1 : -1) => {
+      if (gift && Math.abs(u - gift.u) < gift.half + px(60)) u = gift.u + (gift.u > .5 ? -1 : 1) * (gift.half + px(80));
+      groves.push({ u, s, r: px(spread), lean });
+    };
+    const nameEnd = creep ? Math.min(.86, parseFloat(getComputedStyle(el).fontSize) * 2.3 / w) : 0;   // where the footer's name stops
+    if (kind === 'band' && !foot) {
+      // The big grove goes to the end with more open room above it. If they're much the same, across
+      // from the Wellp prop, or else the other end from the band before.
+      const half = Math.min(190, w / 4), left = room(box.left + half, half), right = room(box.right - half, half);
+      main = Math.abs(left - right) > 50 ? +(right > left) : gift ? +(gift.u < .5) : 1 - main;
+      const side = (u, end) => end ? 1 - u : u;
+      grove(side(Math.min(px(190), .19), main), 1, 200);
+      grove(side(Math.min(px(80), .07), 1 - main), .78, 170);
+      // One more in between on a wide window, off the middle, and another for every 620px after that.
+      const more = Math.floor((w - 280) / 620);
+      for (let j = 0; j < more; j++) grove(side(lerp(.16, .94, (j + .62) / (more + .1)), main), j & 1 ? .8 : .66, 150, j & 1 ? -1 : 1);
+      floor = .3 + fill * .2;
+    } else if (foot) {
+      grove(.2, .8, 220); grove(.86, 1, 200); floor = .45;
+    } else if (kind === 'corners' && fill) {   // a wood with a valley in the middle
+      grove(px(110), 1, 260); grove(1 - px(70), .86, 240);
+      if (w > 700) { grove(.27, .66, 190, -1); grove(.76, .6, 180); }
+      if (w > 1100) grove(.55, .4, 160);
+      floor = .3;
+    } else if (kind === 'corners') {   // the hero: both edges, nothing under the text and the board
+      grove(-px(6), .86, 190); grove(1.005, 1, 230); floor = 0;
+    } else if (kind === 'cover') {   // the board: low under the letters, a mound past them
+      grove(.9, 1, w * .17); floor = 0; from = .16; to = 1.06;
+    } else if (creep) {   // the footer's name: low under the letters, the grove in the open space after them
+      grove(lerp(nameEnd, 1.02, .5), 1, Math.max(120, (1 - nameEnd) * w * .5), -1); grove(-px(14), .5, 90); floor = .3;
+    } else if (kind === 'floor') {   // the cards: one low corner each, zigzagging across the grid
+      grove(cards++ & 1 ? .94 : .06, 1, Math.min(w * .5, 210)); floor = .16; from = .03; to = .97;
     }
-    // Summer: a row of palms behind the split-flap board, crowns just above the board
-    // (the corner bed is the hero's full height, so they're scaled well under the corner palms). They go in the hero's corner bed (behind the page), spaced across the board's span.
+    const rise = u => groves.reduce((top, g) => Math.max(top, g.s * Math.exp(-(((u - g.u) / g.r) ** 2))), 0);
+
+    // n places along the bed, evenly spread with a little slack, closer together where `dense` is higher.
+    const places = (n, dense) => {
+      const steps = 240, sum = [0], out = [];
+      for (let i = 0; i < steps; i++) sum.push(sum[i] + Math.max(0, dense(lerp(from, to, (i + .5) / steps))));
+      for (let j = 0, i = 0; j < n; j++) {
+        const at = (j + rand(.12, .88)) / n * sum[steps];
+        while (i < steps - 1 && sum[i + 1] < at) i++;
+        out.push(lerp(from, to, (i + (at - sum[i]) / (sum[i + 1] - sum[i] || 1)) / steps));
+      }
+      return out;
+    };
+    // Which plant goes here: each stretch of a row is mostly one kind, so they read as drifts.
+    const drift = (set, stretch) => {
+      const names = Object.keys(set), kinds = new Map(), off = rand();
+      const draw = not => {
+        const others = names.filter(n => n !== not || names.length === 1);
+        let r = rand(0, others.reduce((a, n) => a + set[n], 0));
+        return others.find(n => (r -= set[n]) <= 0) || others[0];
+      };
+      return u => {
+        const zone = Math.floor(u * w / stretch + off + (rand() < .2 ? (rand() < .5 ? 1 : -1) : 0));
+        if (!kinds.has(zone)) kinds.set(zone, draw(kinds.get(zone - 1)));
+        return kinds.get(zone);
+      };
+    };
+
+    const count = Math.round((wood ? .7 : 1) * (gpuQuality ? 1.35 : 1) * w / (fill ? 20 - fill * 8 : kind === 'corners' || kind === 'floor' ? 30 : kind === 'cover' ? 15 : creep ? 22 : hang ? (forest && hero ? 23 : 16) : 24));   // December's hero ceiling: fewer, so the holly reads in front of the fir
+
+    if (hang) {
+      // Longest at the outer corners, shorter toward the middle, with a gentle scallop along the hem.
+      const reach = fill ? .5 : Math.max(.28, Math.min(.36, px(150))), set = hero && PLANTING.heroHang || PLANTING.hang, kindAt = drift(set, forest && hero ? 46 : 120);
+      const edge = u => Math.min(1, Math.max(0, Math.min(u, 1 - u)) / reach);   // 0 at a corner, 1 where the leaves stop
+      for (const u of places(count, u => fill ? 1 : Math.max(0, 1 - edge(u) * .55) * (Math.min(u, 1 - u) < reach ? 1 : 0))) {
+        const hem = (fill ? lerp(1, .45, edge(u) ** .8) : lerp(1, .4, edge(u) ** 1.2)) * (1 + .13 * Math.sin(u * w / 46));
+        add(kindAt(u), rand(), { u, z: rand(-.4, .2), rise: hem * rand(.78, 1), most: fill ? 1.45 : 1.15 });
+      }
+    } else if (kind === 'cover') {
+      const mound = drift(PLANTING.board, 90), word = drift(PLANTING.word, 120);
+      for (const u of places(count, u => u < .66 ? .8 : .7 + rise(u) * .5)) {
+        const letters = u < .66, id = (letters ? word : mound)(u);
+        // The board's flowers stand half again as tall, up where they show over its edge.
+        const k = letters ? lerp(.3, .52, (u - .16) / .5) * rand(.85, 1.1) : lerp(.42, 1, rise(u)) * rand(.82, 1.08);
+        add(id, rand(), { u, z: letters ? rand(-.3, .2) : lerp(.2, -.3, rise(u) * rand(.5, 1)), k: k * (id === 'flower_empodium' ? 1.5 : 1) });
+      }
+    } else {
+      const top = wood || !PLANTING.back ? 0 : .3;   // the share of the bed that's back row
+      if (top) {
+        const kindAt = drift(PLANTING.back, 150);
+        for (const u of places(Math.round(count * top), u => floor + rise(u))) if (!cleared(u)) {
+          const s = Math.max(floor, rise(u));
+          const tall = lerp(.3, 1, s) * rand(.86, 1.08) * (creep && u < nameEnd ? .55 : 1);
+          add(kindAt(u), rand(0, .62), { u, z: rand(-.4, -.18), rise: tall * under(u, tall, 45, .5), most: 1.2 });
+        }
+      }
+      const middle = drift(PLANTING.middle, 130), front = drift(PLANTING.front, 100);
+      const mid = Math.round(count * (wood ? forest ? .2 : .42 : .32)), low = Math.round(count * (1 - top)) - mid;
+      for (const u of places(mid, u => floor * (forest ? .3 : 1) + rise(u) * 1.2)) if (!cleared(u)) {
+        const tall = lerp(.24, .62, Math.max(floor, rise(u))) * rand(.8, 1.1) * (creep && u < nameEnd ? .7 : 1);
+        add(middle(u), rand(), { u, z: rand(-.16, .02), rise: tall * under(u, tall, 45, .5), most: 1.2 });
+      }
+      for (const u of places(low, u => floor * (forest ? .5 : 1) + rise(u))) {
+        if (cleared(u) && rand() < .7) continue;
+        add(front(u), rand(), { u, z: rand(.04, .22), rise: lerp(.16, .36, Math.max(floor, rise(u))) * rand(.75, 1.15), most: 1.4 });
+      }
+    }
+
+    // Summer and spring: a row of palms, or cherry branches in blossom, behind the split-flap board,
+    // tallest at the far end and stepping down toward the text. They go in the hero's corner bed
+    // (behind the page), spaced across the board's span.
     const board = (coast || meadow) && kind === 'corners' && hero && document.querySelector('.hero [data-plants="cover"]');
     if (board) {
-      const b = board.getBoundingClientRect(), from = (b.left - box.left) / w, to = (b.right - box.left) / w;
-      // Spring stands cherry branches there instead, a few more of them, blossom showing over the board.
+      const b = board.getBoundingClientRect(), left = (b.left - box.left) / w, right = (b.right - box.left) / w;
       const n = Math.max(3, Math.round(b.width / (meadow ? 140 : 220)));
-      for (let j = 0; j < n; j++) picks.push({ model: meadow ? CHERRY : PALM, variant: rand(), plant: { bed: bi, u: from + (to - from) * (j + .5) / n + rand(-.03, .03), z: rand(-.45, -.3), k: meadow ? rand(1.05, 1.35) : rand(.26, .36), ry: rand(0, 6.283) } });
-    }
-    if (wood) {
-      // Filled beds (the footers) get a full wood of tall pines across their width. The hero's
-      // corners keep theirs short and out at the ends, clear of the text they frame; the bands
-      // between sections, thicker toward the ends and short enough to stay under the content.
-      const pines = kind === 'creep' ? Math.round(w / 75) : fill ? Math.round(w / 60) : kind === 'corners' ? 7 + (rand() < .5 ? 1 : 0) : Math.max(3, Math.round(w / 110));
-      for (let j = 0; j < pines; j++) {
-        let u = rand(), k = rand(.45, .82);
-        if (fill) { u = -.03 + u * 1.06; k = rand(.5, .85); }
-        else if (kind === 'corners') { u = j & 1 ? rand(.985, 1.06) : rand(-.05, .14); k = coast ? rand(.5, .72) : rand(.45, .78); }   // summer's palms stand tall at the hero's edges
-        else if (kind === 'creep') { u = -.03 + u * 1.06; k = rand(.35, .7); }
-        else u = u < .5 ? Math.pow(u * 2, 1.6) * .5 : 1 - Math.pow((1 - u) * 2, 1.6) * .5;
-        picks.push({ model: coast ? PALM : PINE, variant: rand(), plant: { bed: bi, u, z: rand(-.14, .04), k, ry: rand(0, 6.283) } });
+      for (let j = 0; j < n; j++) {
+        const t = (j + .5) / n, step = 1.1 - t * (meadow ? .5 : .26) + (j & 1 ? -.08 : .04);
+        add(meadow ? CHERRY : PALM, rand(), { u: lerp(left, right, t) + rand(-.02, .02), z: rand(-.45, -.3), k: (meadow ? 1.16 : .37) * step });
       }
-      // Snow drifted against the wood: about a pile per tree and a half, in front of them.
-      const piles = Math.max(2, Math.round(pines / 1.6));
-      for (let j = 0; j < piles; j++) {
-        const u = kind === 'corners' ? (j & 1 ? rand(.9, 1.04) : rand(-.04, .1)) : rand(-.02, 1.02);
-        picks.push({ model: coast ? ROCKS : SNOW, variant: rand(), plant: { bed: bi, u, z: rand(.02, .14), k: rand(.75, 1.15), ry: rand(0, 6.283) } });
+    }
+
+    if (wood) {
+      // One stand of trees, each [px from the middle toward the lean, height as a share of the bed's,
+      // z, young]. If there's writing above any of them the whole stand is shorter, down to a point.
+      const stand = (g, trees) => {
+        trees = trees.map(([x, tall, z, young]) => [g.u + px(x * rand(.88, 1.12)) * g.lean, tall * rand(.94, 1.06), z, young]).filter(([u]) => !cleared(u));
+        const fit = Math.min(...trees.map(([u, tall]) => under(u, tall, tall * h * .2, .48)), 1);
+        for (const [u, tall, z, young] of trees) add(coast ? PALM : PINE, young ? rand(.68, .99) : rand(0, .65), { u, z, rise: tall * fit, most: 9, least: .1, still: true });
+      };
+      const up = coast ? 1.25 : 1;   // palms carry their crowns high
+      for (const g of groves) {
+        const s = g.s * up, t = creep ? g.s * 1.18 : s * (fill && kind === 'corners' ? 1.16 * small : 1.4);   // the footer's canvas is cut off just above that
+        // The hero's left stand steps down behind the board; its right one frames the text.
+        if (hero) stand(g, [[0, (g.lean > 0 ? 1.02 : 1.2) * up, -.1], [66, .8 * up, -.18], [28, .5, -.02, true], [128, .52, -.1, true]]);
+        else if (foot) stand(g, [[60, .55 * s, -.05, true], [-90, .42 * s, -.02, true]]);
+        else stand(g, [[0, t, -.08], [58 + 26 * g.s, t * .62, -.03], [-46 - 36 * g.s, t * .78, -.17], [104 + 44 * g.s, t * .34, 0, true],
+          ...(g.s > .9 ? [[-168, t * .54, -.09], [36, t * .5, -.24]] : [])]);
+      }
+      // A snowdrift in the open past each grove, on the side it leans to, and low ones around its feet.
+      const drifts = coast ? ROCKS : SNOW, mounds = [];
+      for (const g of groves) {
+        const mound = g.u + px(140 + 130 * g.s) * g.lean;
+        if (mounds.every(m => Math.abs(m - mound) > px(260))) {
+          mounds.push(mound);
+          add(drifts, rand(.55, .95), { u: mound, z: rand(-.02, .04), k: lerp(.55, .95, g.s), still: true });
+        }
+        add(drifts, rand(0, .45), { u: g.u - px(60) * g.lean, z: rand(.03, .1) - lit, k: lerp(.8, 1.15, g.s), still: true });
+        add(drifts, rand(0, .45), { u: g.u + px(70) * g.lean, z: rand(-.02, .03), k: lerp(.8, 1.1, g.s), still: true });
       }
       // The bands between sections lie on a snow embankment: copies end to end along the front,
       // overlapping a little, each turned a touch so the joins don't line up.
-      if (kind === 'band' || kind === 'creep' || (coast && kind === 'corners')) {
+      if (kind === 'band' || creep || (coast && kind === 'corners')) {
         const n = Math.max(2, Math.ceil(w / 230));
-        for (let j = 0; j <= n; j++) picks.push({ model: coast ? SAND : BANK, variant: 0, plant: { bed: bi, u: j / n + rand(-.03, .03), z: rand(.16, .22), k: rand(1.25, 1.45), ry: (j & 1 ? Math.PI : 0) + rand(-.12, .12) } });
+        for (let j = 0; j <= n; j++) add(coast ? SAND : BANK, 0, { u: j / n + rand(-.03, .03), z: rand(.16, .22), k: rand(1.25, 1.45), ry: (j & 1 ? Math.PI : 0) + rand(-.12, .12), still: true });
       }
     }
-    // Two or three blue hydrangea sprigs in every bed; in December, four or five poinsettias in
-    // their place (two in the hero's ceiling, one in the greenery at either end).
-    const blues = forest ? (kind === 'ceiling' ? (hero ? 2 : 0) : 4 + (rand() < .5 ? 1 : 0)) : 2 + (rand() < .5 ? 1 : 0);
-    for (let j = 0; j < blues; j++) {
-      // Out at the bed's ends with the other plants, low and in the focal plane so they stay sharp.
-      let u = j === 4 ? (rand() < .5 ? rand(.22, .3) : rand(.7, .78))
-        : j === 3 ? rand(.8, .88) : j === 2 ? (forest ? rand(.12, .2) : rand() < .5 ? rand(.12, .2) : rand(.8, .88))
-        : j ? rand(.9, 1.02) : rand(-.02, .1);
-      if (kind === 'cover') u = .9 + rand(0, .1);   // past the letters
-      if (kind === 'ceiling') u = j & 1 ? rand(.78, .92) : rand(.08, .22);   // tucked into the holly at either end; the middle of the ceiling stays bare
-      const plant = { bed: bi, u, z: rand(-.05, .1), k: rand(.45, .6), ry: rand(0, 6.283) };
-      if (kind === 'creep') Object.assign(plant, { wait: rand(0, 1), g: 0 });
-      if (forest) plant.k = rand(.55, .75);
-      picks.push({ model: forest ? POINSETTIA : HYDRANGEAS[(j + bi) % 2], variant: rand(), plant });
+
+    // The colour: one bunch of hydrangeas per bed (poinsettias in December), big, middle and small,
+    // at the foot of the main grove, and a single one answering it from the next.
+    const flower = (u, size, z) => {
+      if (cleared(u)) return;
+      size *= small * under(u, size * small, size * h * .5, .6); z -= lit;
+      add(forest ? POINSETTIA : HYDRANGEAS[(picks.length + bi) % 2], rand(), forest ? { u, z, rise: size, most: 9, least: .1 } : { u, z, k: size * .9 });
+    };
+    if (hang) {
+      if (forest && !hero) return;
+      flower(.115, .62, .1); flower(.165, .46, .14); flower(.89, .54, .1);
+    } else if (kind === 'cover') {
+      flower(.9, .66, -.02); flower(.955, .5, .08); flower(.83, .38, .12);
+    } else if (kind === 'floor') {
+      const g = groves[0];
+      flower(g.u + px(18) * g.lean, .84, -.02);
+      if (cards % 2) { flower(g.u + px(52) * g.lean, .62, .06); }
+    } else if (groves.length) {
+      const [g, other] = kind === 'corners' && hero ? [groves[1], groves[0]] : foot ? [groves[1], groves[0]] : groves;
+      const by = hero ? 34 : creep ? Math.min(104, (1 - nameEnd) * w * .3) : 104, gap = 60 * small;
+      flower(g.u + px(by) * g.lean, .68, .06); flower(g.u + px(by + gap) * g.lean, .48, .14); flower(g.u + px(by - gap) * g.lean, .4, .17);
+      if (other && w > 600) flower(other.u + px(hero ? 20 : 74) * other.lean, .5, .1);
     }
   });
   return { picks, rand };
@@ -1140,7 +1288,9 @@ async function grow(beds, front, assets) {
       list[Math.floor(variant * list.length)].plants.push(plant);
     }
     for (const v of variants) for (const p of v.plants) {
-      p.k *= v.size;
+      // rise: how much of the bed's height it should fill, whichever variant it drew. Kept near the
+      // plant's natural size, so a seedling isn't blown up into a tree.
+      p.k = p.rise ? Math.min(p.most ?? 1.5, Math.max(p.least ?? .4, p.rise * REF / v.height / v.size)) * v.size : p.k * v.size;
       if (v.front) p.z = .2 + rand(0, .15);
       // Backdrops (the fir boughs) hang behind everything else in the bed, turned to face the
       // camera, since their sprig cards seen edge-on are thin pale smears.
@@ -1258,7 +1408,8 @@ async function grow(beds, front, assets) {
     bulbs.frustumCulled = false;
     bulbs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(bulbs);
-    for (let i = 0; i < motes.length; i += 10) { const l = new THREE.PointLight(0xffa04a, 0, .22, 2); l.mote = i; lamps.push(l); scene.add(l); }
+    // Every tenth bulb is a real light, taking the left and right ends in turn (the odd ones hang on the right).
+    for (let i = 0; i < motes.length; i += 10) { const l = new THREE.PointLight(0xffa04a, 0, .22, 2); l.mote = i + (i / 10 & 1); lamps.push(l); scene.add(l); }
   }
   // A secret with no hint: between 2 and 4 am in Rochester, pale flowers open in the beds that
   // grow up from the ground, glowing faintly among the leaves. Gone by morning.
@@ -1403,7 +1554,7 @@ async function grow(beds, front, assets) {
   function bedRects() {
     return beds.map(el => {
       const r = el.getBoundingClientRect(), kind = el.dataset.plants;
-      const h = Number(el.dataset.plantsH) || (kind === 'corners' ? 280 : kind === 'floor' ? r.height * .36 : kind === 'cover' ? r.height * 1.25 : kind === 'creep' ? r.height * .7 : 170);
+      const h = bedHeight(el, r);
       const sink = Number(el.dataset.plantsSink) || 0;
       const rootEl = (kind === 'cover' || kind === 'creep') && el.dataset.plantsRoot ? el.closest(el.dataset.plantsRoot) : null;
       if (rootEl) return { r, h, base: rootEl.getBoundingClientRect().bottom + 4, hang: false, cover: true,

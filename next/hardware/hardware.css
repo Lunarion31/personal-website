@@ -1,6 +1,7 @@
 /* Hardware page: each computer as a terminal window showing its fastfetch readout (hardware.js).
    The terminal stays dark in both themes, the way it looks on the desk. */
 .hw-machine { padding-top: clamp(56px, 7vw, 96px); }
+.hw-machine + .hw-machine { padding-top: clamp(140px, 14vw, 210px); }   /* room for the trees under the first panel */
 .term {
   --fs: clamp(7.5px, 1.02vw, 13px);
   margin: 0; overflow: hidden; border-radius: 14px;
