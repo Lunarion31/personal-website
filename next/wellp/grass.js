@@ -15,7 +15,11 @@ function linear(r, g, b) {
 export async function loadGrassMaps() {
   const loader = new THREE.TextureLoader();
   async function load(name) {
-    const map = await loader.loadAsync((window.WELLP_ASSETS || '/assets/wellp/') + 'game/grass-' + name + '.png?v=2');
+    const at = (window.WELLP_ASSETS || '/assets/wellp/') + 'game/grass-' + name;
+    // The two big ones have WebP copies, an eighth of the size. Without them the PNGs still do.
+    const map = name === 'wind' || name === 'pattern'
+      ? await loader.loadAsync(at + '.webp?v=1').catch(() => loader.loadAsync(at + '.png?v=2'))
+      : await loader.loadAsync(at + '.png?v=2');
     map.flipY = false;
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.colorSpace = THREE.NoColorSpace;

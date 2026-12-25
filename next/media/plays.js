@@ -53,7 +53,7 @@
     new IntersectionObserver(([e], io) => {
       if (!e.isIntersecting || solid.matches) return;
       io.disconnect();
-      import('/next/atmo.js?v=14').then(({ glass }) => {
+      import('/next/atmo.js?v=15').then(({ glass }) => {
         for (const panel of section.querySelectorAll('.most-bars, .most-heat')) glass(panel, { finish: 'clear' }).catch(() => {});
       }).catch(() => {});
     }, { rootMargin: '400px 0px' }).observe(section);

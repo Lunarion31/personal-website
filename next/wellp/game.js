@@ -8,7 +8,7 @@
 // Her island's grass was a stack of shells (BruteForce's grass shader); it's redone here the same way.
 import * as THREE from 'three/webgpu';
 import { normalWorld, float, vec3, pass, vec4, max } from 'three/tsl';
-import { createGrass, loadGrassMaps } from './grass.js?v=3';
+import { createGrass, loadGrassMaps } from './grass.js?v=4';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 

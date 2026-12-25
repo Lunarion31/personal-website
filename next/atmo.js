@@ -2,8 +2,8 @@
 // AtmospherUI.live bends the real page behind an element: text, images, scrolling content and the
 // grid and plant canvases. Chromium only; elsewhere it reports live: false and the element keeps
 // its own frosted CSS. No colour fringe (dispersion: 0): it more than halved the frame rate over the
-// palette. That path is a local patch to liquid-glass-ui.js, marked there.
-const V = 3;   // the library files' version
+// palette. That path and a faster build are local patches to liquid-glass-ui.js, marked there.
+const V = 4;   // the library files' version
 let libs;
 function load(src) {
   return new Promise((ok, fail) => {

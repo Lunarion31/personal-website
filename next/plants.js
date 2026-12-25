@@ -26,6 +26,7 @@
 import * as THREE from 'three/webgpu';
 import { positionLocal, positionView, vertexColor, time, sin, vec3, vec4, float, uniform, instanceIndex, bufferAttribute, instancedBufferAttribute, pass, mix, luminance, max, materialColor, materialRoughness, materialMetalness, positionWorld, normalWorld, smoothstep, mrt, output, diffuseColor, normalView, vec2, abs, min, length, screenCoordinate, step, uv, texture } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadPlantSky } from './plant-sky.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { plantDepthOfField } from './plant-dof.js?v=2';
@@ -179,7 +180,41 @@ function askAboutPlants() {
 if (!skip && all.length) askAboutPlants();
 
 const modelPath = id => BASE + id + '/' + id;
-const siteTexture = url => fullQuality ? url : url.replace(/_1k\.(jpg|png)$/, '_web.webp');
+// Every plant file's address: the small textures on Low, and a version so browsers can keep the files
+// for good (vercel.json). Change a file in assets/plants and the number has to go up.
+const plantFile = url => /^(blob|data):/.test(url) ? url : (fullQuality ? url : url.replace(/_1k\.(jpg|png)$/, '_web.webp')) + '?v=2';
+// The models are packed small for the download: meshopt, with whole-number positions. Each packed mesh
+// sits on a node of its own that scales it back to size. unpack() does that to the vertices once, so
+// everything after it works with plain geometry.
+const gltfLoader = manager => new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
+function unpack(scene) {
+  const packed = [], done = new Set();
+  scene.traverse(o => { if (o.userData.packed) packed.push(o); });
+  for (const node of packed) {
+    const size = node.scale.x, from = node.position.toArray();
+    node.traverse(({ geometry }) => {
+      if (!geometry || done.has(geometry)) return;
+      done.add(geometry);
+      for (const [name, a] of Object.entries(geometry.attributes)) {
+        const n = a.itemSize, plain = new Float32Array(a.count * n), place = name === 'position';
+        for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) {
+          const v = a.getComponent(i, c);
+          plain[i * n + c] = place ? v * size + from[c] : v;
+        }
+        geometry.setAttribute(name, new THREE.BufferAttribute(plain, n));
+      }
+      geometry.boundingBox = geometry.boundingSphere = null;
+    });
+    node.scale.setScalar(1);
+    node.position.set(0, 0, 0);
+  }
+  return scene;
+}
+// December's garland, bow, holly and glitter ball (the front layer hangs them).
+let trims;
+const loadTrims = () => trims ??= Promise.all(['garland', 'bow', 'holly_sprig', 'ball']
+  .map(name => gltfLoader().loadAsync('/assets/xmas/' + name + '.glb?v=3').then(g => unpack(g.scene))))
+  .catch(error => { trims = undefined; throw error; });
 const warmedModels = new Map();
 const modelLoads = new Map();
 const plantIdle = () => new Promise(resolve => {
@@ -233,6 +268,8 @@ async function startPlants() {
     const plans = layers.map(planBeds);
     if (root.classList.contains('pre')) preloadAssets(plans);
     const assets = Promise.all([loadPlantSky(), loadModels(plans)]);
+    // Once the plants are in, fetch the decorations while the back layer gets ready.
+    if (window.december && layers[1].length && document.querySelector('[data-garland], [data-sprig]')) assets.then(loadTrims).catch(() => {});
     for (const [front, beds] of layers.entries()) {
       if (!beds.length || optedOut) continue;
       if (front && layers[0].length) await plantIdle();
@@ -254,9 +291,9 @@ function preloadAssets(plans) {
   for (const index of usedModels(plans)) {
     const { id } = MODELS[index];
     const path = modelPath(id);
-    const urls = [path + '.gltf', path + '.bin'];
+    const urls = [plantFile(path + '.gltf'), plantFile(path + '.bin')];
     for (const map of MODELS[index].maps || ['diff', 'nor_gl', 'arm']) {
-      urls.push(siteTexture(`${BASE}${id}/textures/${id}_${map}_1k.${map === 'diff' && CUTOUT.has(id) ? 'png' : 'jpg'}`));
+      urls.push(plantFile(`${BASE}${id}/textures/${id}_${map}_1k.${map === 'diff' && CUTOUT.has(id) ? 'png' : 'jpg'}`));
     }
     // Keep the response bodies for the loader itself. The HTTP cache and a preload hint
     // cannot guarantee reuse across Three's file and image requests.
@@ -295,14 +332,15 @@ async function loadModel(index) {
   const objectURLs = new Map();
   const manager = new THREE.LoadingManager();
   manager.setURLModifier(url => {
-    const filename = siteTexture(url);
+    const filename = plantFile(url);
     const key = new URL(filename, location.href).href;
     if (!bodies.has(key)) return filename;
     if (!objectURLs.has(key)) objectURLs.set(key, URL.createObjectURL(bodies.get(key)));
     return objectURLs.get(key);
   });
   try {
-    const gltf = await new GLTFLoader(manager).loadAsync(modelPath(MODELS[index].id) + '.gltf');
+    const gltf = await gltfLoader(manager).loadAsync(modelPath(MODELS[index].id) + '.gltf');
+    unpack(gltf.scene);
     const variants = [];
     gltf.scene.traverse(src => {
       if (!src.isMesh) return;
@@ -633,9 +671,9 @@ async function grow(beds, front, assets) {
       for (let i = 0; i < n; i++) woodTrees.push({ ri, u: (i + rr(.1, .9)) / n * 1.1 - .05, f: rr(...rank.f), ry: rr(0, 6.283), dz: rr(-.3, .3) });
     });
     const farManager = new THREE.LoadingManager();
-    farManager.setURLModifier(siteTexture);
-    new GLTFLoader(farManager).loadAsync(modelPath('tree_fir_far') + '.gltf').then(gltf => {
-      let src = null; gltf.scene.traverse(o => { if (o.isMesh && !src) src = o; });
+    farManager.setURLModifier(plantFile);
+    gltfLoader(farManager).loadAsync(modelPath('tree_fir_far') + '.gltf').then(gltf => {
+      let src = null; unpack(gltf.scene).traverse(o => { if (o.isMesh && !src) src = o; });
       if (!src || disposedLayer) return;
       // Unlit silhouettes: the tree's own colours, dimmed, sinking into the haze with distance.
       const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, map: src.material.map, alphaTest: .5 });
@@ -697,10 +735,10 @@ async function grow(beds, front, assets) {
   const garlandOn = el => { const t = garlandTop(el); return t < H + 40 && t + 300 > 0; };
   // December: a pair of holly sprigs tucked over the top-left corner of each project card (data-sprig).
   const sprigEls = front && window.december ? [...document.querySelectorAll('[data-sprig]')] : [];
-  const sprigOn = el => { const r = el.getBoundingClientRect(); return r.bottom > -150 && r.top < H + 150; };
+  const sprigOn = el => { const r = el.getBoundingClientRect(); return r.top > -280 && r.top < H + 150; };   // they reach about 210px down from the corner
   const sprigs = [];
   const garlands = [];   // { el, kiss, n, swags: [], pins: [], balls: [], threads: [], mistletoe }
-  let garlandParts = null;
+  let garlandParts = null, dressed = null;   // dressed: settles once the decorations are hung
   // Late sun through a window, low from the upper left: the faces turned toward it warm up, most of
   // all inside a broad shaft of light that falls across the page on a slant (in world space, so the
   // garland passes through it as you scroll). Added as light, so it brightens what's there rather
@@ -723,8 +761,7 @@ async function grow(beds, front, assets) {
   }
   const lightsU = uniform(1.4);
   if (garlandEls.length || sprigEls.length) {
-    const load = name => new GLTFLoader().loadAsync('/assets/xmas/' + name + '.glb?v=2').then(g => g.scene);
-    Promise.all(['garland', 'bow', 'holly_sprig', 'ball'].map(load)).then(([swag, bow, holly, ball]) => {
+    dressed = loadTrims().then(([swag, bow, holly, ball]) => {
       if (disposedLayer) return;
       // Snow settles on whatever faces up (needles, the tops of the bows and leaves), like the
       // plants' own frost, with a little always lying there in December.
@@ -1810,6 +1847,7 @@ async function grow(beds, front, assets) {
 
   loopReady = true;
   function wake(moving = false) {
+    if (!loopReady) return;   // props can finish loading before the setup below them; the first frame draws them anyway
     dirty = true;
     if (moving) moved = performance.now();
     if (running || disposed || document.hidden || !layer.isConnected) return;
@@ -1868,9 +1906,16 @@ async function grow(beds, front, assets) {
     layer.style.visibility = '';
   }
 
+  // The home footer is solid black: once it fills the window, nothing on the back layer can be seen.
+  const lid = front ? null : document.querySelector('footer.dark');
+  const lidded = () => {
+    const r = lid?.getBoundingClientRect();
+    return !!r && r.top <= 0 && r.bottom >= H - 1;
+  };
+
   function visibleRects() {
     const rects = bedRects();
-    stats.visible = rects.some(bed => bed.on) || !!treeline || garlandEls.some(garlandOn) || sprigEls.some(sprigOn);   // the distant wood is always in view
+    stats.visible = !lidded() && (rects.some(bed => bed.on) || !!treeline || garlandEls.some(garlandOn) || sprigEls.some(sprigOn));   // the distant wood is always in view, until the footer covers it
     if (stats.visible) return rects;
     layer.style.visibility = 'hidden'; // hide the old frame without drawing a blank one
     return null;
@@ -1920,6 +1965,11 @@ async function grow(beds, front, assets) {
     return true;
   }
 
+  // The decorations get built with the plants below. Don't hold the plants up for them, though: on a
+  // slow connection they join in when they arrive.
+  if (dressed) await Promise.race([dressed, new Promise(resolve => setTimeout(resolve, 4000))]);
+  if (cancelWarmup()) return;
+
   // Upload before compiling, once per distinct texture on this renderer.
   const textures = new Set([scene.environment]);
   for (const { mesh, mat } of variants) {
@@ -1939,6 +1989,19 @@ async function grow(beds, front, assets) {
   // on the detached canvas, since r181's PostProcessing has no public precompile method.
   const meshes = [...variants.map(v => v.mesh), bulbs, blooms, hearts].filter(Boolean);
   const initial = meshes.map(({ count, visible }) => ({ count, visible }));
+  // Whatever else is in the scene (the garlands and holly, Wellp's props, the far wood) takes its turn
+  // too, one of each material. Left showing, all of it was built in the first plant's turn: a freeze
+  // of most of a second.
+  const shown = new Map(), others = [], materials = new Set();
+  scene.traverse(o => {
+    if (!o.isMesh || meshes.includes(o)) return;
+    shown.set(o, o.visible);
+    for (let up = o.parent; up && up !== scene; up = up.parent) if (!shown.has(up)) shown.set(up, up.visible);
+    if (materials.has(o.material)) return;
+    materials.add(o.material);
+    others.push(o);
+  });
+  for (const o of shown.keys()) o.visible = !o.isMesh;
   for (const mesh of meshes) {
     mesh.count = 1;
     mesh.visible = false;
@@ -1963,7 +2026,7 @@ async function grow(beds, front, assets) {
     }
     // Three awaits GPU pipelines but still builds the TSL shaders on the main thread.
     // Give the browser time to paint between mesh compiles, even when the intro was skipped.
-    for (const mesh of meshes.slice(1)) {
+    for (const mesh of [...meshes.slice(1), ...others]) {
       await new Promise(resolve => setTimeout(resolve, 0));
       if (optedOut) break;
       mesh.visible = true;
@@ -1978,7 +2041,7 @@ async function grow(beds, front, assets) {
       }
       mesh.visible = false;
     }
-    for (const mesh of meshes) mesh.visible = true;
+    for (const mesh of [...meshes, ...shown.keys()]) mesh.visible = true;
     await plantIdle();
     if (!optedOut) {
       post.render();
@@ -1992,6 +2055,7 @@ async function grow(beds, front, assets) {
       mesh.count = initial[index].count;
       mesh.visible = initial[index].visible;
     });
+    for (const [o, visible] of shown) o.visible = visible;
     if (!disposed) renderer._animation.stop();
   }
   if (cancelWarmup()) return;

@@ -1,8 +1,10 @@
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
+// sky.hdr is Poly Haven's sky at 256 x 128, averaged down in linear light from sky_1k.hdr. Every
+// renderer blurs it into a lighting map, so the extra pixels never showed.
 let sky;
 export function loadPlantSky() {
-  sky ??= new HDRLoader().loadAsync('/assets/plants/sky_1k.hdr').catch(error => {
+  sky ??= new HDRLoader().loadAsync('/assets/plants/sky.hdr?v=1').catch(error => {
     sky = undefined;
     throw error;
   });

@@ -266,7 +266,7 @@ function live(element, options = {}) {
   // over black, where the only thing left to see is what the glass reflects.
   const stage = document.createElement('canvas');
   stage.style.cssText = 'position:fixed;left:-9999px;top:0;pointer-events:none';
-  let renderer;
+  let renderer, built = '';
   function light(width, height, radius, shape, ratio) {
     if (!core) return '';
     stage.style.width = width+'px';
@@ -296,6 +296,7 @@ function live(element, options = {}) {
   function update() {
     const width = element.offsetWidth, height = element.offsetHeight;
     if (!width || !height) return;
+    built = width+'x'+height;
     const corner = getComputedStyle(element).borderTopLeftRadius;
     const half = Math.min(width, height)/2;
     const radius = Math.min(corner.endsWith('%') ? parseFloat(corner)/100*width : parseFloat(corner) || 0, half);
@@ -312,15 +313,29 @@ function live(element, options = {}) {
       node.setAttribute('width', width);
       node.setAttribute('height', height);
     }
+    // Local patch (Jamie's site): the bend only depends on how far a pixel is from the edge, so it's
+    // worked out once for a couple of thousand distances and looked up. Everything further in than the edge
+    // is flat and doesn't bend at all: that's filled in one go, and each row skips straight across it.
+    const steps = 2048, bend = new Float64Array(steps+2);
+    for (let k = 0; k <= steps+1; k++) bend[k] = edgeShift(shape.edge*k/steps, shape);
+    const shiftAt = distance => {
+      if (distance >= shape.edge) return 0;
+      const at = distance/shape.edge*steps, k = at | 0;
+      return bend[k] + (bend[k+1]-bend[k])*(at-k);
+    };
+    const border = Math.ceil(Math.max(shape.edge, radius)*ratio)+1;
+    const still = new Uint32Array(pixels.data.buffer);
     samples.forEach(([sx,sy], sample) => {
+      still.fill(0xff808080);
       for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
+        if (x === border && y >= border && y < rows-border && columns > border*2) x = columns-border;
         // Signed distance to the rounded rectangle, and the direction out of it.
         const px = (x+.5+sx)/ratio-width/2, py = (y+.5+sy)/ratio-height/2;
         const qx = Math.abs(px)-width/2+radius, qy = Math.abs(py)-height/2+radius;
         const ox = Math.max(qx,0), oy = Math.max(qy,0), outer = Math.hypot(ox,oy);
         const distance = radius - outer - Math.min(Math.max(qx,qy),0);
         const nx = outer ? ox/outer : +(qx > qy), ny = outer ? oy/outer : +(qy >= qx);
-        const shift = distance < 0 ? 0 : edgeShift(distance, shape);
+        const shift = distance < 0 ? 0 : shiftAt(distance);
         // A convex edge pulls the view in from nearer the middle.
         const i = (y*columns+x)*4;
         pixels.data[i] = Math.round(255*(.5 - Math.sign(px)*nx*shift/scale));
@@ -339,7 +354,9 @@ function live(element, options = {}) {
       element.style.backgroundSize = '100% 100%';
     }
   }
-  const size = new ResizeObserver(update);
+  // Local patch (Jamie's site): an observer always reports once when it starts, which built the whole
+  // piece a second time straight after the first. Only a real change of size builds it again.
+  const size = new ResizeObserver(() => { if (element.offsetWidth+'x'+element.offsetHeight !== built) update(); });
   size.observe(element, {box: 'border-box'});
   update();
   return {
